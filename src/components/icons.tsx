@@ -142,3 +142,13 @@ export function InsightsIcon(props: IconProps) {
     </svg>
   );
 }
+
+/** Progression / climb icon for the Grind workspace. */
+export function GrindIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M4 19l5-6 4 3 7-9" />
+      <path d="M15 7h5v5" />
+    </svg>
+  );
+}
