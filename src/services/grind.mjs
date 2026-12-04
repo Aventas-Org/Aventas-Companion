@@ -7,7 +7,7 @@
  * Pure and deterministic: no clock reads except the `now` argument, no network, no storage.
  */
 
-/** @typedef {{ id: string, playedAt: number, result: 'victory'|'defeat'|'draw', kills: number, deaths: number, assists: number, acs: number|null, adr: number|null, headshotPercent: number|null, map: string|null, agent: string|null }} GrindMatch */
+/** @typedef {{ id: string, playedAt: number, result: 'victory'|'defeat'|'draw', kills: number, deaths: number, assists: number, acs: number|null, adr: number|null, headshotPercent: number|null, map: string|null, agent: string|null, rrChange: number|null, mode: string|null }} GrindMatch */
 
 const DAY = 86_400_000;
 
@@ -17,6 +17,70 @@ const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const str = v => (typeof v === 'string' && v.trim() ? v.trim() : null);
 /** @param {number} v @param {number} lo @param {number} hi */
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+
+/* ───────────────────────── VALORANT reference data ───────────────────────── */
+
+/** Every agent and its role. Unknown/new agents still count, under role "Unknown". */
+export const AGENT_ROLES = {
+  Jett: 'Duelist', Raze: 'Duelist', Reyna: 'Duelist', Phoenix: 'Duelist', Yoru: 'Duelist', Neon: 'Duelist', Iso: 'Duelist', Waylay: 'Duelist',
+  Sova: 'Initiator', Breach: 'Initiator', Skye: 'Initiator', 'KAY/O': 'Initiator', Fade: 'Initiator', Gekko: 'Initiator', Tejo: 'Initiator',
+  Omen: 'Controller', Brimstone: 'Controller', Viper: 'Controller', Astra: 'Controller', Harbor: 'Controller', Clove: 'Controller',
+  Sage: 'Sentinel', Cypher: 'Sentinel', Killjoy: 'Sentinel', Chamber: 'Sentinel', Deadlock: 'Sentinel', Vyse: 'Sentinel', Veto: 'Sentinel',
+};
+export const ROLES = ['Duelist', 'Initiator', 'Controller', 'Sentinel'];
+const AGENT_KEYS = new Map(Object.keys(AGENT_ROLES).map(name => [name.toLowerCase().replace(/[^a-z]/g, ''), name]));
+/** "kayo", "KAY/O", "jett " → canonical agent name. */
+export function canonicalAgent(/** @type {string|null} */ name) {
+  if (!name) return null;
+  return AGENT_KEYS.get(name.toLowerCase().replace(/[^a-z]/g, '')) ?? name;
+}
+export function agentRole(/** @type {string|null} */ name) {
+  const agent = canonicalAgent(name);
+  return agent ? /** @type {Record<string,string>} */ (AGENT_ROLES)[agent] ?? 'Unknown' : 'Unknown';
+}
+
+/** Competitive ladder, lowest first, with an emblem colour per tier. */
+export const RANK_TIERS = [
+  { tier: 'Iron', color: '#8C8C8C' }, { tier: 'Bronze', color: '#B0784A' }, { tier: 'Silver', color: '#C9D1D8' },
+  { tier: 'Gold', color: '#E6B84A' }, { tier: 'Platinum', color: '#4FB7C4' }, { tier: 'Diamond', color: '#C58CF0' },
+  { tier: 'Ascendant', color: '#3FC48A' }, { tier: 'Immortal', color: '#E0465C' }, { tier: 'Radiant', color: '#FFE89A' },
+];
+
+/**
+ * Reads a rank from a profile/dashboard payload or a plain {tier, division, rr}.
+ * Accepts "Gold 2", tier ids, `player.currentRank` and `rank.current`.
+ */
+export function readRank(/** @type {unknown} */ input) {
+  if (!input || typeof input !== 'object') return null;
+  const r = /** @type {Record<string, any>} */ (input);
+  const src = r.player?.currentRank ?? r.currentRank ?? r.rank?.current ?? r.rank ?? r;
+  if (!src || typeof src !== 'object') return null;
+  let tierName = str(src.tier);
+  let division = num(src.division);
+  if (tierName && /\d$/.test(tierName)) { division = Number(tierName.slice(-1)); tierName = tierName.slice(0, -1).trim(); }
+  const index = RANK_TIERS.findIndex(t => t.tier.toLowerCase() === (tierName ?? '').toLowerCase());
+  if (index < 0) return null;
+  const radiant = index === RANK_TIERS.length - 1;
+  return { tier: RANK_TIERS[index].tier, index, color: RANK_TIERS[index].color,
+    division: radiant ? 1 : clamp(Math.round(division ?? 1), 1, 3), rr: clamp(Math.round(num(src.rr) ?? 0), 0, radiant ? 9999 : 99), radiant };
+}
+
+/** @param {{ tier: string, index: number, division: number, radiant: boolean }} r */
+function nextDivision(r) {
+  if (r.radiant) return null;
+  if (r.index === RANK_TIERS.length - 2) return r.division < 3 ? `Immortal ${r.division + 1}` : 'Radiant';
+  return r.division < 3 ? `${r.tier} ${r.division + 1}` : `${RANK_TIERS[r.index + 1].tier} 1`;
+}
+
+/** Agent mastery: per-agent XP unlocks levels 1–10. */
+const MASTERY = [0, 600, 1500, 2800, 4500, 6600, 9200, 12400, 16200, 20600];
+function masteryOf(/** @type {number} */ xp) {
+  let level = 1;
+  while (level < MASTERY.length && xp >= MASTERY[level]) level += 1;
+  const floor = MASTERY[level - 1], next = MASTERY[level] ?? null;
+  return { level, next, progress: next === null ? 1 : (xp - floor) / (next - floor) };
+}
 
 /** Accepts website API rows, Companion rows or demo rows; drops anything without a time and result. */
 export function normalizeMatches(/** @type {unknown} */ rows) {
@@ -39,7 +103,8 @@ export function normalizeMatches(/** @type {unknown} */ rows) {
       id: String(r.id ?? playedAt), playedAt, result,
       kills: num(r.kills) ?? 0, deaths: num(r.deaths) ?? 0, assists: num(r.assists) ?? 0,
       acs: num(r.acs), adr: num(r.adr), headshotPercent: num(r.headshotPercent),
-      map: str(r.map), agent: str(r.agent),
+      map: str(r.map), agent: canonicalAgent(str(r.agent)), rrChange: num(r.rrChange ?? r.rr_change),
+      mode: str(r.mode ?? r.queue)?.toLowerCase() ?? null,
     });
   }
   return out.sort((a, b) => a.playedAt - b.playedAt);
@@ -104,6 +169,11 @@ const MISSIONS = [
   { id: 'kills100', title: 'Bank 100 kills', target: 100, xp: 400, metric: (/** @type {GrindMatch[]} */ w) => w.reduce((s, m) => s + m.kills, 0) },
   { id: 'positive4', title: 'Finish four games with a positive K/D', target: 4, xp: 400, metric: (/** @type {GrindMatch[]} */ w) => w.filter(m => m.kills > m.deaths).length },
   { id: 'streak3', title: 'Win three in a row', target: 3, xp: 600, metric: (/** @type {GrindMatch[]} */ w) => longestRun(w, m => m.result === 'victory') },
+  { id: 'roles3', title: 'Win with three different roles', target: 3, xp: 600, metric: (/** @type {GrindMatch[]} */ w) => new Set(w.filter(m => m.result === 'victory').map(m => agentRole(m.agent)).filter(r => r !== 'Unknown')).size },
+  { id: 'duelist', title: 'Top-frag twice as a Duelist (20+ kills)', target: 2, xp: 450, metric: (/** @type {GrindMatch[]} */ w) => w.filter(m => agentRole(m.agent) === 'Duelist' && m.kills >= 20).length },
+  { id: 'support', title: 'Win three on Controller or Sentinel', target: 3, xp: 500, metric: (/** @type {GrindMatch[]} */ w) => w.filter(m => m.result === 'victory' && ['Controller', 'Sentinel'].includes(agentRole(m.agent))).length },
+  { id: 'assists', title: 'Rack up 40 assists', target: 40, xp: 400, metric: (/** @type {GrindMatch[]} */ w) => w.reduce((s, m) => s + m.assists, 0) },
+  { id: 'rr', title: 'Net +40 RR this week', target: 40, xp: 650, metric: (/** @type {GrindMatch[]} */ w) => Math.max(0, w.reduce((s, m) => s + (m.rrChange ?? 0), 0)) },
   { id: 'hs25', title: 'Two games at 25%+ headshots', target: 2, xp: 450, metric: (/** @type {GrindMatch[]} */ w) => w.filter(m => (m.headshotPercent ?? 0) >= 25).length },
 ];
 
@@ -123,6 +193,10 @@ const BADGES = [
   { id: 'deadeye', name: 'Deadeye', detail: 'Best headshot %', tiers: [25, 32, 40, 50], value: (/** @type {GrindMatch[]} */ a) => Math.max(0, ...a.map(m => m.headshotPercent ?? 0)) },
   { id: 'carry', name: 'Carry', detail: 'Highest ACS', tiers: [250, 300, 350, 400], value: (/** @type {GrindMatch[]} */ a) => Math.max(0, ...a.map(m => m.acs ?? 0)) },
   { id: 'cartographer', name: 'Cartographer', detail: 'Maps won on', tiers: [3, 5, 7, 10], value: (/** @type {GrindMatch[]} */ a) => new Set(a.filter(m => m.result === 'victory' && m.map).map(m => m.map)).size },
+  { id: 'flex', name: 'Flex', detail: 'Roles won with', tiers: [2, 3, 4, 4], value: (/** @type {GrindMatch[]} */ a) => new Set(a.filter(m => m.result === 'victory').map(m => agentRole(m.agent)).filter(r => r !== 'Unknown')).size },
+  { id: 'pool', name: 'Agent Pool', detail: 'Agents won with', tiers: [3, 6, 10, 15], value: (/** @type {GrindMatch[]} */ a) => new Set(a.filter(m => m.result === 'victory' && m.agent).map(m => m.agent)).size },
+  { id: 'otp', name: 'One-Trick', detail: 'Games on your main', tiers: [10, 40, 100, 250], value: (/** @type {GrindMatch[]} */ a) => Math.max(0, ...Object.values(a.reduce((c, m) => { if (m.agent) c[m.agent] = (c[m.agent] ?? 0) + 1; return c; }, /** @type {Record<string, number>} */ ({})))) },
+  { id: 'ace', name: 'Ace Hunter', detail: 'Games with 30+ kills', tiers: [1, 5, 15, 40], value: (/** @type {GrindMatch[]} */ a) => a.filter(m => m.kills >= 30).length },
   { id: 'regular', name: 'Regular', detail: 'Longest daily streak', tiers: [3, 7, 14, 30], value: (/** @type {GrindMatch[]} */ a) => longestDayStreak(a) },
 ];
 const TIER_NAMES = ['Bronze', 'Silver', 'Gold', 'Apex'];
@@ -148,8 +222,9 @@ function matchXp(/** @type {GrindMatch} */ m, /** @type {number} */ winStreak) {
  * Builds the whole progression view.
  * @param {unknown} rows raw match rows from any source
  * @param {number} now epoch ms
+ * @param {unknown} [rankSource] profile payload or {tier, division, rr}
  */
-export function buildGrind(rows, now) {
+export function buildGrind(rows, now, rankSource) {
   const all = normalizeMatches(rows).filter(m => m.playedAt <= now);
   let xp = 0, winStreak = 0;
   /** @type {Array<GrindMatch & { score: number, grade: string, xp: number }>} */
@@ -165,11 +240,9 @@ export function buildGrind(rows, now) {
   const start = weekStart(now);
   const week = all.filter(m => m.playedAt >= start);
   const seed = Math.floor(start / (7 * DAY));
-  const picks = [];
-  for (let i = 0; picks.length < 4 && i < MISSIONS.length * 2; i += 1) {
-    const mission = MISSIONS[(seed * 5 + i * 7) % MISSIONS.length];
-    if (!picks.includes(mission)) picks.push(mission);
-  }
+  // Stable weekly shuffle: rank every mission by a hash of (id, week) and take four.
+  const hash = (/** @type {string} */ t) => { let h = 2166136261; for (const ch of t) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
+  const picks = [...MISSIONS].sort((a, b) => hash(a.id + seed) - hash(b.id + seed)).slice(0, 4);
   const missions = picks.map(mission => {
     const value = mission.metric(week);
     return { id: mission.id, title: mission.title, target: mission.target, xp: mission.xp,
@@ -211,8 +284,56 @@ export function buildGrind(rows, now) {
     return top;
   };
 
+
+  // Agents: mastery from XP earned on each agent.
+  /** @type {Map<string, typeof scored>} */
+  const byAgent = new Map();
+  for (const m of scored) if (m.agent) byAgent.set(m.agent, [...(byAgent.get(m.agent) ?? []), m]);
+  const agents = [...byAgent].map(([agent, list]) => {
+    const xpSum = list.reduce((s, m) => s + m.xp, 0);
+    const wins = list.filter(m => m.result === 'victory').length;
+    return { agent, role: agentRole(agent), games: list.length, wins, winRate: (wins / list.length) * 100,
+      kd: list.reduce((s, m) => s + m.kills, 0) / Math.max(1, list.reduce((s, m) => s + m.deaths, 0)),
+      acs: avg(list.map(m => m.acs).filter(v => v !== null)), score: avg(list.map(m => m.score)) ?? 0,
+      xp: xpSum, mastery: masteryOf(xpSum) };
+  }).sort((a, b) => b.xp - a.xp);
+
+  const roles = ROLES.map(role => {
+    const list = scored.filter(m => agentRole(m.agent) === role);
+    const wins = list.filter(m => m.result === 'victory').length;
+    return { role, games: list.length, wins, winRate: list.length ? (wins / list.length) * 100 : null,
+      score: avg(list.map(m => m.score)), share: scored.length ? list.length / scored.length : 0 };
+  });
+
+  /** @type {Map<string, typeof scored>} */
+  const byMap = new Map();
+  for (const m of scored) if (m.map) byMap.set(m.map, [...(byMap.get(m.map) ?? []), m]);
+  const maps = [...byMap].map(([map, list]) => {
+    const wins = list.filter(m => m.result === 'victory').length;
+    const agentsOnMap = list.reduce((c, m) => { if (m.agent) c[m.agent] = (c[m.agent] ?? 0) + 1; return c; }, /** @type {Record<string, number>} */ ({}));
+    return { map, games: list.length, wins, winRate: (wins / list.length) * 100, score: avg(list.map(m => m.score)) ?? 0,
+      topAgent: Object.entries(agentsOnMap).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null };
+  }).sort((a, b) => b.games - a.games);
+
+  // Rank: RR to the next division, recent RR trend and a wins-needed estimate.
+  const current = readRank(rankSource);
+  const rrGames = scored.filter(m => m.rrChange !== null).slice(-20);
+  const winGains = rrGames.filter(m => m.result === 'victory').map(m => /** @type {number} */ (m.rrChange));
+  const avgWin = avg(winGains);
+  const rank = current ? {
+    ...current,
+    label: current.radiant ? 'Radiant' : `${current.tier} ${current.division}`,
+    next: nextDivision(current),
+    rrToNext: current.radiant ? null : 100 - current.rr,
+    winsToNext: current.radiant || !avgWin || avgWin <= 0 ? null : Math.ceil((100 - current.rr) / avgWin),
+    recentNet: rrGames.length ? rrGames.reduce((s, m) => s + /** @type {number} */ (m.rrChange), 0) : null,
+    recentGames: rrGames.length,
+    avgWinRR: avgWin, avgLossRR: avg(rrGames.filter(m => m.result === 'defeat').map(m => /** @type {number} */ (m.rrChange))),
+  } : null;
+
   return {
     matches: scored.length,
+    rank, agents, roles, maps,
     totalXp: xp,
     level: levelFromXp(xp),
     form: {

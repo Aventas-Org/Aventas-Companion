@@ -51,3 +51,39 @@ describe('grind engine', () => {
     assert.ok(g.badges.every(b => b.tier === 0));
   });
 });
+
+describe('valorant layer', () => {
+  it('knows agent roles and canonicalizes names', async () => {
+    const { agentRole, canonicalAgent } = await import('../src/services/grind.mjs');
+    assert.equal(canonicalAgent('kayo'), 'KAY/O');
+    assert.equal(agentRole('Omen'), 'Controller');
+    assert.equal(agentRole('Brand New Agent'), 'Unknown');
+  });
+
+  it('reads ranks from profile payloads and estimates wins to rank up', () => {
+    const rows = [game(1, 'victory', { rrChange: 20 }), game(2, 'defeat', { rrChange: -15 }), game(3, 'victory', { rrChange: 22 })];
+    const g = buildGrind(rows, NOW, { player: { currentRank: { tier: 'Gold', division: 3, rr: 60 } } });
+    assert.equal(g.rank.label, 'Gold 3');
+    assert.equal(g.rank.next, 'Platinum 1');
+    assert.equal(g.rank.rrToNext, 40);
+    assert.equal(g.rank.winsToNext, 2);
+    assert.equal(g.rank.recentNet, 27);
+    assert.equal(buildGrind(rows, NOW, { tier: 'Radiant', rr: 550 }).rank.next, null);
+    assert.equal(buildGrind(rows, NOW).rank, null);
+  });
+
+  it('builds agent mastery, role split and map pool', () => {
+    const g = buildGrind([game(1), game(2, 'defeat', { agent: 'Omen', map: 'Bind' }), game(3)], NOW);
+    assert.equal(g.agents[0].agent, 'Jett');
+    assert.equal(g.agents[0].games, 2);
+    assert.equal(g.roles.find(r => r.role === 'Controller').games, 1);
+    assert.equal(g.maps[0].map, 'Ascent');
+  });
+
+  it('rotates four distinct missions', () => {
+    for (let w = 0; w < 10; w += 1) {
+      const ids = buildGrind([], NOW + w * 7 * 86_400_000).missions.map(m => m.id);
+      assert.equal(new Set(ids).size, 4);
+    }
+  });
+});

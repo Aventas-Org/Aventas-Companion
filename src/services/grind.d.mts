@@ -4,6 +4,7 @@ export interface GrindMatch {
   kills: number; deaths: number; assists: number;
   acs: number | null; adr: number | null; headshotPercent: number | null;
   map: string | null; agent: string | null;
+  rrChange: number | null; mode: string | null;
 }
 export interface ScoredMatch extends GrindMatch { score: number; grade: string; xp: number }
 export interface LevelState { level: number; into: number; needed: number; progress: number }
@@ -25,4 +26,23 @@ export function scoreGrade(score: number): string;
 export function xpForLevel(level: number): number;
 export function levelFromXp(total: number): LevelState;
 export function weekStart(now: number): number;
-export function buildGrind(rows: unknown, now: number): Grind;
+export function buildGrind(rows: unknown, now: number, rank?: unknown): ValorantGrind;
+export type Role = 'Duelist' | 'Initiator' | 'Controller' | 'Sentinel';
+export const AGENT_ROLES: Record<string, Role>;
+export const ROLES: Role[];
+export const RANK_TIERS: Array<{ tier: string; color: string }>;
+export function canonicalAgent(name: string | null): string | null;
+export function agentRole(name: string | null): Role | 'Unknown';
+export interface RankState { tier: string; index: number; color: string; division: number; rr: number; radiant: boolean }
+export function readRank(input: unknown): RankState | null;
+export interface RankProgress extends RankState {
+  label: string; next: string | null; rrToNext: number | null; winsToNext: number | null;
+  recentNet: number | null; recentGames: number; avgWinRR: number | null; avgLossRR: number | null;
+}
+export interface AgentMastery {
+  agent: string; role: Role | 'Unknown'; games: number; wins: number; winRate: number; kd: number;
+  acs: number | null; score: number; xp: number; mastery: { level: number; next: number | null; progress: number };
+}
+export interface RoleSplit { role: Role; games: number; wins: number; winRate: number | null; score: number | null; share: number }
+export interface MapPool { map: string; games: number; wins: number; winRate: number; score: number; topAgent: string | null }
+export interface ValorantGrind extends Grind { rank: RankProgress | null; agents: AgentMastery[]; roles: RoleSplit[]; maps: MapPool[] }

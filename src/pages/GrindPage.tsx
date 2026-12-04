@@ -3,10 +3,12 @@ import { invoke } from '@tauri-apps/api/core';
 import { useAventasAccount } from '../platform/AccountContext';
 import { buildGrind } from '../services/grind.mjs';
 import type { Badge, Grind, Mission, ScoredMatch } from '../services/grind.d.mts';
+import { AgentMasteryGrid, MapPoolTable, RankCard, RoleGlyph, RoleSplitBars } from '../components/ValorantGrind';
+import { agentRole } from '../services/grind.mjs';
 import { EmptyWorkspace, ErrorWorkspace, LoadingWorkspace, PageHeader, SectionHeading, Signal } from '../components/WorkspaceUI';
 import type { NavId } from '../components/nav';
 
-type Source = { phase: 'loading' } | { phase: 'error'; message: string } | { phase: 'ready'; rows: unknown[]; sample: boolean };
+type Source = { phase: 'loading' } | { phase: 'error'; message: string } | { phase: 'ready'; rows: unknown[]; rank: unknown; sample: boolean };
 
 const SEEN_KEY = 'aventas.grind.seen';
 const HOUR = 3_600_000;
@@ -14,7 +16,7 @@ const HOUR = 3_600_000;
 /** Clearly-labelled sample record so guests can see how the Grind works. Seeded, not random. */
 function sampleRows(now: number): unknown[] {
   const maps = ['Ascent', 'Bind', 'Haven', 'Lotus', 'Sunset', 'Split', 'Icebox'];
-  const agents = ['Jett', 'Omen', 'Sova', 'Killjoy', 'Raze'];
+  const agents = ['Jett', 'Omen', 'Sova', 'Killjoy', 'Jett', 'Raze', 'Jett', 'Clove'];
   const offsets = [0.6, 1.4, 2.3, 25, 26.1, 49, 50.2, 51.1, 74, 75, 98, 99.3, 123, 147, 148, 172, 196, 197, 221, 245];
   return offsets.map((h, i) => {
     const s = (i * 37) % 11;
@@ -22,7 +24,8 @@ function sampleRows(now: number): unknown[] {
     return { id: 'sample-' + i, playedAt: now - h * HOUR, result: win ? 'victory' : 'defeat',
       kills: 12 + s + (win ? 4 : 0), deaths: 11 + ((i * 5) % 7), assists: 3 + (i % 6),
       acs: 170 + s * 14 + (win ? 25 : 0), adr: 115 + s * 8, headshotPercent: 17 + (i * 13) % 17,
-      map: maps[i % maps.length], agent: agents[(i * 3) % agents.length] };
+      map: maps[i % maps.length], agent: agents[(i * 3) % agents.length], mode: 'competitive',
+      rrChange: win ? 17 + (s % 8) : -(13 + (s % 7)) };
   });
 }
 
@@ -120,11 +123,11 @@ function MatchLedger({ list }: { list: ScoredMatch[] }) {
     {list.map(m => <li key={m.id} className="grid grid-cols-[36px_1fr_auto_auto] items-center gap-4 px-5 py-3">
       <Grade grade={m.grade}/>
       <div className="min-w-0">
-        <p className="truncate text-[13px] font-medium text-ink">{m.map ?? 'Unknown map'} <span className="text-ink-muted">· {m.agent ?? '—'}</span></p>
+        <p className="flex items-center gap-1.5 truncate text-[13px] font-medium text-ink"><span className="text-ink-muted"><RoleGlyph role={agentRole(m.agent)} size={13}/></span>{m.agent ?? '—'} <span className="text-ink-muted">on {m.map ?? 'unknown map'}</span></p>
         <p className="font-mono text-[11px] text-ink-muted">{m.kills}/{m.deaths}/{m.assists} · {fmt(m.acs)} ACS · {new Date(m.playedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</p>
       </div>
       <span className={'text-[11px] font-semibold ' + (m.result === 'victory' ? 'text-emerald-400' : 'text-ink-muted')}>{m.result === 'victory' ? 'WIN' : m.result === 'draw' ? 'DRAW' : 'LOSS'}</span>
-      <span className="w-[60px] text-right font-mono text-[11px] text-accent">+{m.xp} XP</span>
+      <span className="w-[96px] text-right font-mono text-[11px]"><span className="text-accent">+{m.xp} XP</span>{m.rrChange !== null && <span className={'block ' + (m.rrChange >= 0 ? 'text-emerald-400' : 'text-amber-300')}>{m.rrChange >= 0 ? '+' : ''}{m.rrChange} RR</span>}</span>
     </li>)}
   </ol>;
 }
@@ -138,16 +141,19 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
 
   useEffect(() => {
     if (phase === 'checking') return;
-    if (phase !== 'signed-in' || !account) { setSource({ phase: 'ready', rows: sampleRows(now), sample: true }); return; }
+    if (phase !== 'signed-in' || !account) { setSource({ phase: 'ready', rows: sampleRows(now), rank: { tier: 'Platinum', division: 2, rr: 64 }, sample: true }); return; }
     let cancelled = false;
     setSource({ phase: 'loading' });
-    invoke<Record<string, unknown>>('desktop_companion_data', { endpoint: 'matches' })
-      .then(data => { if (!cancelled) setSource({ phase: 'ready', rows: Array.isArray(data.matches) ? data.matches : [], sample: false }); })
+    Promise.all([
+      invoke<Record<string, unknown>>('desktop_companion_data', { endpoint: 'matches' }),
+      invoke<Record<string, unknown>>('desktop_companion_data', { endpoint: 'profile' }).catch(() => null),
+    ])
+      .then(([data, profile]) => { if (!cancelled) setSource({ phase: 'ready', rows: Array.isArray(data.matches) ? data.matches : [], rank: profile, sample: false }); })
       .catch(error => { if (!cancelled) setSource({ phase: 'error', message: String(error) }); });
     return () => { cancelled = true; };
   }, [phase, account, revision, now]);
 
-  const grind = useMemo(() => source.phase === 'ready' ? buildGrind(source.rows, now) : null, [source, now]);
+  const grind = useMemo(() => source.phase === 'ready' ? buildGrind(source.rows, now, source.rank) : null, [source, now]);
   const countdown = useCountdown(grind?.weekEndsAt ?? now);
 
   // Level-up moment: compare with the level seen on the last visit (real data only).
@@ -159,7 +165,7 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
   }, [grind, source]);
 
   const header = <PageHeader eyebrow="Progression" title="The Grind"
-    description="Every finished match earns XP, an Aventas Score and progress toward weekly missions and badges. Same numbers on the website tracker."
+    description="Your VALORANT climb: rank and RR, agent mastery, roles and maps. Every finished match earns XP, an Aventas Score and progress toward weekly missions and badges. Same numbers on the website tracker."
     action={source.phase === 'ready' && source.sample
       ? <Signal tone="warning">Sample record · sign in for yours</Signal>
       : <Signal tone="live">Synced with website</Signal>}/>;
@@ -217,6 +223,19 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
       </div>
     </section>
 
+    <div className="grid gap-8 xl:grid-cols-[minmax(320px,.8fr)_1.2fr]">
+      <RankCard rank={grind.rank} sample={source.phase === 'ready' && source.sample}/>
+      <section className="a-panel p-6">
+        <SectionHeading title="Role split" detail="Where your games go and how each role performs"/>
+        <RoleSplitBars roles={grind.roles}/>
+      </section>
+    </div>
+
+    <section className="a-panel p-6">
+      <SectionHeading title="Agent mastery" detail="XP earned on each agent levels its mastery from M1 to M10"/>
+      <AgentMasteryGrid agents={grind.agents}/>
+    </section>
+
     <div className="grid gap-8 xl:grid-cols-[1.15fr_.85fr]">
       <section className="a-panel p-6">
         <SectionHeading title="Weekly missions" detail={`${done} of ${grind.missions.length} complete · resets in ${countdown}`}/>
@@ -243,6 +262,11 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
         </dl>
       </section>
     </div>
+
+    <section className="a-panel p-6">
+      <SectionHeading title="Map pool" detail="Win rate and average Aventas Score per map"/>
+      <MapPoolTable maps={grind.maps}/>
+    </section>
 
     <section className="a-panel p-6">
       <SectionHeading title="Badges" detail={`${grind.badges.filter(b => b.tier).length} of ${grind.badges.length} unlocked · Bronze → Silver → Gold → Apex`}/>
