@@ -1,6 +1,7 @@
 export type NavId =
   | 'overview'
   | 'live'
+  | 'grind'
   | 'directory'
   | 'performance'
   | 'benchmark'
@@ -22,6 +23,7 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { id: 'overview', label: 'Overview', enabled: true },
   { id: 'live', label: 'Live Tracker', enabled: true },
+  { id: 'grind', label: 'The Grind', enabled: true },
   { id: 'directory', label: 'Player Directory', enabled: true },
   { id: 'performance', label: 'Demo: Round Analysis', enabled: true },
   { id: 'benchmark', label: 'Demo: Benchmark', enabled: true },

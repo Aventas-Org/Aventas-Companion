@@ -14,13 +14,14 @@ import { StatisticsPage } from './pages/StatisticsPage';
 import { PerformancePage } from './pages/PerformancePage';
 import { BenchmarkPage } from './pages/BenchmarkPage';
 import { InsightsPage } from './pages/InsightsPage';
+import { GrindPage } from './pages/GrindPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { NAV_ITEMS, type NavId } from './components/nav';
 import './App.css';
 
 type PageProps = { onNavigate?: (id: NavId) => void };
 const PAGES: Record<NavId, ComponentType<PageProps>> = {
-  overview: OverviewPage, live: LiveTrackerPage, directory: PlayerDirectoryPage,
+  overview: OverviewPage, live: LiveTrackerPage, grind: GrindPage, directory: PlayerDirectoryPage,
   performance: PerformancePage, benchmark: BenchmarkPage, insights: InsightsPage,
   matches: MatchHistoryPage, tournaments: TournamentsPage, utilities: GamingUtilitiesPage,
   profile: ProfilePage, statistics: StatisticsPage, settings: SettingsPage,
