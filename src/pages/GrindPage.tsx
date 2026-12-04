@@ -3,8 +3,9 @@ import { invoke } from '@tauri-apps/api/core';
 import { useAventasAccount } from '../platform/AccountContext';
 import { buildGrind } from '../services/grind.mjs';
 import type { Badge, Grind, Mission, ScoredMatch } from '../services/grind.d.mts';
-import { AgentMasteryGrid, MapPoolTable, RankCard, RoleGlyph, RoleSplitBars } from '../components/ValorantGrind';
-import { agentRole } from '../services/grind.mjs';
+import { AgentFace, AgentMasteryGrid, MapPoolTable, RankCard, RoleSplitBars } from '../components/ValorantGrind';
+import { useValorantAssets } from '../hooks/useValorantAssets';
+import type { AssetIndex } from '../services/valorant-assets.d.mts';
 import { EmptyWorkspace, ErrorWorkspace, LoadingWorkspace, PageHeader, SectionHeading, Signal } from '../components/WorkspaceUI';
 import type { NavId } from '../components/nav';
 
@@ -63,6 +64,7 @@ function LevelRing({ grind }: { grind: Grind }) {
       <span className="a-number text-[64px] leading-none text-ink">{grind.level.level}</span>
       <span className="mt-1 font-mono text-[11px] text-ink-muted">{grind.level.into} / {grind.level.needed} XP</span>
     </div>
+    <p className="text-[10px] leading-5 text-ink-muted">Agent and rank artwork © Riot Games, loaded from valorant-api.com. Aventas is not affiliated with or endorsed by Riot Games.</p>
   </div>;
 }
 
@@ -106,6 +108,7 @@ function BadgeTile({ b }: { b: Badge }) {
       <p className="truncate text-[11px] text-ink-muted">{b.tierName} · {b.detail} {b.value}</p>
       <p className="mt-0.5 font-mono text-[10px] text-ink-muted">{b.next === null ? 'Maxed' : `Next at ${b.next}`}</p>
     </div>
+    <p className="text-[10px] leading-5 text-ink-muted">Agent and rank artwork © Riot Games, loaded from valorant-api.com. Aventas is not affiliated with or endorsed by Riot Games.</p>
   </div>;
 }
 
@@ -118,12 +121,13 @@ function nextGoal(g: Grind): string {
   return `${g.level.needed - g.level.into} XP to level ${g.level.level + 1}`;
 }
 
-function MatchLedger({ list }: { list: ScoredMatch[] }) {
+function MatchLedger({ list, art }: { list: ScoredMatch[]; art: AssetIndex | null }) {
   return <ol className="divide-y divide-line/60">
-    {list.map(m => <li key={m.id} className="grid grid-cols-[36px_1fr_auto_auto] items-center gap-4 px-5 py-3">
+    {list.map(m => <li key={m.id} className="grid grid-cols-[36px_36px_1fr_auto_auto] items-center gap-4 px-5 py-3">
       <Grade grade={m.grade}/>
+      <AgentFace agent={m.agent} art={art} size={36}/>
       <div className="min-w-0">
-        <p className="flex items-center gap-1.5 truncate text-[13px] font-medium text-ink"><span className="text-ink-muted"><RoleGlyph role={agentRole(m.agent)} size={13}/></span>{m.agent ?? '—'} <span className="text-ink-muted">on {m.map ?? 'unknown map'}</span></p>
+        <p className="flex items-center gap-1.5 truncate text-[13px] font-medium text-ink">{m.agent ?? '—'} <span className="text-ink-muted">on {m.map ?? 'unknown map'}</span></p>
         <p className="font-mono text-[11px] text-ink-muted">{m.kills}/{m.deaths}/{m.assists} · {fmt(m.acs)} ACS · {new Date(m.playedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</p>
       </div>
       <span className={'text-[11px] font-semibold ' + (m.result === 'victory' ? 'text-emerald-400' : 'text-ink-muted')}>{m.result === 'victory' ? 'WIN' : m.result === 'draw' ? 'DRAW' : 'LOSS'}</span>
@@ -138,6 +142,7 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
   const [revision, setRevision] = useState(0);
   const [levelUp, setLevelUp] = useState<number | null>(null);
   const now = useRef(Date.now()).current;
+  const art = useValorantAssets();
 
   useEffect(() => {
     if (phase === 'checking') return;
@@ -224,16 +229,16 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
     </section>
 
     <div className="grid gap-8 xl:grid-cols-[minmax(320px,.8fr)_1.2fr]">
-      <RankCard rank={grind.rank} sample={source.phase === 'ready' && source.sample}/>
+      <RankCard art={art} rank={grind.rank} sample={source.phase === 'ready' && source.sample}/>
       <section className="a-panel p-6">
         <SectionHeading title="Role split" detail="Where your games go and how each role performs"/>
-        <RoleSplitBars roles={grind.roles}/>
+        <RoleSplitBars roles={grind.roles} art={art}/>
       </section>
     </div>
 
     <section className="a-panel p-6">
       <SectionHeading title="Agent mastery" detail="XP earned on each agent levels its mastery from M1 to M10"/>
-      <AgentMasteryGrid agents={grind.agents}/>
+      <AgentMasteryGrid agents={grind.agents} art={art}/>
     </section>
 
     <div className="grid gap-8 xl:grid-cols-[1.15fr_.85fr]">
@@ -265,7 +270,7 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
 
     <section className="a-panel p-6">
       <SectionHeading title="Map pool" detail="Win rate and average Aventas Score per map"/>
-      <MapPoolTable maps={grind.maps}/>
+      <MapPoolTable maps={grind.maps} art={art}/>
     </section>
 
     <section className="a-panel p-6">
@@ -275,7 +280,8 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
 
     <section className="a-panel overflow-hidden">
       <div className="p-6 pb-3"><SectionHeading title="Recent matches" detail="Aventas Score grade and XP earned per match"/></div>
-      <MatchLedger list={grind.history}/>
+      <MatchLedger list={grind.history} art={art}/>
     </section>
+    <p className="text-[10px] leading-5 text-ink-muted">Agent and rank artwork © Riot Games, loaded from valorant-api.com. Aventas is not affiliated with or endorsed by Riot Games.</p>
   </div>;
 }

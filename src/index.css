@@ -361,3 +361,12 @@ button { -webkit-tap-highlight-color: transparent; }
 .grind-agent { position:relative; padding:16px; border-radius:11px; border:1px solid rgb(var(--color-line)/.7); background:linear-gradient(160deg, color-mix(in srgb, var(--role) 9%, transparent), transparent 55%), rgb(var(--color-app)/.35); transition:border-color 160ms ease, transform 160ms ease; }
 .grind-agent:hover { border-color:color-mix(in srgb, var(--role) 45%, transparent); transform:translateY(-1px); }
 @media (prefers-reduced-motion: reduce) { .grind-agent:hover { transform:none; } }
+.grind-face { display:inline-flex; flex:none; align-items:center; justify-content:center; overflow:hidden; border-radius:8px; border:1px solid rgb(var(--color-line)/.8); background:rgb(var(--color-line)/.35); }
+.grind-face img { width:100%; height:100%; object-fit:cover; }
+.grind-agent { overflow:hidden; isolation:isolate; }
+.grind-agent.has-portrait { min-height:186px; background:linear-gradient(105deg, rgb(var(--color-panel)) 42%, color-mix(in srgb, var(--role) 32%, rgb(var(--color-panel))) 100%); }
+.grind-portrait { position:absolute; right:-36px; top:-8px; height:150%; width:auto; z-index:-1; opacity:.9; pointer-events:none; -webkit-mask-image:linear-gradient(90deg, transparent 0, #000 40%); mask-image:linear-gradient(90deg, transparent 0, #000 40%); transition:transform 300ms ease; }
+.grind-agent:hover .grind-portrait { transform:translateX(-6px) scale(1.03); }
+@media (prefers-reduced-motion: reduce) { .grind-agent:hover .grind-portrait { transform:none; } }
+.grind-agent.has-portrait dl, .grind-agent.has-portrait > p { max-width:64%; }
+.grind-agent.has-portrait .grind-portrait { right:-48px; top:-4px; height:140%; -webkit-mask-image:linear-gradient(90deg, transparent 0, #000 45%); mask-image:linear-gradient(90deg, transparent 0, #000 45%); }
