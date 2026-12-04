@@ -166,6 +166,7 @@ pub async fn desktop_companion_data(
         "maps" => "/api/companion/maps",
         "progress" => "/api/companion/progress",
         "insights" => "/api/companion/insights",
+        "pro" => "/api/companion/pro",
         "analytics" => "/api/companion/analytics",
         _ => return Err("Unsupported Companion endpoint.".into()),
     };

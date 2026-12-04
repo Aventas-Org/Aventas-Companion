@@ -1,5 +1,22 @@
 import type { AgentMastery, MapPool, RankProgress, RoleSplit } from '../services/grind.d.mts';
 import { RANK_TIERS } from '../services/grind.mjs';
+import { agentArt, rankArt, roleArt } from '../services/valorant-assets.mjs';
+import type { AssetIndex } from '../services/valorant-assets.d.mts';
+
+/** Official role icon when the asset index is loaded, original glyph otherwise. */
+export function RoleMark({ role, art, size = 16 }: { role: string; art: AssetIndex | null; size?: number }) {
+  const icon = roleArt(art, role);
+  return icon ? <img src={icon} alt="" width={size} height={size} className="shrink-0 opacity-90" draggable={false} style={{ filter: 'brightness(0) invert(1)' }}/> : <RoleGlyph role={role} size={size}/>;
+}
+
+/** Agent face (square icon) with an initial as the offline fallback. */
+export function AgentFace({ agent, art, size = 32 }: { agent: string | null; art: AssetIndex | null; size?: number }) {
+  const a = agentArt(art, agent);
+  const icon = a?.small ?? a?.icon;
+  return <span className="grind-face" style={{ width: size, height: size }}>
+    {icon ? <img src={icon} alt="" draggable={false} loading="lazy"/> : <span className="font-display text-[12px] font-semibold text-ink-muted">{(agent ?? '?').slice(0, 1)}</span>}
+  </span>;
+}
 
 const fmt = (v: number | null | undefined, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v.toFixed(d) : '—');
 
@@ -27,7 +44,7 @@ export function RankEmblem({ index, division, radiant, size = 88 }: { index: num
   </svg>;
 }
 
-export function RankCard({ rank, sample }: { rank: RankProgress | null; sample: boolean }) {
+export function RankCard({ rank, sample, art }: { rank: RankProgress | null; sample: boolean; art: AssetIndex | null }) {
   if (!rank) return <section className="a-panel flex flex-col justify-center p-6">
     <p className="a-eyebrow">COMPETITIVE RANK</p>
     <p className="mt-2 font-display text-[17px] font-semibold text-ink">Rank appears after your Riot link</p>
@@ -41,7 +58,9 @@ export function RankCard({ rank, sample }: { rank: RankProgress | null; sample: 
       {sample && <span className="font-mono text-[10px] text-amber-300">SAMPLE</span>}
     </div>
     <div className="mt-3 flex items-center gap-5">
-      <RankEmblem index={rank.index} division={rank.division} radiant={rank.radiant}/>
+      {(() => { const tier = rankArt(art, rank); return tier?.icon
+        ? <img src={tier.icon} alt={rank.label} width={88} height={88} className="size-[88px] shrink-0 object-contain drop-shadow-[0_6px_18px_rgba(0,0,0,.45)]" draggable={false}/>
+        : <RankEmblem index={rank.index} division={rank.division} radiant={rank.radiant}/>; })()}
       <div className="min-w-0">
         <p className="a-number text-[30px] leading-none" style={{ color: rank.color }}>{rank.label}</p>
         <p className="mt-1.5 font-mono text-[12px] text-ink">{rank.rr} RR{rank.next && <span className="text-ink-muted"> · next {rank.next}</span>}</p>
@@ -64,15 +83,17 @@ export function RankCard({ rank, sample }: { rank: RankProgress | null; sample: 
 
 const roleTone: Record<string, string> = { Duelist: '#F16F63', Initiator: '#5CC8B4', Controller: '#9B8CF0', Sentinel: '#E6B84A', Unknown: '#A0ADBA' };
 
-export function AgentMasteryGrid({ agents }: { agents: AgentMastery[] }) {
+export function AgentMasteryGrid({ agents, art }: { agents: AgentMastery[]; art: AssetIndex | null }) {
   if (!agents.length) return <p className="mt-5 text-[12px] text-ink-muted">Agent mastery starts with your first recorded match.</p>;
   return <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
     {agents.slice(0, 6).map((a, i) => {
-      const r = 21, c = 2 * Math.PI * r, tone = roleTone[a.role];
-      return <article key={a.agent} className="grind-agent" style={{ ['--role' as string]: tone }}>
+      const r = 21, c = 2 * Math.PI * r, face = agentArt(art, a.agent);
+      const tone = face?.gradient[0]?.slice(0, 7) ?? roleTone[a.role];
+      return <article key={a.agent} className={'grind-agent' + (face?.portrait ? ' has-portrait' : '')} style={{ ['--role' as string]: tone }}>
+        {face?.portrait && <img src={face.portrait} alt="" aria-hidden="true" className="grind-portrait" draggable={false} loading="lazy"/>}
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="flex items-center gap-1.5 text-[11px] font-medium" style={{ color: tone }}><RoleGlyph role={a.role} size={13}/>{a.role}{i === 0 && <span className="ml-1 rounded bg-line/70 px-1.5 py-px text-[9px] text-ink">MAIN</span>}</p>
+            <p className="flex items-center gap-1.5 text-[11px] font-medium" style={{ color: tone }}><RoleMark role={a.role} art={art} size={13}/>{a.role}{i === 0 && <span className="ml-1 rounded bg-line/70 px-1.5 py-px text-[9px] text-ink">MAIN</span>}</p>
             <p className="mt-1 truncate font-display text-[22px] font-semibold tracking-[-.02em] text-ink">{a.agent}</p>
           </div>
           <div className="relative size-[52px] shrink-0" role="img" aria-label={`Mastery ${a.mastery.level}`}>
@@ -93,11 +114,11 @@ export function AgentMasteryGrid({ agents }: { agents: AgentMastery[] }) {
   </div>;
 }
 
-export function RoleSplitBars({ roles }: { roles: RoleSplit[] }) {
+export function RoleSplitBars({ roles, art }: { roles: RoleSplit[]; art: AssetIndex | null }) {
   return <ul className="mt-5 space-y-3.5">
     {roles.map(r => <li key={r.role}>
       <div className="flex items-center justify-between text-[12px]">
-        <span className="flex items-center gap-2 text-ink" style={{ color: roleTone[r.role] }}><RoleGlyph role={r.role} size={14}/><span className="text-ink">{r.role}</span></span>
+        <span className="flex items-center gap-2 text-ink" style={{ color: roleTone[r.role] }}><RoleMark role={r.role} art={art} size={14}/><span className="text-ink">{r.role}</span></span>
         <span className="font-mono text-[11px] text-ink-muted">{r.games} games · {r.winRate === null ? '—' : fmt(r.winRate) + '% WR'} · score {fmt(r.score)}</span>
       </div>
       <div className="grind-bar mt-1.5"><span style={{ width: r.share * 100 + '%', background: roleTone[r.role] }}/></div>
@@ -105,7 +126,7 @@ export function RoleSplitBars({ roles }: { roles: RoleSplit[] }) {
   </ul>;
 }
 
-export function MapPoolTable({ maps }: { maps: MapPool[] }) {
+export function MapPoolTable({ maps, art }: { maps: MapPool[]; art: AssetIndex | null }) {
   if (!maps.length) return <p className="mt-5 text-[12px] text-ink-muted">Map pool fills in as you play.</p>;
   const best = [...maps].filter(m => m.games >= 2).sort((a, b) => b.winRate - a.winRate)[0]?.map;
   const worst = [...maps].filter(m => m.games >= 2).sort((a, b) => a.winRate - b.winRate)[0]?.map;
@@ -119,7 +140,7 @@ export function MapPoolTable({ maps }: { maps: MapPool[] }) {
           <span className="block font-mono text-[10px] text-ink-muted">{m.wins}W {m.games - m.wins}L</span></td>
         <td className="w-[40%] pr-4"><div className="flex items-center gap-2"><div className="grind-bar flex-1"><span style={{ width: m.winRate + '%', background: m.winRate >= 50 ? 'rgb(52 211 153)' : 'rgb(var(--color-accent))' }}/></div><span className="w-9 text-right font-mono text-[11px] text-ink">{fmt(m.winRate)}%</span></div></td>
         <td className="text-right font-mono text-ink">{fmt(m.score)}</td>
-        <td className="hidden text-right text-ink-muted sm:table-cell">{m.topAgent ?? '—'}</td>
+        <td className="hidden text-right text-ink-muted sm:table-cell"><span className="inline-flex items-center gap-2">{m.topAgent ?? '—'}{m.topAgent && <AgentFace agent={m.topAgent} art={art} size={24}/>}</span></td>
       </tr>)}
     </tbody>
   </table>;
