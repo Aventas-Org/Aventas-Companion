@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { AgentMastery, MapPool, Mission, RankProgress, ScoredMatch, LevelState } from '../services/grind.d.mts';
+import type { AgentMastery, MapPool, Mission, RankProgress, RoleSplit, ScoredMatch, LevelState } from '../services/grind.d.mts';
 import type { AssetIndex } from '../services/valorant-assets.d.mts';
 import { agentArt, mapArt, rankArt } from '../services/valorant-assets.mjs';
 import { AgentFace, RankEmblem, RoleMark } from './ValorantGrind';
@@ -147,7 +147,7 @@ export function MissionList({ missions }: { missions: Mission[] }) {
   </li>)}</ul>;
 }
 
-export function RoleList({ roles, art }: { roles: import('../services/grind.d.mts').RoleSplit[]; art: AssetIndex | null }) {
+export function RoleList({ roles, art }: { roles: RoleSplit[]; art: AssetIndex | null }) {
   return <ul className="space-y-2.5">{roles.filter(r => r.games).map(r => <li key={r.role}>
     <div className="flex items-center justify-between text-[13px]"><span className="flex items-center gap-2 text-ink"><RoleMark role={r.role} art={art} size={14}/>{r.role}</span>
       <span className="tr-num text-ink-muted">{r.games} games · <span className={(r.winRate ?? 0) >= 50 ? 'text-win' : 'text-loss'}>{fmt(r.winRate)}%</span></span></div>
