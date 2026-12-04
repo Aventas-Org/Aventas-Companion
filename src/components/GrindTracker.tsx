@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { AgentMastery, MapPool, Mission, RankProgress, ScoredMatch, LevelState } from '../services/grind.d.mts';
 import type { AssetIndex } from '../services/valorant-assets.d.mts';
-import { agentArt, rankArt } from '../services/valorant-assets.mjs';
+import { agentArt, mapArt, rankArt } from '../services/valorant-assets.mjs';
 import { AgentFace, RankEmblem, RoleMark } from './ValorantGrind';
 
 const fmt = (v: number | null | undefined, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v.toFixed(d) : '—');
@@ -100,6 +100,7 @@ export function MatchHistory({ list, art, onOpen }: { list: ScoredMatch[]; art: 
         const win = m.result === 'victory';
         return <li key={m.id}><button type="button" onClick={() => onOpen(m.id)} aria-label={`Review ${m.agent ?? 'match'} on ${m.map ?? 'unknown map'}`}
           className={'tr-match a-press ' + (win ? 'is-win' : m.result === 'draw' ? 'is-draw' : 'is-loss')}>
+          {mapArt(art, m.map)?.banner && <img className="tr-match-map" src={mapArt(art, m.map)!.banner!} alt="" draggable={false} loading="lazy"/>}
           <AgentFace agent={m.agent} art={art} size={40}/>
           <div className="min-w-0">
             <p className={'text-[13px] font-semibold ' + (win ? 'text-win' : m.result === 'draw' ? 'text-ink-muted' : 'text-loss')}>{win ? 'Victory' : m.result === 'draw' ? 'Draw' : 'Defeat'}</p>

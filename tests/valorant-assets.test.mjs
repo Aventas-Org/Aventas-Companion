@@ -32,3 +32,15 @@ describe('valorant assets', () => {
     assert.equal(await loadAssetIndex(async () => { throw new Error('offline'); }, Date.now()), null);
   });
 });
+
+it('indexes map banners and ignores maps without art or off-CDN urls', async () => {
+  const { buildAssetIndex, mapArt } = await import('../src/services/valorant-assets.mjs');
+  const idx = buildAssetIndex({ data: [] }, { data: [] }, { data: [
+    { displayName: 'Ascent', listViewIcon: 'https://media.valorant-api.com/maps/x/listviewicon.png', splash: 'https://evil.example/s.png' },
+    { displayName: 'The Range' },
+  ] });
+  assert.equal(mapArt(idx, 'ascent').banner, 'https://media.valorant-api.com/maps/x/listviewicon.png');
+  assert.equal(mapArt(idx, 'Ascent').splash, null);
+  assert.equal(mapArt(idx, 'The Range'), null);
+  assert.equal(mapArt(null, 'Ascent'), null);
+});

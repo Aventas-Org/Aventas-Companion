@@ -11,7 +11,7 @@
  */
 
 export const ASSET_CDN = 'https://media.valorant-api.com';
-const CACHE_KEY = 'aventas.valorant-assets.v1';
+const CACHE_KEY = 'aventas.valorant-assets.v2';
 const CACHE_MS = 7 * 86_400_000;
 
 /** @param {unknown} v */
@@ -25,8 +25,9 @@ const cdn = (/** @type {unknown} */ v) => { const u = s(v); return u && u.starts
  * Builds a compact index from the raw `/v1/agents` and `/v1/competitivetiers` payloads.
  * @param {unknown} agentsPayload
  * @param {unknown} tiersPayload
+ * @param {unknown} [mapsPayload] `/v1/maps`, optional
  */
-export function buildAssetIndex(agentsPayload, tiersPayload) {
+export function buildAssetIndex(agentsPayload, tiersPayload, mapsPayload) {
   /** @type {Record<string, { name: string, icon: string|null, small: string|null, portrait: string|null, background: string|null, gradient: string[], role: string|null, roleIcon: string|null }>} */
   const agents = {};
   const agentRows = /** @type {any} */ (agentsPayload)?.data;
@@ -50,7 +51,15 @@ export function buildAssetIndex(agentsPayload, tiersPayload) {
     const color = s(t.color);
     tiers[assetKey(name)] = { name, icon: cdn(t.largeIcon ?? t.smallIcon), color: color && /^[0-9a-f]{8}$/i.test(color) ? '#' + color.slice(0, 6) : null };
   }
-  return { agents, tiers, fetchedAt: 0 };
+  /** @type {Record<string, { name: string, banner: string|null, splash: string|null }>} */
+  const maps = {};
+  const mapRows = /** @type {any} */ (mapsPayload)?.data;
+  if (Array.isArray(mapRows)) for (const m of mapRows) {
+    const name = s(m?.displayName);
+    if (!name || !m?.listViewIcon) continue;
+    maps[assetKey(name)] = { name, banner: cdn(m.listViewIcon), splash: cdn(m.splash) };
+  }
+  return { agents, tiers, maps, fetchedAt: 0 };
 }
 
 /** @typedef {ReturnType<typeof buildAssetIndex>} AssetIndex */
@@ -67,6 +76,11 @@ export function rankArt(index, rank) {
   return index.tiers[key] ?? null;
 }
 
+/** @param {AssetIndex|null} index @param {string|null|undefined} map */
+export function mapArt(index, map) {
+  return index?.maps?.[assetKey(map)] ?? null;
+}
+
 /** @param {AssetIndex|null} index @param {string} role */
 export function roleArt(index, role) {
   if (!index) return null;
@@ -76,7 +90,7 @@ export function roleArt(index, role) {
 
 /**
  * Loads the index with a week-long localStorage cache.
- * @param {(path: '/v1/agents' | '/v1/competitivetiers') => Promise<unknown>} fetchJson
+ * @param {(path: '/v1/agents' | '/v1/competitivetiers' | '/v1/maps') => Promise<unknown>} fetchJson
  * @param {number} now
  * @returns {Promise<AssetIndex|null>}
  */
@@ -86,8 +100,8 @@ export async function loadAssetIndex(fetchJson, now) {
   try { cached = JSON.parse(globalThis.localStorage?.getItem(CACHE_KEY) ?? 'null'); } catch { cached = null; }
   if (cached && now - cached.fetchedAt < CACHE_MS && Object.keys(cached.agents ?? {}).length) return cached;
   try {
-    const [agents, tiers] = await Promise.all([fetchJson('/v1/agents'), fetchJson('/v1/competitivetiers')]);
-    const index = { ...buildAssetIndex(agents, tiers), fetchedAt: now };
+    const [agents, tiers, maps] = await Promise.all([fetchJson('/v1/agents'), fetchJson('/v1/competitivetiers'), fetchJson('/v1/maps').catch(() => null)]);
+    const index = { ...buildAssetIndex(agents, tiers, maps), fetchedAt: now };
     if (!Object.keys(index.agents).length) return cached;
     try { globalThis.localStorage?.setItem(CACHE_KEY, JSON.stringify(index)); } catch { /* storage full or blocked */ }
     return index;

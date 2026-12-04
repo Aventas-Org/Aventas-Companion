@@ -433,3 +433,9 @@ button { -webkit-tap-highlight-color: transparent; }
   .a-button-primary { color: #0a0a0a; background: rgb(var(--color-ink)); border-color: rgb(var(--color-ink)); }
   .a-button-primary:hover:not(:disabled) { background: rgb(var(--color-ink) / .86); border-color: rgb(var(--color-ink) / .86); }
 }
+@layer components {
+  .tr-match { overflow: hidden; isolation: isolate; }
+  .tr-match-map { position: absolute; inset: 0 0 0 auto; width: 46%; height: 100%; object-fit: cover; z-index: -1; opacity: .16; pointer-events: none;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 70%); mask-image: linear-gradient(90deg, transparent 0, #000 70%); }
+  .tr-match:hover .tr-match-map { opacity: .26; }
+}
