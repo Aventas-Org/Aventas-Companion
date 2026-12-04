@@ -25,7 +25,7 @@ export default {
         },
         accent: 'rgb(var(--color-accent) / <alpha-value>)',
         win: 'rgb(74 222 160 / <alpha-value>)',
-        loss: 'rgb(244 102 112 / <alpha-value>)',
+        loss: 'rgb(236 84 88 / <alpha-value>)',
       },
     },
   },

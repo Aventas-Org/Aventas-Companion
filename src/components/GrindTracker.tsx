@@ -38,14 +38,14 @@ export function PlayerBanner({ name, tag, rank, level, history, topAgent, art, b
     ['Win rate', cur.winRate, prev.winRate, 0, '%'], ['K/D', cur.kd, prev.kd, 2, ''], ['ACS', cur.acs, prev.acs, 0, ''],
     ['Headshot', cur.hs, prev.hs, 0, '%'], ['ADR', cur.adr, prev.adr, 0, ''],
   ];
-  return <section className="tr-banner">
+  return <section className="tr-banner av-notch">
     {splash && <img className="tr-banner-splash" src={splash} alt="" draggable={false}/>}
     <div className="relative flex flex-wrap items-center gap-x-10 gap-y-6">
       <div className="flex items-center gap-5">
         {tier?.icon ? <img src={tier.icon} alt="" width={84} height={84} draggable={false}/>
           : rank ? <RankEmblem index={rank.index} division={rank.division} radiant={rank.radiant} size={84}/> : <div className="size-[84px] rounded-full border border-line"/>}
         <div>
-          <p className="text-[13px] text-ink-muted">{name}{tag && <span className="text-ink-muted/70">#{tag}</span>} {badge}</p>
+          <p className="av-eyebrow">Current rank</p><p className="mt-1 text-[13px] text-ink-muted">{name}{tag && <span className="text-ink-muted/70">#{tag}</span>} {badge}</p>
           <p className="tr-display mt-0.5 text-[38px] leading-none" style={{ color: rank?.color }}>{rank ? rank.label : 'Unranked'}</p>
           {rank && <div className="mt-2.5 flex items-center gap-3">
             <div className="h-1.5 w-[180px] overflow-hidden rounded-full bg-white/10"><div className="a-meter-fill h-full rounded-full" style={{ width: `${rank.radiant ? 100 : rank.rr}%`, background: rank.color }}/></div>
@@ -118,7 +118,7 @@ export function MatchHistory({ list, art, onOpen }: { list: ScoredMatch[]; art: 
 }
 
 export function Rail({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
-  return <section className="tr-rail"><div className="mb-3 flex items-baseline justify-between"><h2 className="text-[14px] font-semibold text-ink">{title}</h2>{action && <span className="text-[12px] text-ink-muted">{action}</span>}</div>{children}</section>;
+  return <section className="tr-rail av-notch-sm"><div className="mb-3 flex items-baseline justify-between"><h2 className="av-eyebrow !text-ink">{title}</h2>{action && <span className="text-[12px] text-ink-muted">{action}</span>}</div>{children}</section>;
 }
 
 export function TopAgents({ agents, art }: { agents: AgentMastery[]; art: AssetIndex | null }) {

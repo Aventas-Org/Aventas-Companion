@@ -12,12 +12,12 @@
  * them on <html> when the user picks another preset.
  */
 :root {
-  --color-app: 13 17 24;
-  --color-panel: 23 29 37;
-  --color-line: 42 52 65;
-  --color-ink: 241 242 240;
-  --color-ink-muted: 160 173 186;
-  --color-accent: 241 111 99;
+  --color-app: 10 10 10;
+  --color-panel: 20 20 20;
+  --color-line: 38 38 38;
+  --color-ink: 242 242 238;
+  --color-ink-muted: 154 154 150;
+  --color-accent: 214 56 60;
   --app-background: none;
 }
 
@@ -413,3 +413,23 @@ button { -webkit-tap-highlight-color: transparent; }
 .cw-below { background-image: repeating-linear-gradient(135deg, transparent 0 3px, rgb(0 0 0 / .28) 3px 5px); }
 .cw-enter { animation: a-fade-in 240ms var(--ease-out) both; }
 @media (prefers-reduced-motion: reduce) { .cw-enter { animation: none; } }
+
+/* Aventas signature: the angles of the AV mark. Notched corners, angled result edges, hairline frames. */
+@layer components {
+  .av-notch { clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px)); }
+  .av-notch-sm { clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%); }
+  .av-eyebrow { font-size: 10.5px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: rgb(var(--color-ink-muted)); }
+  .tr-banner { border-radius: 0; border: 0; padding: 30px 34px 18px;
+    background:
+      linear-gradient(rgb(255 255 255 / .025) 1px, transparent 1px) 0 0 / 100% 28px,
+      linear-gradient(100deg, rgb(var(--color-panel)) 0%, rgb(var(--color-panel)) 55%, rgb(var(--color-panel) / .55) 100%); }
+  .tr-banner::after { content: ''; position: absolute; left: 0; top: 0; width: 64px; height: 2px; background: rgb(var(--color-accent)); }
+  .tr-rail { border-radius: 0; border: 1px solid rgb(var(--color-line)); background: rgb(var(--color-panel) / .6); }
+  .tr-match { border-radius: 0; background: rgb(var(--color-panel)); }
+  .tr-match::before { top: 0; bottom: 0; width: 4px; border-radius: 0; clip-path: polygon(0 0, 100% 6px, 100% calc(100% - 6px), 0 100%); }
+  .tr-match.is-win { background: linear-gradient(90deg, rgb(74 222 160 / .06), rgb(var(--color-panel)) 35%); }
+  .tr-match.is-loss { background: linear-gradient(90deg, rgb(214 56 60 / .08), rgb(var(--color-panel)) 35%); }
+  .tr-match.is-loss::before { background: rgb(var(--color-accent)); }
+  .a-button-primary { color: #0a0a0a; background: rgb(var(--color-ink)); border-color: rgb(var(--color-ink)); }
+  .a-button-primary:hover:not(:disabled) { background: rgb(var(--color-ink) / .86); border-color: rgb(var(--color-ink) / .86); }
+}

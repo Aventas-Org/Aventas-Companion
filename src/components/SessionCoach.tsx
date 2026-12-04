@@ -7,10 +7,10 @@ const bar = { idle: 'bg-white/20', go: 'bg-win', warn: 'bg-amber-300', stop: 'bg
 export function SessionCoach({ rows }: { rows: unknown[] }) {
   const c = buildSessionCoach(rows, Date.now(), -new Date().getTimezoneOffset());
   const best = c.blocks.find(b => b.label === c.bestBlock);
-  return <section className="tr-rail cw-enter" aria-label="Session coach">
+  return <section className="tr-rail av-notch-sm cw-enter" aria-label="Session coach">
     <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
       <div className="min-w-[220px] flex-1">
-        <p className="text-[12px] text-ink-muted">Today&apos;s session{c.live ? ` · ${c.games} games · ${c.wins}W ${c.losses}L` : ''}{c.live && c.netRR !== null ? <> · <span className={c.netRR >= 0 ? 'text-win' : 'text-loss'}>{c.netRR >= 0 ? '+' : ''}{c.netRR} RR</span></> : null}</p>
+        <p className="av-eyebrow">Today&apos;s session{c.live ? ` · ${c.games} games · ${c.wins}W ${c.losses}L` : ''}{c.live && c.netRR !== null ? <> · <span className={c.netRR >= 0 ? 'text-win' : 'text-loss'}>{c.netRR >= 0 ? '+' : ''}{c.netRR} RR</span></> : null}</p>
         <p className={'tr-display mt-1 text-[26px] leading-tight ' + tone[c.verdict.tone]}>{c.verdict.label}</p>
         <p className="mt-1 max-w-[460px] text-[13px] leading-5 text-ink-muted">{c.verdict.text}</p>
         {c.signals.length > 0 && <p className="mt-2 text-[12px] text-ink-muted">{c.signals.join(' · ')}</p>}
