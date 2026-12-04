@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { reviewMatch } from '../services/match-review.mjs';
 import type { MatchReview } from '../services/match-review.d.mts';
 import type { AssetIndex } from '../services/valorant-assets.d.mts';
@@ -34,6 +35,7 @@ function Full({ r }: { r: MatchReview }) {
 export function MatchReviewPanel({ rows, matchId, pro, art, onClose }: {
   rows: unknown[]; matchId: string; pro: boolean; art: AssetIndex | null; onClose: () => void;
 }) {
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
   const r = reviewMatch(rows, matchId);
   if (!r) return null;
   return <div className="fixed inset-0 z-40 flex justify-end bg-black/50" role="dialog" aria-modal="true" aria-label="Match review" onClick={onClose}>
@@ -47,7 +49,7 @@ export function MatchReviewPanel({ rows, matchId, pro, art, onClose }: {
           <p className="font-mono text-[11px] text-ink-muted">{r.map ?? '—'} · {r.kills}/{r.deaths}/{r.assists}{r.rrChange !== null ? ` · ${r.rrChange >= 0 ? '+' : ''}${r.rrChange} RR` : ''}</p>
         </div>
         <div className="text-right"><p className="a-number text-[34px] leading-none text-ink">{r.score}<span className="ml-1 text-[16px] text-ink-muted">{r.grade}</span></p>
-          <p className="text-[10px] text-ink-muted">{r.percentile === null ? 'First match' : `Top ${100 - r.percentile}% of your games`}</p></div>
+          <p className="text-[10px] text-ink-muted">{r.percentile === null ? 'First match' : r.percentile >= 50 ? `Top ${Math.max(1, 100 - r.percentile)}% of your games` : `Bottom ${Math.max(1, r.percentile)}% of your games`}</p></div>
       </div>
       <p className="mt-5 text-[14px] text-ink">{r.verdict}</p>
       <div className="a-subtle-rule my-5"/>

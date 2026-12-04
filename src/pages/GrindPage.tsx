@@ -7,6 +7,7 @@ import { AgentFace, AgentMasteryGrid, MapPoolTable, RankCard, RoleSplitBars } fr
 import { useValorantAssets } from '../hooks/useValorantAssets';
 import { MatchReviewPanel } from '../components/MatchReviewPanel';
 import { SessionCoach } from '../components/SessionCoach';
+import { listModes, filterByMode, readPeak, checkIn } from '../services/daily.mjs';
 import type { AssetIndex } from '../services/valorant-assets.d.mts';
 import { EmptyWorkspace, ErrorWorkspace, LoadingWorkspace, PageHeader, SectionHeading, Signal } from '../components/WorkspaceUI';
 import type { NavId } from '../components/nav';
@@ -30,7 +31,7 @@ function sampleRows(now: number): unknown[] {
     return { id: 'sample-' + i, playedAt: now - h * HOUR, result: win ? 'victory' : 'defeat',
       kills: 12 + s + (win ? 4 : 0), deaths: 11 + ((i * 5) % 7), assists: 3 + (i % 6),
       acs: 170 + s * 14 + (win ? 25 : 0), adr: 115 + s * 8, headshotPercent: 17 + (i * 13) % 17,
-      map: maps[i % maps.length], agent: agents[(i * 3) % agents.length], mode: 'competitive',
+      map: maps[i % maps.length], agent: agents[(i * 3) % agents.length], mode: i % 4 === 3 ? 'unrated' : 'competitive',
       rrChange: win ? 17 + (s % 8) : -(13 + (s % 7)) };
   });
 }
@@ -69,7 +70,6 @@ function LevelRing({ grind, accent }: { grind: Grind; accent?: string }) {
       <span className="a-number text-[64px] leading-none text-ink">{grind.level.level}</span>
       <span className="mt-1 font-mono text-[11px] text-ink-muted">{grind.level.into} / {grind.level.needed} XP</span>
     </div>
-    <p className="text-[10px] leading-5 text-ink-muted">Agent and rank artwork © Riot Games, loaded from valorant-api.com. Aventas is not affiliated with or endorsed by Riot Games.</p>
   </div>;
 }
 
@@ -113,7 +113,6 @@ function BadgeTile({ b }: { b: Badge }) {
       <p className="truncate text-[11px] text-ink-muted">{b.tierName} · {b.detail} {b.value}</p>
       <p className="mt-0.5 font-mono text-[10px] text-ink-muted">{b.next === null ? 'Maxed' : `Next at ${b.next}`}</p>
     </div>
-    <p className="text-[10px] leading-5 text-ink-muted">Agent and rank artwork © Riot Games, loaded from valorant-api.com. Aventas is not affiliated with or endorsed by Riot Games.</p>
   </div>;
 }
 
@@ -166,7 +165,20 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
     return () => { cancelled = true; };
   }, [phase, account, revision, now]);
 
-  const grind = useMemo(() => source.phase === 'ready' ? buildGrind(source.rows, now, source.rank) : null, [source, now]);
+  const [mode, setMode] = useState<string>(() => localStorage.getItem('aventas.grind.mode') ?? 'all');
+  const modes = useMemo(() => source.phase === 'ready' ? listModes(source.rows) : [], [source]);
+  const activeMode = mode === 'all' || modes.some(m => m.id === mode) ? mode : 'all';
+  const rows = useMemo(() => source.phase === 'ready' ? filterByMode(source.rows, activeMode) : [], [source, activeMode]);
+  const peak = source.phase === 'ready' ? readPeak(source.rank) : null;
+  const [visit] = useState(() => {
+    let stored: unknown = [];
+    try { stored = JSON.parse(localStorage.getItem('aventas.checkins') ?? '[]'); } catch { /* corrupt: start over */ }
+    const c = checkIn(stored, Date.now(), -new Date().getTimezoneOffset());
+    try { localStorage.setItem('aventas.checkins', JSON.stringify(c.days)); } catch { /* storage full or blocked */ }
+    return c;
+  });
+  const pickMode = (id: string) => { setMode(id); try { localStorage.setItem('aventas.grind.mode', id); } catch { /* ignore */ } };
+  const grind = useMemo(() => source.phase === 'ready' ? buildGrind(rows, now, source.rank) : null, [source, rows, now]);
   const countdown = useCountdown(grind?.weekEndsAt ?? now);
 
   // Level-up moment: compare with the level seen on the last visit (real data only).
@@ -203,10 +215,20 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
       <button type="button" className="ml-auto text-[12px] text-ink-muted hover:text-ink" onClick={() => setLevelUp(null)}>Dismiss</button>
     </div>}
 
+    <div className="flex flex-wrap items-center gap-3">
+      <p className="text-[12px] text-ink" role="status"><span className="a-number mr-1.5 text-accent">DAY {visit.streak}</span>
+        {visit.isNew ? 'Checked in for today.' : 'Already checked in today.'}{visit.best > visit.streak ? <span className="text-ink-muted"> Best: {visit.best} days.</span> : null}</p>
+      {peak && <p className="text-[12px] text-ink-muted">Peak <span className="text-ink">{peak.radiant ? 'Radiant' : `${peak.tier} ${peak.division}`}</span>{peak.when ? ` in ${peak.when}` : ''}</p>}
+      {modes.length > 1 && <div className="ml-auto flex gap-1" role="radiogroup" aria-label="Match type">
+        {[{ id: 'all', label: 'All', games: 0 }, ...modes].map(m => <button key={m.id} type="button" role="radio" aria-checked={activeMode === m.id} onClick={() => pickMode(m.id)}
+          className={'rounded-md px-2.5 py-1 text-[11px] transition-colors ' + (activeMode === m.id ? 'bg-accent text-[#141a20]' : 'text-ink-muted hover:bg-line/40 hover:text-ink')}>{m.label}</button>)}
+      </div>}
+    </div>
+
     {/* Hero: level, form and the next reason to queue */}
     <section className="a-panel grid gap-8 overflow-hidden p-6 md:p-8 lg:grid-cols-[auto_1fr]">
-      <LevelRing grind={grind} accent={source.phase === 'ready' && source.pro.active && source.pro.prefs.accent ? ACCENTS[source.pro.prefs.accent] : undefined}/>
-      {source.phase === 'ready' && source.pro.active && <p className="text-center text-[12px] text-ink-muted"><span className="mr-1.5 rounded bg-accent px-1.5 py-px text-[9px] font-bold text-[#141a20]">PRO</span>{source.pro.prefs.title ?? 'Aventas Pro'}{source.pro.prefs.showcaseBadge ? ` · ${grind.badges.find(b => b.id === source.pro.prefs.showcaseBadge)?.name ?? ''}` : ''}</p>}
+      <div className="flex flex-col items-center gap-3"><LevelRing grind={grind} accent={source.phase === 'ready' && source.pro.active && source.pro.prefs.accent ? ACCENTS[source.pro.prefs.accent] : undefined}/>
+      {source.phase === 'ready' && source.pro.active && <p className="text-center text-[12px] text-ink-muted"><span className="mr-1.5 rounded bg-accent px-1.5 py-px text-[9px] font-bold text-[#141a20]">PRO</span>{source.pro.prefs.title ?? 'Aventas Pro'}{source.pro.prefs.showcaseBadge ? ` · ${grind.badges.find(b => b.id === source.pro.prefs.showcaseBadge)?.name ?? ''}` : ''}</p>}</div>
       <div className="flex min-w-0 flex-col justify-center gap-6">
         <div className="grid grid-cols-2 gap-x-8 gap-y-5 sm:grid-cols-4">
           <div><p className="a-eyebrow">AVENTAS SCORE</p>
@@ -287,11 +309,12 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
       <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{grind.badges.map(b => <BadgeTile key={b.id} b={b}/>)}</div>
     </section>
 
+    {source.phase === 'ready' && <SessionCoach rows={rows}/>}
+
     <section className="a-panel overflow-hidden">
       <div className="p-6 pb-3"><SectionHeading title="Recent matches" detail="Aventas Score grade and XP earned per match"/></div>
-      {source.phase === 'ready' && <SessionCoach rows={source.rows}/>}
       <MatchLedger list={grind.history} art={art} onOpen={setReviewing}/>
-      {reviewing && source.phase === 'ready' && <MatchReviewPanel rows={source.rows} matchId={reviewing} pro={source.pro.active} art={art} onClose={() => setReviewing(null)}/>}
+      {reviewing && source.phase === 'ready' && <MatchReviewPanel rows={rows} matchId={reviewing} pro={source.pro.active} art={art} onClose={() => setReviewing(null)}/>}
     </section>
     <p className="text-[10px] leading-5 text-ink-muted">Agent and rank artwork © Riot Games, loaded from valorant-api.com. Aventas is not affiliated with or endorsed by Riot Games.</p>
   </div>;
