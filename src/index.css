@@ -390,3 +390,26 @@ button { -webkit-tap-highlight-color: transparent; }
   .a-button, .a-press, .a-meter-fill { transition: none; }
   .a-button:active:not(:disabled), .a-press:active { transform: none; }
 }
+
+/* Tracker layout: banner, match rows, rails. One accent, win green, loss red. */
+@layer components {
+  .tr-display { font-family: var(--font-display); font-weight: 700; font-stretch: 85%; letter-spacing: -.01em; }
+  .tr-num { font-family: var(--font-display); font-variant-numeric: tabular-nums; font-weight: 600; }
+  .tr-banner { position: relative; overflow: hidden; isolation: isolate; padding: 28px 32px 18px; border-radius: 12px;
+    background: linear-gradient(100deg, rgb(var(--color-panel)) 0%, rgb(var(--color-panel)) 55%, rgb(var(--color-panel) / .6) 100%); border: 1px solid rgb(255 255 255 / .06); }
+  .tr-banner-splash { position: absolute; right: -40px; top: -60px; height: 170%; width: auto; z-index: -1; opacity: .22; pointer-events: none;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 40%); mask-image: linear-gradient(90deg, transparent 0, #000 40%); }
+  .tr-match { position: relative; display: grid; width: 100%; align-items: center; gap: 18px; padding: 10px 16px 10px 18px; text-align: left; border-radius: 8px;
+    grid-template-columns: 40px minmax(120px, 1.3fr) 1fr .6fr .6fr .6fr .5fr .5fr; background: rgb(var(--color-panel)); }
+  .tr-match::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; }
+  .tr-match.is-win { background: linear-gradient(90deg, rgb(74 222 160 / .07), rgb(var(--color-panel)) 40%); }
+  .tr-match.is-win::before { background: rgb(74 222 160); }
+  .tr-match.is-loss { background: linear-gradient(90deg, rgb(244 102 112 / .07), rgb(var(--color-panel)) 40%); }
+  .tr-match.is-loss::before { background: rgb(244 102 112); }
+  .tr-match.is-draw::before { background: rgb(255 255 255 / .3); }
+  .tr-match:hover { filter: brightness(1.12); }
+  .tr-rail { padding: 18px; border-radius: 12px; background: rgb(var(--color-panel)); border: 1px solid rgb(255 255 255 / .05); }
+}
+.cw-below { background-image: repeating-linear-gradient(135deg, transparent 0 3px, rgb(0 0 0 / .28) 3px 5px); }
+.cw-enter { animation: a-fade-in 240ms var(--ease-out) both; }
+@media (prefers-reduced-motion: reduce) { .cw-enter { animation: none; } }
