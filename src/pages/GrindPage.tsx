@@ -5,12 +5,16 @@ import { buildGrind } from '../services/grind.mjs';
 import type { Badge, Grind, Mission, ScoredMatch } from '../services/grind.d.mts';
 import { AgentFace, AgentMasteryGrid, MapPoolTable, RankCard, RoleSplitBars } from '../components/ValorantGrind';
 import { useValorantAssets } from '../hooks/useValorantAssets';
+import { MatchReviewPanel } from '../components/MatchReviewPanel';
 import type { AssetIndex } from '../services/valorant-assets.d.mts';
 import { EmptyWorkspace, ErrorWorkspace, LoadingWorkspace, PageHeader, SectionHeading, Signal } from '../components/WorkspaceUI';
 import type { NavId } from '../components/nav';
 
-type Source = { phase: 'loading' } | { phase: 'error'; message: string } | { phase: 'ready'; rows: unknown[]; rank: unknown; sample: boolean };
+type Source = { phase: 'loading' } | { phase: 'error'; message: string } | { phase: 'ready'; rows: unknown[]; rank: unknown; sample: boolean; pro: ProState };
 
+type ProState = { active: boolean; prefs: { accent: string | null; title: string | null; showcaseBadge: string | null } };
+const FREE: ProState = { active: false, prefs: { accent: null, title: null, showcaseBadge: null } };
+const ACCENTS: Record<string, string> = { coral: '#f16f63', crimson: '#e0465c', amber: '#e6b84a', jade: '#3fc48a', teal: '#4fb7c4', azure: '#5b8def', violet: '#9b8cf0', ivory: '#f1f2f0' };
 const SEEN_KEY = 'aventas.grind.seen';
 const HOUR = 3_600_000;
 
@@ -49,14 +53,14 @@ function Grade({ grade, large = false }: { grade: string; large?: boolean }) {
 }
 
 /** Level ring: the one memorable signal on this page. */
-function LevelRing({ grind }: { grind: Grind }) {
+function LevelRing({ grind, accent }: { grind: Grind; accent?: string }) {
   const r = 92, c = 2 * Math.PI * r, p = grind.level.progress;
   return <div className="relative mx-auto size-[220px] shrink-0" role="img"
     aria-label={`Level ${grind.level.level}, ${Math.round(p * 100)} percent to next level`}>
     <svg viewBox="0 0 220 220" className="absolute inset-0 size-full -rotate-90" fill="none" aria-hidden="true">
       <circle cx="110" cy="110" r="106" stroke="rgb(var(--color-line))" strokeOpacity=".5" strokeDasharray="2 7"/>
       <circle cx="110" cy="110" r={r} stroke="rgb(var(--color-line))" strokeWidth="10"/>
-      <circle cx="110" cy="110" r={r} stroke="rgb(var(--color-accent))" strokeWidth="10" strokeLinecap="round"
+      <circle cx="110" cy="110" r={r} stroke={accent ?? 'rgb(var(--color-accent))'} strokeWidth="10" strokeLinecap="round"
         strokeDasharray={`${c * p} ${c}`} className="grind-ring-fill"/>
     </svg>
     <div className="absolute inset-0 flex flex-col items-center justify-center">
@@ -121,9 +125,10 @@ function nextGoal(g: Grind): string {
   return `${g.level.needed - g.level.into} XP to level ${g.level.level + 1}`;
 }
 
-function MatchLedger({ list, art }: { list: ScoredMatch[]; art: AssetIndex | null }) {
+function MatchLedger({ list, art, onOpen }: { list: ScoredMatch[]; art: AssetIndex | null; onOpen: (id: string) => void }) {
   return <ol className="divide-y divide-line/60">
-    {list.map(m => <li key={m.id} className="grid grid-cols-[36px_36px_1fr_auto_auto] items-center gap-4 px-5 py-3">
+    {list.map(m => <li key={m.id}><button type="button" onClick={() => onOpen(m.id)} aria-label={`Review ${m.agent ?? 'match'} on ${m.map ?? 'unknown map'}`}
+      className="grid w-full grid-cols-[36px_36px_1fr_auto_auto] items-center gap-4 px-5 py-3 text-left transition-colors hover:bg-line/30">
       <Grade grade={m.grade}/>
       <AgentFace agent={m.agent} art={art} size={36}/>
       <div className="min-w-0">
@@ -132,7 +137,7 @@ function MatchLedger({ list, art }: { list: ScoredMatch[]; art: AssetIndex | nul
       </div>
       <span className={'text-[11px] font-semibold ' + (m.result === 'victory' ? 'text-emerald-400' : 'text-ink-muted')}>{m.result === 'victory' ? 'WIN' : m.result === 'draw' ? 'DRAW' : 'LOSS'}</span>
       <span className="w-[96px] text-right font-mono text-[11px]"><span className="text-accent">+{m.xp} XP</span>{m.rrChange !== null && <span className={'block ' + (m.rrChange >= 0 ? 'text-emerald-400' : 'text-amber-300')}>{m.rrChange >= 0 ? '+' : ''}{m.rrChange} RR</span>}</span>
-    </li>)}
+    </button></li>)}
   </ol>;
 }
 
@@ -143,17 +148,19 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
   const [levelUp, setLevelUp] = useState<number | null>(null);
   const now = useRef(Date.now()).current;
   const art = useValorantAssets();
+  const [reviewing, setReviewing] = useState<string | null>(null);
 
   useEffect(() => {
     if (phase === 'checking') return;
-    if (phase !== 'signed-in' || !account) { setSource({ phase: 'ready', rows: sampleRows(now), rank: { tier: 'Platinum', division: 2, rr: 64 }, sample: true }); return; }
+    if (phase !== 'signed-in' || !account) { setSource({ phase: 'ready', rows: sampleRows(now), rank: { tier: 'Platinum', division: 2, rr: 64 }, sample: true, pro: FREE }); return; }
     let cancelled = false;
     setSource({ phase: 'loading' });
     Promise.all([
       invoke<Record<string, unknown>>('desktop_companion_data', { endpoint: 'matches' }),
       invoke<Record<string, unknown>>('desktop_companion_data', { endpoint: 'profile' }).catch(() => null),
+      invoke<ProState>('desktop_companion_data', { endpoint: 'pro' }).catch(() => FREE),
     ])
-      .then(([data, profile]) => { if (!cancelled) setSource({ phase: 'ready', rows: Array.isArray(data.matches) ? data.matches : [], rank: profile, sample: false }); })
+      .then(([data, profile, pro]) => { if (!cancelled) setSource({ phase: 'ready', rows: Array.isArray(data.matches) ? data.matches : [], rank: profile, sample: false, pro: pro?.prefs ? pro : FREE }); })
       .catch(error => { if (!cancelled) setSource({ phase: 'error', message: String(error) }); });
     return () => { cancelled = true; };
   }, [phase, account, revision, now]);
@@ -197,7 +204,8 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
 
     {/* Hero: level, form and the next reason to queue */}
     <section className="a-panel grid gap-8 overflow-hidden p-6 md:p-8 lg:grid-cols-[auto_1fr]">
-      <LevelRing grind={grind}/>
+      <LevelRing grind={grind} accent={source.phase === 'ready' && source.pro.active && source.pro.prefs.accent ? ACCENTS[source.pro.prefs.accent] : undefined}/>
+      {source.phase === 'ready' && source.pro.active && <p className="text-center text-[12px] text-ink-muted"><span className="mr-1.5 rounded bg-accent px-1.5 py-px text-[9px] font-bold text-[#141a20]">PRO</span>{source.pro.prefs.title ?? 'Aventas Pro'}{source.pro.prefs.showcaseBadge ? ` · ${grind.badges.find(b => b.id === source.pro.prefs.showcaseBadge)?.name ?? ''}` : ''}</p>}
       <div className="flex min-w-0 flex-col justify-center gap-6">
         <div className="grid grid-cols-2 gap-x-8 gap-y-5 sm:grid-cols-4">
           <div><p className="a-eyebrow">AVENTAS SCORE</p>
@@ -280,7 +288,8 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
 
     <section className="a-panel overflow-hidden">
       <div className="p-6 pb-3"><SectionHeading title="Recent matches" detail="Aventas Score grade and XP earned per match"/></div>
-      <MatchLedger list={grind.history} art={art}/>
+      <MatchLedger list={grind.history} art={art} onOpen={setReviewing}/>
+      {reviewing && source.phase === 'ready' && <MatchReviewPanel rows={source.rows} matchId={reviewing} pro={source.pro.active} art={art} onClose={() => setReviewing(null)}/>}
     </section>
     <p className="text-[10px] leading-5 text-ink-muted">Agent and rank artwork © Riot Games, loaded from valorant-api.com. Aventas is not affiliated with or endorsed by Riot Games.</p>
   </div>;
