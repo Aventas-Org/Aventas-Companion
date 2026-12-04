@@ -15,12 +15,12 @@ export function SessionCoach({ rows }: { rows: unknown[] }) {
         <p className="mt-1 max-w-[440px] text-[12px] leading-5 text-ink-muted">{c.verdict.text}</p></div>
       {c.live && <div className="w-[120px] shrink-0 text-right"><p className="a-eyebrow">TILT</p>
         <div className="mt-1.5 h-1.5 rounded-full bg-line/60" role="meter" aria-valuenow={c.tilt} aria-valuemin={0} aria-valuemax={100} aria-label="Tilt">
-          <div className={'h-full rounded-full ' + bar[c.verdict.tone]} style={{ width: `${Math.max(4, c.tilt)}%` }}/></div>
+          <div className={'a-meter-fill h-full rounded-full ' + bar[c.verdict.tone]} style={{ width: `${Math.max(4, c.tilt)}%` }}/></div>
         <p className="mt-1 font-mono text-[11px] text-ink">{c.tilt}/100</p></div>}
     </div>
     {c.signals.length > 0 && <ul className="mt-3 space-y-1">{c.signals.map(s => <li key={s} className="text-[12px] text-ink-muted">· {s}</li>)}</ul>}
     {c.form.length > 1 && <div className="mt-4 flex h-10 items-end gap-1" aria-label="Score per game this session">
-      {c.form.map((v, i) => <div key={i} className={'w-3 rounded-sm ' + (c.baseline !== null && v < c.baseline ? 'bg-amber-300/70' : 'bg-accent')} style={{ height: `${Math.max(8, v)}%` }} title={`Game ${i + 1}: ${v}`}/>)}
+      {c.form.map((v, i) => <div key={i} className={'w-3 rounded-sm ' + (c.baseline !== null && v < c.baseline ? 'bg-amber-300/70 opacity-80 [background-image:repeating-linear-gradient(135deg,transparent_0_3px,rgb(0_0_0/.25)_3px_5px)]' : 'bg-accent')} style={{ height: `${Math.max(8, v)}%` }} title={`Game ${i + 1}: ${v}${c.baseline !== null && v < c.baseline ? ' (below usual)' : ''}`}/>)}
       {c.baseline !== null && <span className="ml-2 self-center font-mono text-[10px] text-ink-muted">usual {c.baseline}</span>}</div>}
     <div className="a-subtle-rule my-4"/>
     <p className="a-eyebrow">WHEN YOU PLAY BEST</p>

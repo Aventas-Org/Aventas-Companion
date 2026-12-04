@@ -370,3 +370,23 @@ button { -webkit-tap-highlight-color: transparent; }
 @media (prefers-reduced-motion: reduce) { .grind-agent:hover .grind-portrait { transform:none; } }
 .grind-agent.has-portrait dl, .grind-agent.has-portrait > p { max-width:64%; }
 .grind-agent.has-portrait .grind-portrait { right:-48px; top:-4px; height:140%; -webkit-mask-image:linear-gradient(90deg, transparent 0, #000 45%); mask-image:linear-gradient(90deg, transparent 0, #000 45%); }
+
+/* Motion and press feedback (emil-design-eng, microinteractions) */
+:root { --ease-out: cubic-bezier(.23, 1, .32, 1); --ease-drawer: cubic-bezier(.32, .72, 0, 1); }
+@layer components {
+  .a-button { transition: border-color 160ms var(--ease-out), background-color 160ms var(--ease-out), transform 120ms var(--ease-out); }
+  .a-button:active:not(:disabled) { transform: scale(.97); }
+  .a-press { transition: transform 120ms var(--ease-out), background-color 160ms var(--ease-out), color 160ms var(--ease-out); }
+  .a-press:active { transform: scale(.97); }
+  /* Drawer: elevated surface (dark-mode-design), slides in from the edge it lives on. */
+  .a-drawer { background: rgb(var(--color-panel)); animation: a-drawer-in 280ms var(--ease-drawer) both; }
+  .a-scrim { animation: a-fade-in 200ms var(--ease-out) both; }
+  .a-meter-fill { transition: width 500ms var(--ease-out); }
+}
+@keyframes a-drawer-in { from { transform: translateX(32px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes a-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .a-drawer, .a-scrim { animation: none; }
+  .a-button, .a-press, .a-meter-fill { transition: none; }
+  .a-button:active:not(:disabled), .a-press:active { transform: none; }
+}

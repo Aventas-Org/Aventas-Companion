@@ -128,7 +128,7 @@ function nextGoal(g: Grind): string {
 function MatchLedger({ list, art, onOpen }: { list: ScoredMatch[]; art: AssetIndex | null; onOpen: (id: string) => void }) {
   return <ol className="divide-y divide-line/60">
     {list.map(m => <li key={m.id}><button type="button" onClick={() => onOpen(m.id)} aria-label={`Review ${m.agent ?? 'match'} on ${m.map ?? 'unknown map'}`}
-      className="grid w-full grid-cols-[36px_36px_1fr_auto_auto] items-center gap-4 px-5 py-3 text-left transition-colors hover:bg-line/30">
+      className="a-press grid w-full grid-cols-[36px_36px_1fr_auto_auto] items-center gap-4 px-5 py-3 text-left hover:bg-line/30 active:!scale-[.995]">
       <Grade grade={m.grade}/>
       <AgentFace agent={m.agent} art={art} size={36}/>
       <div className="min-w-0">
@@ -221,7 +221,7 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
       {peak && <p className="text-[12px] text-ink-muted">Peak <span className="text-ink">{peak.radiant ? 'Radiant' : `${peak.tier} ${peak.division}`}</span>{peak.when ? ` in ${peak.when}` : ''}</p>}
       {modes.length > 1 && <div className="ml-auto flex gap-1" role="radiogroup" aria-label="Match type">
         {[{ id: 'all', label: 'All', games: 0 }, ...modes].map(m => <button key={m.id} type="button" role="radio" aria-checked={activeMode === m.id} onClick={() => pickMode(m.id)}
-          className={'rounded-md px-2.5 py-1 text-[11px] transition-colors ' + (activeMode === m.id ? 'bg-accent text-[#141a20]' : 'text-ink-muted hover:bg-line/40 hover:text-ink')}>{m.label}</button>)}
+          className={'a-press rounded-md px-2.5 py-1 text-[11px] ' + (activeMode === m.id ? 'bg-accent text-[#141a20]' : 'text-ink-muted hover:bg-line/40 hover:text-ink')}>{m.label}</button>)}
       </div>}
     </div>
 

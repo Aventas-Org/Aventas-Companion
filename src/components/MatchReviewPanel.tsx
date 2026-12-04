@@ -38,8 +38,8 @@ export function MatchReviewPanel({ rows, matchId, pro, art, onClose }: {
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
   const r = reviewMatch(rows, matchId);
   if (!r) return null;
-  return <div className="fixed inset-0 z-40 flex justify-end bg-black/50" role="dialog" aria-modal="true" aria-label="Match review" onClick={onClose}>
-    <aside className="a-view-in h-full w-full max-w-[560px] overflow-y-auto border-l border-line bg-app p-6" onClick={e => e.stopPropagation()}>
+  return <div className="a-scrim fixed inset-0 z-40 flex justify-end bg-black/60" role="dialog" aria-modal="true" aria-label="Match review" onClick={onClose}>
+    <aside className="a-drawer h-full w-full max-w-[560px] overflow-y-auto border-l border-line p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
       <div className="flex items-center justify-between"><p className="a-eyebrow">MATCH REVIEW <span className="ml-1 rounded bg-accent px-1.5 py-px text-[9px] font-bold text-[#141a20]">PRO</span></p>
         <button type="button" className="a-button !px-3 !py-1.5" onClick={onClose} autoFocus>Close</button></div>
       <div className="mt-5 flex items-center gap-4">
