@@ -6,6 +6,7 @@ import type { Badge, Grind, Mission, ScoredMatch } from '../services/grind.d.mts
 import { AgentFace, AgentMasteryGrid, MapPoolTable, RankCard, RoleSplitBars } from '../components/ValorantGrind';
 import { useValorantAssets } from '../hooks/useValorantAssets';
 import { MatchReviewPanel } from '../components/MatchReviewPanel';
+import { SessionCoach } from '../components/SessionCoach';
 import type { AssetIndex } from '../services/valorant-assets.d.mts';
 import { EmptyWorkspace, ErrorWorkspace, LoadingWorkspace, PageHeader, SectionHeading, Signal } from '../components/WorkspaceUI';
 import type { NavId } from '../components/nav';
@@ -288,6 +289,7 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
 
     <section className="a-panel overflow-hidden">
       <div className="p-6 pb-3"><SectionHeading title="Recent matches" detail="Aventas Score grade and XP earned per match"/></div>
+      {source.phase === 'ready' && <SessionCoach rows={source.rows}/>}
       <MatchLedger list={grind.history} art={art} onOpen={setReviewing}/>
       {reviewing && source.phase === 'ready' && <MatchReviewPanel rows={source.rows} matchId={reviewing} pro={source.pro.active} art={art} onClose={() => setReviewing(null)}/>}
     </section>
