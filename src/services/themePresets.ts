@@ -64,14 +64,14 @@ export interface ThemePreset {
   light?: ThemePalette;
 }
 
-/** Harks back to the original charcoal-and-red build. */
+/** Matches the Aventas website: true black, neutral greys, white type and the crimson of the AV mark. */
 const DARK: ThemePalette = {
-  app: '#0D1118',
-  panel: '#171D25',
-  line: '#2A3441',
-  ink: '#F1F2F0',
-  inkMuted: '#A0ADBA',
-  accent: '#F16F63',
+  app: '#0A0A0A',
+  panel: '#141414',
+  line: '#262626',
+  ink: '#F2F2EE',
+  inkMuted: '#9A9A96',
+  accent: '#D6383C',
   background: 'none',
   scheme: 'dark',
 };
@@ -99,7 +99,7 @@ export const THEME_PRESETS: ThemePreset[] = [
   {
     id: 'dark',
     label: 'Dark',
-    description: 'Aventas graphite with an esports coral signal.',
+    description: 'Aventas black with the crimson of the AV mark, same as the website.',
     kind: 'dark',
     dark: DARK,
   },

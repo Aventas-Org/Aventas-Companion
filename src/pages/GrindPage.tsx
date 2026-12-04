@@ -2,14 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { useAventasAccount } from '../platform/AccountContext';
 import { buildGrind } from '../services/grind.mjs';
-import type { Badge, Grind, Mission, ScoredMatch } from '../services/grind.d.mts';
-import { AgentFace, AgentMasteryGrid, MapPoolTable, RankCard, RoleSplitBars } from '../components/ValorantGrind';
+import type { Badge } from '../services/grind.d.mts';
+import { AgentMasteryGrid } from '../components/ValorantGrind';
 import { useValorantAssets } from '../hooks/useValorantAssets';
 import { MatchReviewPanel } from '../components/MatchReviewPanel';
 import { SessionCoach } from '../components/SessionCoach';
+import { RoleList, FormStrip, MapList, MatchHistory, MissionList, PlayerBanner, Rail, TopAgents } from '../components/GrindTracker';
 import { listModes, filterByMode, readPeak, checkIn } from '../services/daily.mjs';
-import type { AssetIndex } from '../services/valorant-assets.d.mts';
-import { EmptyWorkspace, ErrorWorkspace, LoadingWorkspace, PageHeader, SectionHeading, Signal } from '../components/WorkspaceUI';
+import { EmptyWorkspace, ErrorWorkspace, LoadingWorkspace, PageHeader, Signal } from '../components/WorkspaceUI';
 import type { NavId } from '../components/nav';
 
 type Source = { phase: 'loading' } | { phase: 'error'; message: string } | { phase: 'ready'; rows: unknown[]; rank: unknown; sample: boolean; pro: ProState };
@@ -44,59 +44,6 @@ function useCountdown(target: number) {
   return d ? `${d}d ${h}h` : `${h}h ${Math.floor((left % HOUR) / 60_000)}m`;
 }
 
-const fmt = (v: number | null | undefined, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v.toFixed(d) : '—');
-const gradeTone: Record<string, string> = {
-  S: 'text-amber-300 border-amber-300/40 bg-amber-300/[.08]', A: 'text-emerald-300 border-emerald-300/35 bg-emerald-300/[.07]',
-  B: 'text-sky-300 border-sky-300/30 bg-sky-300/[.06]', C: 'text-ink border-line bg-line/30', D: 'text-ink-muted border-line bg-transparent',
-};
-
-function Grade({ grade, large = false }: { grade: string; large?: boolean }) {
-  return <span className={'grind-grade ' + (large ? 'grind-grade-lg ' : '') + (gradeTone[grade] ?? gradeTone.C)} aria-label={'Grade ' + grade}>{grade}</span>;
-}
-
-/** Level ring: the one memorable signal on this page. */
-function LevelRing({ grind, accent }: { grind: Grind; accent?: string }) {
-  const r = 92, c = 2 * Math.PI * r, p = grind.level.progress;
-  return <div className="relative mx-auto size-[220px] shrink-0" role="img"
-    aria-label={`Level ${grind.level.level}, ${Math.round(p * 100)} percent to next level`}>
-    <svg viewBox="0 0 220 220" className="absolute inset-0 size-full -rotate-90" fill="none" aria-hidden="true">
-      <circle cx="110" cy="110" r="106" stroke="rgb(var(--color-line))" strokeOpacity=".5" strokeDasharray="2 7"/>
-      <circle cx="110" cy="110" r={r} stroke="rgb(var(--color-line))" strokeWidth="10"/>
-      <circle cx="110" cy="110" r={r} stroke={accent ?? 'rgb(var(--color-accent))'} strokeWidth="10" strokeLinecap="round"
-        strokeDasharray={`${c * p} ${c}`} className="grind-ring-fill"/>
-    </svg>
-    <div className="absolute inset-0 flex flex-col items-center justify-center">
-      <span className="a-eyebrow tracking-[.14em]">LEVEL</span>
-      <span className="a-number text-[64px] leading-none text-ink">{grind.level.level}</span>
-      <span className="mt-1 font-mono text-[11px] text-ink-muted">{grind.level.into} / {grind.level.needed} XP</span>
-    </div>
-  </div>;
-}
-
-function Flame({ lit }: { lit: boolean }) {
-  return <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" className={lit ? 'text-accent' : 'text-ink-muted/50'}>
-    <path fill="currentColor" d="M12 2c1 3.5 5 5.6 5 10.5A5 5 0 0 1 12 22a5 5 0 0 1-5-5c0-2.3 1.2-3.7 2.3-4.8.3 1.4 1 2.3 2 2.6-.6-3.8.2-8.3.7-12.8Z"/>
-  </svg>;
-}
-
-function MissionRow({ m }: { m: Mission }) {
-  const pct = Math.round((m.value / m.target) * 100);
-  return <li className={'grind-mission ' + (m.done ? 'is-done' : '')}>
-    <div className="flex items-center justify-between gap-3">
-      <span className="flex min-w-0 items-center gap-2.5">
-        <span className="grind-check" aria-hidden="true">{m.done && <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="3"><path d="m5 12 5 5 9-10"/></svg>}</span>
-        <span className="truncate text-[13px] font-medium text-ink">{m.title}</span>
-      </span>
-      <span className="shrink-0 font-mono text-[11px] text-ink-muted">+{m.xp} XP</span>
-    </div>
-    <div className="mt-2.5 flex items-center gap-3">
-      <div className="grind-bar flex-1" role="progressbar" aria-valuemin={0} aria-valuemax={m.target} aria-valuenow={m.value} aria-label={m.title}>
-        <span style={{ width: pct + '%' }}/>
-      </div>
-      <span className="w-[52px] text-right font-mono text-[11px] text-ink-muted">{m.value}/{m.target}</span>
-    </div>
-  </li>;
-}
 
 const tierColor = ['rgb(var(--color-line))', '#C8875A', '#B9C3CE', '#E7C35A', 'rgb(var(--color-accent))'];
 function BadgeTile({ b }: { b: Badge }) {
@@ -114,31 +61,6 @@ function BadgeTile({ b }: { b: Badge }) {
       <p className="mt-0.5 font-mono text-[10px] text-ink-muted">{b.next === null ? 'Maxed' : `Next at ${b.next}`}</p>
     </div>
   </div>;
-}
-
-/** The single most reachable goal, so there is always one obvious reason to queue again. */
-function nextGoal(g: Grind): string {
-  const open = g.missions.filter(m => !m.done).sort((a, b) => (b.value / b.target) - (a.value / a.target))[0];
-  if (open) return `${open.target - open.value} more toward “${open.title}” for +${open.xp} XP`;
-  const badge = g.badges.filter(b => b.next !== null).sort((a, b) => b.progress - a.progress)[0];
-  if (badge) return `${badge.next! - badge.value} more to reach the next ${badge.name} tier`;
-  return `${g.level.needed - g.level.into} XP to level ${g.level.level + 1}`;
-}
-
-function MatchLedger({ list, art, onOpen }: { list: ScoredMatch[]; art: AssetIndex | null; onOpen: (id: string) => void }) {
-  return <ol className="divide-y divide-line/60">
-    {list.map(m => <li key={m.id}><button type="button" onClick={() => onOpen(m.id)} aria-label={`Review ${m.agent ?? 'match'} on ${m.map ?? 'unknown map'}`}
-      className="a-press grid w-full grid-cols-[36px_36px_1fr_auto_auto] items-center gap-4 px-5 py-3 text-left hover:bg-line/30 active:!scale-[.995]">
-      <Grade grade={m.grade}/>
-      <AgentFace agent={m.agent} art={art} size={36}/>
-      <div className="min-w-0">
-        <p className="flex items-center gap-1.5 truncate text-[13px] font-medium text-ink">{m.agent ?? '—'} <span className="text-ink-muted">on {m.map ?? 'unknown map'}</span></p>
-        <p className="font-mono text-[11px] text-ink-muted">{m.kills}/{m.deaths}/{m.assists} · {fmt(m.acs)} ACS · {new Date(m.playedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</p>
-      </div>
-      <span className={'text-[11px] font-semibold ' + (m.result === 'victory' ? 'text-emerald-400' : 'text-ink-muted')}>{m.result === 'victory' ? 'WIN' : m.result === 'draw' ? 'DRAW' : 'LOSS'}</span>
-      <span className="w-[96px] text-right font-mono text-[11px]"><span className="text-accent">+{m.xp} XP</span>{m.rrChange !== null && <span className={'block ' + (m.rrChange >= 0 ? 'text-emerald-400' : 'text-amber-300')}>{m.rrChange >= 0 ? '+' : ''}{m.rrChange} RR</span>}</span>
-    </button></li>)}
-  </ol>;
 }
 
 export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) {
@@ -190,7 +112,7 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
   }, [grind, source]);
 
   const header = <PageHeader eyebrow="Progression" title="The Grind"
-    description="Your VALORANT climb: rank and RR, agent mastery, roles and maps. Every finished match earns XP, an Aventas Score and progress toward weekly missions and badges. Same numbers on the website tracker."
+    description=""
     action={source.phase === 'ready' && source.sample
       ? <Signal tone="warning">Sample record · sign in for yours</Signal>
       : <Signal tone="live">Synced with website</Signal>}/>;
@@ -203,119 +125,57 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
       detail="Once a verified match lands on your website account, it is scored here, earns XP and starts your streak. Nothing is invented while you wait."
       action={<button type="button" className="a-button" onClick={() => onNavigate?.('live')}>Open Live Tracker</button>}/></div>;
 
-  const delta = grind.form.score !== null && grind.form.previousScore !== null ? grind.form.score - grind.form.previousScore : null;
-  const done = grind.missions.filter(m => m.done).length;
 
-  return <div className="page-stage space-y-8">
+  const proOn = source.phase === 'ready' && source.pro.active;
+  return <div className="page-stage space-y-6">
     {header}
 
     {levelUp && <div className="grind-levelup" role="status">
-      <span className="a-number text-[22px] text-accent">LEVEL {levelUp}</span>
+      <span className="tr-num text-[18px] text-accent">Level {levelUp}</span>
       <span className="text-[13px] text-ink">You levelled up since your last visit.</span>
       <button type="button" className="ml-auto text-[12px] text-ink-muted hover:text-ink" onClick={() => setLevelUp(null)}>Dismiss</button>
     </div>}
 
-    <div className="flex flex-wrap items-center gap-3">
-      <p className="text-[12px] text-ink" role="status"><span className="a-number mr-1.5 text-accent">DAY {visit.streak}</span>
-        {visit.isNew ? 'Checked in for today.' : 'Already checked in today.'}{visit.best > visit.streak ? <span className="text-ink-muted"> Best: {visit.best} days.</span> : null}</p>
-      {peak && <p className="text-[12px] text-ink-muted">Peak <span className="text-ink">{peak.radiant ? 'Radiant' : `${peak.tier} ${peak.division}`}</span>{peak.when ? ` in ${peak.when}` : ''}</p>}
-      {modes.length > 1 && <div className="ml-auto flex gap-1" role="radiogroup" aria-label="Match type">
-        {[{ id: 'all', label: 'All', games: 0 }, ...modes].map(m => <button key={m.id} type="button" role="radio" aria-checked={activeMode === m.id} onClick={() => pickMode(m.id)}
-          className={'a-press rounded-md px-2.5 py-1 text-[11px] ' + (activeMode === m.id ? 'bg-accent text-[#141a20]' : 'text-ink-muted hover:bg-line/40 hover:text-ink')}>{m.label}</button>)}
+    <PlayerBanner name={source.phase === 'ready' && source.sample ? 'Sample player' : account?.name ?? 'You'} tag={null}
+      rank={grind.rank} level={grind.level} accent={proOn && source.phase === 'ready' && source.pro.prefs.accent ? ACCENTS[source.pro.prefs.accent] : undefined} history={grind.history} topAgent={grind.agents[0]?.agent ?? null} art={art}
+      badge={proOn ? <span className="ml-1.5 rounded bg-accent px-1.5 py-px align-middle text-[9px] font-bold text-[#141a20]">{source.phase === 'ready' && source.pro.prefs.title ? source.pro.prefs.title.toUpperCase() : 'PRO'}</span> : null}/>
+
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+      {modes.length > 1 && <div className="flex rounded-lg bg-panel p-1" role="radiogroup" aria-label="Match type">
+        {[{ id: 'all', label: 'All modes', games: 0 }, ...modes].map(m => <button key={m.id} type="button" role="radio" aria-checked={activeMode === m.id} onClick={() => pickMode(m.id)}
+          className={'a-press rounded-md px-3 py-1.5 text-[12px] ' + (activeMode === m.id ? 'bg-white/10 text-ink' : 'text-ink-muted hover:text-ink')}>{m.label}</button>)}
       </div>}
+      <FormStrip list={grind.history}/>
+      <p className="ml-auto text-[12px] text-ink-muted" role="status">
+        <span className="text-ink">{visit.streak}-day streak</span>{visit.best > visit.streak ? ` · best ${visit.best}` : ''}
+        {peak && <> · Peak <span className="text-ink">{peak.radiant ? 'Radiant' : `${peak.tier} ${peak.division}`}</span>{peak.when ? ` (${peak.when})` : ''}</>}
+      </p>
     </div>
 
-    {/* Hero: level, form and the next reason to queue */}
-    <section className="a-panel grid gap-8 overflow-hidden p-6 md:p-8 lg:grid-cols-[auto_1fr]">
-      <div className="flex flex-col items-center gap-3"><LevelRing grind={grind} accent={source.phase === 'ready' && source.pro.active && source.pro.prefs.accent ? ACCENTS[source.pro.prefs.accent] : undefined}/>
-      {source.phase === 'ready' && source.pro.active && <p className="text-center text-[12px] text-ink-muted"><span className="mr-1.5 rounded bg-accent px-1.5 py-px text-[9px] font-bold text-[#141a20]">PRO</span>{source.pro.prefs.title ?? 'Aventas Pro'}{source.pro.prefs.showcaseBadge ? ` · ${grind.badges.find(b => b.id === source.pro.prefs.showcaseBadge)?.name ?? ''}` : ''}</p>}</div>
-      <div className="flex min-w-0 flex-col justify-center gap-6">
-        <div className="grid grid-cols-2 gap-x-8 gap-y-5 sm:grid-cols-4">
-          <div><p className="a-eyebrow">AVENTAS SCORE</p>
-            <p className="a-number mt-1.5 text-[34px] leading-none text-ink">{fmt(grind.form.score)}</p>
-            <p className={'mt-1.5 text-[11px] ' + (delta === null ? 'text-ink-muted' : delta >= 0 ? 'text-emerald-400' : 'text-amber-300')}>
-              {delta === null ? 'Last 20 matches' : `${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta).toFixed(1)} vs previous 20`}</p></div>
-          <div><p className="a-eyebrow">DAY STREAK</p>
-            <p className="a-number mt-1.5 flex items-center gap-1.5 text-[34px] leading-none text-ink"><Flame lit={grind.streaks.playedToday}/>{grind.streaks.days}</p>
-            <p className="mt-1.5 text-[11px] text-ink-muted">{grind.streaks.days && !grind.streaks.playedToday ? 'Play today to keep it' : `Best ${grind.streaks.bestDays}`}</p></div>
-          <div><p className="a-eyebrow">WIN STREAK</p>
-            <p className="a-number mt-1.5 text-[34px] leading-none text-ink">{grind.streaks.wins}</p>
-            <p className="mt-1.5 text-[11px] text-ink-muted">Best {grind.streaks.bestWins}</p></div>
-          <div><p className="a-eyebrow">TOTAL XP</p>
-            <p className="a-number mt-1.5 text-[34px] leading-none text-ink">{grind.totalXp.toLocaleString()}</p>
-            <p className="mt-1.5 text-[11px] text-ink-muted">{grind.matches} matches</p></div>
-        </div>
-        <div>
-          <p className="a-eyebrow mb-2">LAST 10</p>
-          <div className="flex flex-wrap gap-1.5">
-            {grind.form.lastTen.map(m => <span key={m.id} title={`${m.result} · score ${m.score}`}
-              className={'grind-pip ' + (m.result === 'victory' ? 'is-win' : '')}>{m.grade}</span>)}
-          </div>
-        </div>
-        <div className="grind-next">
-          <span className="a-eyebrow shrink-0 text-accent">NEXT UP</span>
-          <span className="text-[13px] text-ink">{nextGoal(grind)}</span>
-        </div>
+    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="min-w-0 space-y-6">
+        {source.phase === 'ready' && <SessionCoach rows={rows}/>}
+        <section aria-label="Match history">
+          <h2 className="mb-3 text-[15px] font-semibold text-ink">Match history</h2>
+          <MatchHistory list={grind.history} art={art} onOpen={setReviewing}/>
+        </section>
       </div>
-    </section>
-
-    <div className="grid gap-8 xl:grid-cols-[minmax(320px,.8fr)_1.2fr]">
-      <RankCard art={art} rank={grind.rank} sample={source.phase === 'ready' && source.sample}/>
-      <section className="a-panel p-6">
-        <SectionHeading title="Role split" detail="Where your games go and how each role performs"/>
-        <RoleSplitBars roles={grind.roles} art={art}/>
-      </section>
+      <aside className="space-y-4">
+        <Rail title="Top agents" action={`${grind.agents.length} played`}><TopAgents agents={grind.agents} art={art}/></Rail>
+        <Rail title="Maps"><MapList maps={grind.maps}/></Rail>
+        <Rail title="This week" action={`resets in ${countdown}`}><MissionList missions={grind.missions}/></Rail>
+        <Rail title="Roles"><RoleList roles={grind.roles} art={art}/></Rail>
+      </aside>
     </div>
 
-    <section className="a-panel p-6">
-      <SectionHeading title="Agent mastery" detail="XP earned on each agent levels its mastery from M1 to M10"/>
-      <AgentMasteryGrid agents={grind.agents} art={art}/>
-    </section>
-
-    <div className="grid gap-8 xl:grid-cols-[1.15fr_.85fr]">
-      <section className="a-panel p-6">
-        <SectionHeading title="Weekly missions" detail={`${done} of ${grind.missions.length} complete · resets in ${countdown}`}/>
-        <ul className="mt-5 space-y-3">{grind.missions.map(m => <MissionRow key={m.id} m={m}/>)}</ul>
-      </section>
-      <section className="a-panel p-6">
-        <SectionHeading title="Last session" detail={grind.session ? new Date(grind.session.endedAt).toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : 'No session yet'}/>
-        {grind.session && <div className="mt-5 flex items-center gap-6">
-          <Grade grade={grind.session.bestGrade} large/>
-          <div className="grid flex-1 grid-cols-3 gap-4">
-            <div><p className="a-eyebrow">RECORD</p><p className="a-number mt-1 text-[24px] text-ink">{grind.session.wins}–{grind.session.losses}</p></div>
-            <div><p className="a-eyebrow">AVG SCORE</p><p className="a-number mt-1 text-[24px] text-ink">{fmt(grind.session.score)}</p></div>
-            <div><p className="a-eyebrow">XP EARNED</p><p className="a-number mt-1 text-[24px] text-accent">+{grind.session.xp}</p></div>
-          </div>
-        </div>}
-        <div className="a-subtle-rule my-6"/>
-        <p className="a-eyebrow mb-3">PERSONAL BESTS</p>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
-          {([['Score', grind.records.score, 0], ['ACS', grind.records.acs, 0], ['Kills', grind.records.kills, 0], ['HS %', grind.records.headshotPercent, 0], ['ADR', grind.records.adr, 0]] as const)
-            .map(([label, rec]) => <div key={label}>
-              <dt className="text-[11px] text-ink-muted">{label}</dt>
-              <dd className="a-number text-[20px] text-ink">{fmt(rec?.value)}<span className="ml-1.5 font-sans text-[10px] font-normal text-ink-muted">{rec?.match.map ?? ''}</span></dd>
-            </div>)}
-        </dl>
-      </section>
-    </div>
-
-    <section className="a-panel p-6">
-      <SectionHeading title="Map pool" detail="Win rate and average Aventas Score per map"/>
-      <MapPoolTable maps={grind.maps} art={art}/>
-    </section>
-
-    <section className="a-panel p-6">
-      <SectionHeading title="Badges" detail={`${grind.badges.filter(b => b.tier).length} of ${grind.badges.length} unlocked · Bronze → Silver → Gold → Apex`}/>
+    <details className="tr-rail group">
+      <summary className="flex cursor-pointer list-none items-baseline justify-between text-[14px] font-semibold text-ink">Badges and agent mastery
+        <span className="text-[12px] font-normal text-ink-muted">{grind.badges.filter(b => b.tier).length} of {grind.badges.length} badges · <span className="group-open:hidden">show</span><span className="hidden group-open:inline">hide</span></span></summary>
       <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{grind.badges.map(b => <BadgeTile key={b.id} b={b}/>)}</div>
-    </section>
+      <div className="mt-6"><AgentMasteryGrid agents={grind.agents} art={art}/></div>
+    </details>
 
-    {source.phase === 'ready' && <SessionCoach rows={rows}/>}
-
-    <section className="a-panel overflow-hidden">
-      <div className="p-6 pb-3"><SectionHeading title="Recent matches" detail="Aventas Score grade and XP earned per match"/></div>
-      <MatchLedger list={grind.history} art={art} onOpen={setReviewing}/>
-      {reviewing && source.phase === 'ready' && <MatchReviewPanel rows={rows} matchId={reviewing} pro={source.pro.active} art={art} onClose={() => setReviewing(null)}/>}
-    </section>
+    {reviewing && source.phase === 'ready' && <MatchReviewPanel rows={rows} matchId={reviewing} pro={source.pro.active} art={art} onClose={() => setReviewing(null)}/>}
     <p className="text-[10px] leading-5 text-ink-muted">Agent and rank artwork © Riot Games, loaded from valorant-api.com. Aventas is not affiliated with or endorsed by Riot Games.</p>
   </div>;
 }
