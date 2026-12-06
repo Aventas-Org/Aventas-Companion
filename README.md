@@ -9,35 +9,36 @@ built with React, TypeScript and Rust. It is part of the Aventas platform
 alongside [the website](https://github.com/Aventas-Org/Aventas-website) and
 [tournament Discord service](https://github.com/Aventas-Org/Aventas-tournaments).
 
-## Try the Windows preview
+## Windows installation (Preview)
 
-1. Open [Companion Releases](https://github.com/Aventas-Org/Aventas-Companion/releases) and choose the newest Windows preview.
-2. Under **Assets**, download the Windows x64 file ending in `-setup.exe`. The `.msi` is an alternative installer.
-3. Run one installer. To try a newer build later, download its installer from the same page.
-4. Open Companion on Windows, browse Tournaments / Device / Practice lab,
-   and connect a website test account in Live Tracker.
-5. Note any UI or runtime issues using the checklists in
-   [docs/companion-design-system.md](docs/companion-design-system.md).
+1. Open [Companion Releases](https://github.com/Aventas-Org/Aventas-Companion/releases) and select the latest Windows preview release.
+2. Under **Assets**, download the Windows x64 installer ending in `-setup.exe` (or the `.msi` alternative installer) along with `SHA256SUMS.txt`.
+3. **Verify the SHA256 checksum** before running the installer:
+   ```powershell
+   Get-FileHash .\Aventas-Companion_*_x64-setup.exe -Algorithm SHA256
+   Get-Content .\SHA256SUMS.txt
+   ```
+   Confirm the computed hash matches the corresponding entry in `SHA256SUMS.txt`.
+4. Run the installer. Because preview builds are currently **unsigned**, Windows Defender SmartScreen may display _"Windows protected your PC"_:
+   - Click **More info**, verify the filename, and click **Run anyway**.
+   - Do **not** bypass managed workplace or school security policies; public releases will use proper code signing.
+5. Launch **Aventas Companion** from the Start menu. See [Getting Started](docs/getting-started.md) for a walkthrough of guest mode, Practice lab, Live Tracker, and the Overlay, or check [Troubleshooting](docs/troubleshooting.md) if you hit an issue.
 
 Every successful push to `main` publishes a GitHub prerelease after the frontend and native tests and Windows build pass. The preview tag and installer share a numeric version. Pull request builds are available as [Actions artifacts](https://github.com/Aventas-Org/Aventas-Companion/actions/workflows/build-windows.yml).
 
-**Preview builds are unsigned.** Windows may show a SmartScreen warning.
-Do not bypass workplace security policies; the public release will need
-proper code signing and real-device compatibility testing.
-
 ## Features
 
-| Workspace | Data source | Status |
-|---|---|---|
-| Home | Website account + public events + Windows process | Preview |
-| Live Tracker | Authenticated website Companion API | Preview; data may be empty pending Riot approval |
-| Match archive, agents, maps, progression, insights | Authenticated owner-only website API | Preview |
-| Tournaments + full brackets | Official public website D1 snapshots | Preview, read-only |
-| Player directory | Explicitly opted-in website profiles | Preview |
-| Account visibility | Website account owner privacy API via Settings | Preview |
-| Gaming utilities | Windows read-only CPU, RAM and process APIs | Preview |
-| Practice lab | Clearly labeled simulated fixtures | Demo |
-| Overlay | Historical self-only sample HUD | Demo, opt-in |
+| Workspace                                          | Data source                                       | Status                                           |
+| -------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------ |
+| Home                                               | Website account + public events + Windows process | Preview                                          |
+| Live Tracker                                       | Authenticated website Companion API               | Preview; data may be empty pending Riot approval |
+| Match archive, agents, maps, progression, insights | Authenticated owner-only website API              | Preview                                          |
+| Tournaments + full brackets                        | Official public website D1 snapshots              | Preview, read-only                               |
+| Player directory                                   | Explicitly opted-in website profiles              | Preview                                          |
+| Account visibility                                 | Website account owner privacy API via Settings    | Preview                                          |
+| Gaming utilities                                   | Windows read-only CPU, RAM and process APIs       | Preview                                          |
+| Practice lab                                       | Clearly labeled simulated fixtures                | Demo                                             |
+| Overlay                                            | Historical self-only sample HUD                   | Demo, opt-in                                     |
 
 The website owns official event registrations, matchups, scores and results.
 The Discord bot publishes organizer-approved official brackets; the desktop
@@ -71,24 +72,31 @@ The frontend is **not** a standalone authenticated web client: the website
 transport and session token are intentionally handled in Rust native commands.
 Running only `npm run dev` does not provide the native API and process detector.
 
-## Architecture and privacy
+## Documentation and support
 
-- `src-tauri/src/platform_api.rs` — reviewed, allowlisted HTTPS APIs, native
-  memory-only website session, public tournament browser opener.
-- `src-tauri/src/process.rs` and `system_metrics.rs` — read-only Windows OS
-  queries; no game state access.
+- [Getting Started Guide](docs/getting-started.md) — guest mode, Practice lab, connecting your Aventas account, Live Tracker, and Overlay.
+- [Troubleshooting Guide](docs/troubleshooting.md) — SmartScreen, WebView2 runtime, Riot RSO pending status, session persistence, VALORANT process detection, and offline behavior.
+- [Security Policy](SECURITY.md) — how to report vulnerabilities responsibly without exposing tokens or secrets.
+- [GitHub Issues](https://github.com/Aventas-Org/Aventas-Companion/issues) — report bugs or request features.
+
+## Privacy & Data Handling
+
+- **Memory-only bearer token:** Your Aventas session bearer token is stored strictly in native Rust process memory (`src-tauri/src/platform_api.rs`), never in React state, cookies, or disk. Signing out or closing the app clears it immediately.
+- **Local storage (`localStorage`):** Only non-sensitive preferences and local UI state are stored in `localStorage` (theme/appearance settings, Grind check-ins and mode filter, and a cached VALORANT static asset index). You can export or clear local data anytime in **Settings**.
+- **Network endpoints:**
+  - `aventasgaming.com` — allowlisted HTTPS API for Aventas account authentication, synced tracker records, official tournaments, and opt-in public player profiles.
+  - `valorant-api.com` (and `media.valorant-api.com`) — public, unauthenticated static VALORANT agent, map, weapon, and rank artwork/metadata.
+- **Privacy controls:** The overlay cannot access account or official website APIs. Opt-in public profiles never expose email addresses, PUUIDs, or private individual matches, and visibility can be toggled in **Settings** with server-confirmed consent. Losing network access never silently substitutes demo statistics for real data.
+
+## Architecture
+
+- `src-tauri/src/platform_api.rs` — reviewed, allowlisted HTTPS APIs, native memory-only website session, public tournament browser opener.
+- `src-tauri/src/process.rs` and `system_metrics.rs` — read-only Windows OS queries; no game state access.
 - `src/pages/` — data-driven workspaces and explicit offline/empty states.
 - `src/components/WorkspaceUI.tsx` — shared Aventas presentation primitives.
 - `src/services/tournamentContract.mjs` — official bracket payload validator.
 - `docs/platform-release-gates.md` — coordinated website/bot/desktop rollout.
 - `docs/companion-design-system.md` — design rationale and Windows test plan.
-
-Authenticated website bearer tokens remain inside the native process, never in
-React state or localStorage. The overlay cannot access account or official
-website APIs. Opt-in public profiles never include email, PUUID or private
-individual matches. In Settings, signed-in members can enable or disable
-public directory visibility with server-confirmed, explicit consent. Losing network access does not silently substitute demo
-statistics for real data.
 
 ## Current external release gates
 
@@ -98,3 +106,7 @@ statistics for real data.
   acceptance and real Windows smoke tests.
 
 Track outstanding work in [GitHub Issues](https://github.com/Aventas-Org/Aventas-Companion/issues).
+
+## Legal
+
+Aventas Companion isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.

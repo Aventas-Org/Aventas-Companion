@@ -50,18 +50,10 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             data remain intact.
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={this.handleReset}
-              className="a-button a-button-primary"
-            >
+            <button type="button" onClick={this.handleReset} className="a-button a-button-primary">
               Reset
             </button>
-            <button
-              type="button"
-              onClick={this.handleReload}
-              className="a-button"
-            >
+            <button type="button" onClick={this.handleReload} className="a-button">
               Reload view
             </button>
           </div>

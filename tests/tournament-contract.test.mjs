@@ -3,13 +3,27 @@ import assert from 'node:assert/strict';
 import { validTournament, validMatch, validBracket } from '../src/services/tournamentContract.mjs';
 
 const match = (round, slot) => ({
-  id: `match-${round}-${slot}`, round, slot,
-  teamA: 'Alpha', teamB: 'Bravo', scoreA: 0, scoreB: 0,
-  status: 'scheduled', bestOf: 3,
+  id: `match-${round}-${slot}`,
+  round,
+  slot,
+  teamA: 'Alpha',
+  teamB: 'Bravo',
+  scoreA: 0,
+  scoreB: 0,
+  status: 'scheduled',
+  bestOf: 3,
 });
 const fixture = () => ({
-  tournament: { slug: 'open-cup', name: 'Aventas Open Cup', status: 'upcoming', startsAt: 1815000000000 },
-  teams: [{ id: 'a', name: 'Alpha' }, { id: 'b', name: 'Bravo' }],
+  tournament: {
+    slug: 'open-cup',
+    name: 'Aventas Open Cup',
+    status: 'upcoming',
+    startsAt: 1815000000000,
+  },
+  teams: [
+    { id: 'a', name: 'Alpha' },
+    { id: 'b', name: 'Bravo' },
+  ],
   matches: [match(1, 0), match(1, 1), match(2, 0)],
 });
 
@@ -28,7 +42,13 @@ describe('official website tournament contract', () => {
 
   it('refuses duplicate round slots and ambiguous final-round records', () => {
     const data = fixture();
-    assert.equal(validBracket({ ...data, matches: [...data.matches, { ...match(2, 0), id: 'evil' }] }, 'open-cup'), false);
+    assert.equal(
+      validBracket(
+        { ...data, matches: [...data.matches, { ...match(2, 0), id: 'evil' }] },
+        'open-cup',
+      ),
+      false,
+    );
     assert.equal(validBracket({ ...data, matches: [match(1, 0), match(1, 1)] }, 'open-cup'), false);
   });
 
@@ -59,6 +79,12 @@ describe('official website tournament contract', () => {
   it('rejects path-like slugs and huge unbounded responses', () => {
     const data = fixture();
     assert.equal(validTournament({ ...data.tournament, slug: '../../admin' }), false);
-    assert.equal(validBracket({ ...data, matches: Array.from({ length: 129 }, (_, i) => match(1, i)) }, 'open-cup'), false);
+    assert.equal(
+      validBracket(
+        { ...data, matches: Array.from({ length: 129 }, (_, i) => match(1, i)) },
+        'open-cup',
+      ),
+      false,
+    );
   });
 });

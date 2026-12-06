@@ -30,10 +30,19 @@ type PageProps = {
   sessionSeconds?: number;
 };
 const PAGES: Record<NavId, ComponentType<PageProps>> = {
-  overview: OverviewPage, live: LiveTrackerPage, grind: GrindPage, directory: PlayerDirectoryPage,
-  performance: PerformancePage, benchmark: BenchmarkPage, insights: InsightsPage,
-  matches: MatchHistoryPage, tournaments: TournamentsPage, utilities: GamingUtilitiesPage,
-  profile: ProfilePage, statistics: StatisticsPage, settings: SettingsPage,
+  overview: OverviewPage,
+  live: LiveTrackerPage,
+  grind: GrindPage,
+  directory: PlayerDirectoryPage,
+  performance: PerformancePage,
+  benchmark: BenchmarkPage,
+  insights: InsightsPage,
+  matches: MatchHistoryPage,
+  tournaments: TournamentsPage,
+  utilities: GamingUtilitiesPage,
+  profile: ProfilePage,
+  statistics: StatisticsPage,
+  settings: SettingsPage,
 };
 
 function Workbench() {
@@ -42,9 +51,12 @@ function Workbench() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const { phase } = useAventasAccount();
   const game = useLiveGame(phase === 'signed-in');
-  useEffect(() => { void applyCloseToTray(storedPref('minimizeToTray', true)); }, []);
+  useEffect(() => {
+    void applyCloseToTray(storedPref('minimizeToTray', true));
+  }, []);
   const valorantStatus = useValorantStatus();
-  const gameRunning = valorantStatus.phase === 'ready' && valorantStatus.response.status === 'running';
+  const gameRunning =
+    valorantStatus.phase === 'ready' && valorantStatus.response.status === 'running';
   const [sessionStart, setSessionStart] = useState<number | null>(null);
   const [sessionSeconds, setSessionSeconds] = useState(0);
 
@@ -53,7 +65,7 @@ function Workbench() {
       setSessionStart(null);
       setSessionSeconds(0);
     } else {
-      setSessionStart(t => t ?? Date.now());
+      setSessionStart((t) => t ?? Date.now());
     }
   }, [gameRunning]);
 
@@ -66,7 +78,7 @@ function Workbench() {
   }, [sessionStart, gameRunning]);
 
   const Page = PAGES[active];
-  const item = NAV_ITEMS.find(entry => entry.id === active)!;
+  const item = NAV_ITEMS.find((entry) => entry.id === active)!;
   const isDemo = item.label.startsWith('Demo:');
 
   useEffect(() => {
@@ -81,15 +93,21 @@ function Workbench() {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         setShortcutsOpen(false);
-        setSearchOpen(value => !value);
+        setSearchOpen((value) => !value);
       } else if ((event.ctrlKey || event.metaKey) && event.key === '/') {
         event.preventDefault();
         setSearchOpen(false);
-        setShortcutsOpen(value => !value);
-      } else if (!isEditable && event.key === '?' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        setShortcutsOpen((value) => !value);
+      } else if (
+        !isEditable &&
+        event.key === '?' &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey
+      ) {
         event.preventDefault();
         setSearchOpen(false);
-        setShortcutsOpen(value => !value);
+        setShortcutsOpen((value) => !value);
       } else if (event.key === 'Escape') {
         setSearchOpen(false);
         setShortcutsOpen(false);
@@ -99,47 +117,101 @@ function Workbench() {
     return () => window.removeEventListener('keydown', keydown);
   }, []);
 
-  return <div className="app-shell flex h-screen w-screen min-w-[320px] overflow-hidden text-ink">
-    <Sidebar active={active} onNavigate={setActive} onSearch={() => setSearchOpen(true)}/>
-    <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-      <header className="app-topbar z-20 flex h-[64px] shrink-0 items-center justify-between gap-4 px-5 xl:px-10">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="hidden text-[12px] font-semibold text-ink-muted md:inline">Companion</span>
-          <span className="hidden h-[13px] w-px bg-line md:inline" aria-hidden="true"/>
-          <span className="truncate font-display text-[14px] font-semibold text-ink">
-            {item.label.startsWith('Demo: ') ? item.label.replace('Demo: ', '') : item.label}
-          </span>
-          {isDemo && <span className="a-chip hidden border-amber-500/25 text-amber-300 md:inline-flex">Sample data</span>}
-        </div>
-        <div className="flex shrink-0 items-center gap-3 xl:gap-5">
-          <LiveStrip game={game}/>
-          <span className="hidden items-center gap-2 text-[11px] text-ink-muted sm:flex">
-            <span className={'a-status-dot ' + (phase === 'signed-in' ? 'text-win' : 'text-ink-muted')}/>
-            {phase === 'signed-in' ? 'Account connected' : phase === 'checking' ? 'Connecting…' : 'Guest session'}
-          </span>
-          <span className="hidden h-5 w-px bg-line md:block"/>
-          <button type="button" onClick={() => setSearchOpen(true)} className="a-button !px-3 !py-2" title="Find a page (Ctrl+K)" aria-label="Find a page">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.5"/><path d="m16 16 5 5"/></svg>
-            <span className="hidden sm:inline">Quick jump</span>
-            <kbd className="ml-1 hidden font-mono text-[10px] text-ink-muted lg:inline">Ctrl K</kbd>
-          </button>
-        </div>
-      </header>
-      <OfflineBanner />
-      <main key={active} className="app-main min-w-0 flex-1 overflow-y-auto" aria-label={item.label}>
-        <div className="app-main-inner a-view-in">
-          <Page onNavigate={setActive} valorantStatus={valorantStatus} sessionSeconds={sessionSeconds}/>
-        </div>
-      </main>
+  return (
+    <div className="app-shell flex h-screen w-screen min-w-[320px] overflow-hidden text-ink">
+      <Sidebar active={active} onNavigate={setActive} onSearch={() => setSearchOpen(true)} />
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <header className="app-topbar z-20 flex h-[64px] shrink-0 items-center justify-between gap-4 px-5 xl:px-10">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="hidden text-[12px] font-semibold text-ink-muted md:inline">
+              Companion
+            </span>
+            <span className="hidden h-[13px] w-px bg-line md:inline" aria-hidden="true" />
+            <span className="truncate font-display text-[14px] font-semibold text-ink">
+              {item.label.startsWith('Demo: ') ? item.label.replace('Demo: ', '') : item.label}
+            </span>
+            {isDemo && (
+              <span className="a-chip hidden border-amber-500/25 text-amber-300 md:inline-flex">
+                Sample data
+              </span>
+            )}
+          </div>
+          <div className="flex shrink-0 items-center gap-3 xl:gap-5">
+            <LiveStrip game={game} />
+            <span className="hidden items-center gap-2 text-[11px] text-ink-muted sm:flex">
+              <span
+                className={
+                  'a-status-dot ' + (phase === 'signed-in' ? 'text-win' : 'text-ink-muted')
+                }
+              />
+              {phase === 'signed-in'
+                ? 'Account connected'
+                : phase === 'checking'
+                  ? 'Connecting…'
+                  : 'Guest session'}
+            </span>
+            <span className="hidden h-5 w-px bg-line md:block" />
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              className="a-button !px-3 !py-2"
+              title="Find a page (Ctrl+K)"
+              aria-label="Find a page"
+            >
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                aria-hidden="true"
+              >
+                <circle cx="10.8" cy="10.8" r="6.5" />
+                <path d="m16 16 5 5" />
+              </svg>
+              <span className="hidden sm:inline">Quick jump</span>
+              <kbd className="ml-1 hidden font-mono text-[10px] text-ink-muted lg:inline">
+                Ctrl K
+              </kbd>
+            </button>
+          </div>
+        </header>
+        <OfflineBanner />
+        <main
+          key={active}
+          className="app-main min-w-0 flex-1 overflow-y-auto"
+          aria-label={item.label}
+        >
+          <div className="app-main-inner a-view-in">
+            <Page
+              onNavigate={setActive}
+              valorantStatus={valorantStatus}
+              sessionSeconds={sessionSeconds}
+            />
+          </div>
+        </main>
+      </div>
+      <CommandPalette
+        open={searchOpen}
+        active={active}
+        onClose={() => setSearchOpen(false)}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
+        onNavigate={(page) => {
+          setActive(page);
+          setSearchOpen(false);
+        }}
+      />
+      <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
     </div>
-    <CommandPalette open={searchOpen} active={active} onClose={() => setSearchOpen(false)}
-      onOpenShortcuts={() => setShortcutsOpen(true)}
-      onNavigate={page => { setActive(page); setSearchOpen(false); }}/>
-    <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
-  </div>;
+  );
 }
 
 function App() {
-  return <AccountProvider><Workbench /></AccountProvider>;
+  return (
+    <AccountProvider>
+      <Workbench />
+    </AccountProvider>
+  );
 }
 export default App;

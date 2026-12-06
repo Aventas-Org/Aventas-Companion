@@ -8,7 +8,13 @@ import { PageHeader } from '../components/WorkspaceUI';
 import { useAnalysis } from '../hooks/useAnalysis';
 import { useValorantAssets } from '../hooks/useValorantAssets';
 
-const LADDER_MILESTONES = ['Platinum 1', 'Diamond 1', 'Diamond 2', 'Diamond 3', 'Ascendant 1'] as const;
+const LADDER_MILESTONES = [
+  'Platinum 1',
+  'Diamond 1',
+  'Diamond 2',
+  'Diamond 3',
+  'Ascendant 1',
+] as const;
 
 export function BenchmarkPage() {
   const { session, history } = useAnalysis();
@@ -83,7 +89,8 @@ export function BenchmarkPage() {
           <div className="flex flex-wrap items-center gap-2">
             <span className="av-eyebrow mr-1">Climb path</span>
             {LADDER_MILESTONES.map((milestone) => {
-              const isCurrent = milestone.toLowerCase() === session.player.currentRank.toLowerCase();
+              const isCurrent =
+                milestone.toLowerCase() === session.player.currentRank.toLowerCase();
               const isTarget = milestone.toLowerCase() === session.player.targetRank.toLowerCase();
               return (
                 <div
