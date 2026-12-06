@@ -1,3 +1,4 @@
+import { useOnMatchesUpdated } from '../platform/LiveGame';
 import { offlineLabel, offlineSince } from '../platform/offline';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { invoke } from '@tauri-apps/api/core';
@@ -29,7 +30,7 @@ interface Ranked { agent?: string; map?: string; games?: number; winRate?: numbe
 type View = { phase: 'loading'|'ready'|'error'; data: Data|null; message: string };
 
 function AccountLogin() {
-  const { login } = useAventasAccount();
+  const { login, loginWithBrowser, browserError } = useAventasAccount();
   const [email, setEmail] = useState(''), [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -63,7 +64,12 @@ function AccountLogin() {
     <div className="a-panel flex flex-col justify-center p-7 sm:p-9">
       <p className="page-kicker uppercase tracking-[.13em]">Existing members</p>
       <h2 className="mt-3 font-display text-[25px] font-semibold tracking-[-.03em] text-ink">Welcome back.</h2>
-      <p className="mt-2 text-[12px] leading-6 text-ink-muted">Use your Aventas website email and password. Discord-only account sign-in requires a later authorization flow.</p>
+      <p className="mt-2 text-[12px] leading-6 text-ink-muted">Sign in through your browser. It works with Discord accounts and two-step verification.</p>
+      <button type="button" className="a-button a-button-primary mt-6 w-full justify-center" onClick={() => void loginWithBrowser()}>
+        Sign in with browser
+      </button>
+      {browserError && <p role="alert" className="mt-3 rounded-[7px] border border-amber-500/30 bg-amber-500/5 p-3 text-[12px] leading-5 text-amber-300">{browserError}</p>}
+      <p className="mt-6 text-[11px] font-semibold uppercase tracking-[.13em] text-ink-muted">Or use email and password</p>
       <form className="mt-7 space-y-5" onSubmit={event => void submit(event)}>
         <label className="block text-[11px] font-semibold text-ink-muted">EMAIL ADDRESS
           <input className="a-input mt-2" required type="email" autoComplete="email" placeholder="you@example.com"
@@ -272,6 +278,7 @@ export function LiveTrackerPage() {
   const art = useValorantAssets();
   const [tab,setTab]=useState<Tab>('dashboard');
   const [revision,setRevision]=useState(0);
+  useOnMatchesUpdated(() => setRevision(v => v + 1));
   const [view,setView]=useState<View>({phase:'loading',data:null,message:''});
   const [profile,setProfile]=useState<Data|null>(null);
   const [lastSync,setLastSync]=useState<number|null>(null);

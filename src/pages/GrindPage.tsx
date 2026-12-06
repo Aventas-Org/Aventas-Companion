@@ -1,3 +1,4 @@
+import { useOnMatchesUpdated } from '../platform/LiveGame';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { useAventasAccount } from '../platform/AccountContext';
@@ -68,6 +69,7 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
   const { phase, account } = useAventasAccount();
   const [source, setSource] = useState<Source>({ phase: 'loading' });
   const [revision, setRevision] = useState(0);
+  useOnMatchesUpdated(() => setRevision(v => v + 1));
   const [levelUp, setLevelUp] = useState<number | null>(null);
   const now = useRef(Date.now()).current;
   const art = useValorantAssets();
