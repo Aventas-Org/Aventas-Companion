@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { AssetIndex } from '../services/valorant-assets.d.mts';
-import { agentArt, mapArt } from '../services/valorant-assets.mjs';
+import { agentArt, mapArt, weaponArt } from '../services/valorant-assets.mjs';
 import type { Match, MatchResult } from '../types/match';
-import { AgentFace, RoleMark } from './ValorantGrind';
+import { AgentFace, RoleMark, WeaponArt } from './ValorantGrind';
 
 interface MatchDetailPanelProps {
   match: Match;
@@ -264,9 +264,34 @@ export function MatchDetailPanel({ match, onClose, art = null }: MatchDetailPane
         <div className="mt-3 grid grid-cols-2 gap-2.5">
           <div className="rounded-lg border border-line/70 bg-app/60 p-3">
             <p className="av-eyebrow">Top Weapon</p>
-            <p className="mt-1 truncate font-display text-sm font-semibold text-ink">
-              {match.topWeapon ?? '—'}
-            </p>
+            {match.topWeapon ? (
+              (() => {
+                const w = weaponArt(art, match.topWeapon);
+                const meta = [
+                  w?.category ?? null,
+                  w && w.cost > 0 ? `${w.cost.toLocaleString()} CR` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ');
+                return (
+                  <div className="mt-1.5 flex items-center gap-2">
+                    <WeaponArt name={match.topWeapon} art={art} size="sm" />
+                    <div className="min-w-0">
+                      <p className="truncate font-display text-sm font-semibold text-ink">
+                        {match.topWeapon}
+                      </p>
+                      {meta && (
+                        <p className="truncate text-[10px] uppercase tracking-wider text-ink-muted">
+                          {meta}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()
+            ) : (
+              <p className="mt-1 truncate font-display text-sm font-semibold text-ink">—</p>
+            )}
           </div>
           <div className="rounded-lg border border-line/70 bg-app/60 p-3">
             <p className="av-eyebrow">Multikills</p>

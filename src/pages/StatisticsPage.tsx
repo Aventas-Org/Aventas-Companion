@@ -1,12 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { DemoDataNotice } from '../components/DemoDataNotice';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { StatCard } from '../components/StatCard';
 import { TrendChart } from '../components/TrendChart';
-import { AgentFace } from '../components/ValorantGrind';
+import { AgentFace, WeaponArt } from '../components/ValorantGrind';
 import { PageHeader } from '../components/WorkspaceUI';
 import { useValorantAssets } from '../hooks/useValorantAssets';
 import { getDemoMatches } from '../services/matchData';
+import { mapArt, weaponArt } from '../services/valorant-assets.mjs';
 import {
   buildMetricTrendSeries,
   computeAgentBreakdown,
@@ -366,34 +367,41 @@ export function StatisticsPage() {
             <section className="workspace-panel p-5">
               <h3 className="a-eyebrow">Map Breakdown</h3>
               <div className="mt-4 space-y-3">
-                {mapBreakdown.map((row) => (
-                  <div
-                    key={row.map}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-line/70 bg-app/30 px-3 py-2.5"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-ink">{row.map}</p>
-                      <p className="text-[11px] text-ink-muted">
-                        {row.wins}W / {row.losses}L · {formatMetric(row.averageAcs, 0)} ACS
-                      </p>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <p className="a-number text-sm text-ink">
-                        {formatMetric(row.winRate, 0, '%')}
-                      </p>
-                      {row.netRr !== null && (
-                        <p
-                          className={
-                            'a-number text-[11px] ' + (row.netRr >= 0 ? 'text-win' : 'text-loss')
-                          }
-                        >
-                          {row.netRr >= 0 ? '+' : ''}
-                          {row.netRr} RR
+                {mapBreakdown.map((row) => {
+                  const m = mapArt(art, row.map);
+                  const banner = m?.banner ?? m?.splash ?? null;
+                  return (
+                    <div
+                      key={row.map}
+                      className="flex items-center justify-between gap-3 rounded-lg border border-line/70 bg-app/30 px-3 py-2.5"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <MapBannerThumb name={row.map} src={banner} />
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-ink">{row.map}</p>
+                          <p className="text-[11px] text-ink-muted">
+                            {row.wins}W / {row.losses}L · {formatMetric(row.averageAcs, 0)} ACS
+                          </p>
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="a-number text-sm text-ink">
+                          {formatMetric(row.winRate, 0, '%')}
                         </p>
-                      )}
+                        {row.netRr !== null && (
+                          <p
+                            className={
+                              'a-number text-[11px] ' + (row.netRr >= 0 ? 'text-win' : 'text-loss')
+                            }
+                          >
+                            {row.netRr >= 0 ? '+' : ''}
+                            {row.netRr} RR
+                          </p>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </section>
 
@@ -406,29 +414,50 @@ export function StatisticsPage() {
                 </p>
               ) : (
                 <div className="mt-4 space-y-3">
-                  {weaponBreakdown.map((row) => (
-                    <div
-                      key={row.weapon}
-                      className="rounded-lg border border-line/70 bg-app/30 px-3 py-2.5"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="truncate text-sm font-semibold text-ink">{row.weapon}</p>
-                        <span className="a-number text-xs text-ink">
-                          {formatMetric(row.winRate, 0, '%')} WR
-                        </span>
+                  {weaponBreakdown.map((row) => {
+                    const w = weaponArt(art, row.weapon);
+                    const meta = [
+                      w?.category ?? null,
+                      w && w.cost > 0 ? `${w.cost.toLocaleString()} CR` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ');
+                    return (
+                      <div
+                        key={row.weapon}
+                        className="rounded-lg border border-line/70 bg-app/30 px-3 py-2.5"
+                      >
+                        <div className="flex items-center justify-between gap-2.5">
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <WeaponArt name={row.weapon} art={art} size="sm" />
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-semibold text-ink">
+                                {row.weapon}
+                              </p>
+                              {meta && (
+                                <p className="truncate text-[10px] uppercase tracking-wider text-ink-muted">
+                                  {meta}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                          <span className="a-number shrink-0 text-xs text-ink">
+                            {formatMetric(row.winRate, 0, '%')} WR
+                          </span>
+                        </div>
+                        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-line/60">
+                          <div
+                            className="h-full rounded-full bg-accent"
+                            style={{ width: `${Math.min(100, Math.max(4, row.sharePercent))}%` }}
+                          />
+                        </div>
+                        <p className="mt-1.5 text-[11px] text-ink-muted">
+                          {row.matches} {row.matches === 1 ? 'match' : 'matches'} ·{' '}
+                          {formatMetric(row.sharePercent, 0, '%')} pick share
+                        </p>
                       </div>
-                      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-line/60">
-                        <div
-                          className="h-full rounded-full bg-accent"
-                          style={{ width: `${Math.min(100, Math.max(4, row.sharePercent))}%` }}
-                        />
-                      </div>
-                      <p className="mt-1.5 text-[11px] text-ink-muted">
-                        {row.matches} {row.matches === 1 ? 'match' : 'matches'} ·{' '}
-                        {formatMetric(row.sharePercent, 0, '%')} pick share
-                      </p>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </section>
@@ -496,5 +525,32 @@ function EmptyState({ hasAnyMatches, onReset }: { hasAnyMatches: boolean; onRese
         </button>
       )}
     </div>
+  );
+}
+
+function MapBannerThumb({ name, src }: { name: string; src: string | null }) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
+  return (
+    <span className="flex h-9 w-14 shrink-0 items-center justify-center overflow-hidden rounded border border-line/60 bg-app/60">
+      {src && !failed ? (
+        <img
+          src={src}
+          alt={name}
+          className="h-full w-full object-cover"
+          loading="lazy"
+          draggable={false}
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <span className="font-display text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+          {name.slice(0, 3)}
+        </span>
+      )}
+    </span>
   );
 }

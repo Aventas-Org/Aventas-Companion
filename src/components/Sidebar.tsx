@@ -16,12 +16,14 @@ import {
   GamepadIcon,
   CrosshairIcon,
   GrindIcon,
+  CodexIcon,
 } from './icons';
 
 const icons: Record<NavId, typeof OverviewIcon> = {
   overview: OverviewIcon,
   live: CrosshairIcon,
   grind: GrindIcon,
+  codex: CodexIcon,
   directory: UserIcon,
   performance: PerformanceIcon,
   benchmark: BenchmarkIcon,
@@ -44,7 +46,7 @@ const labIds: NavId[] = [
 ];
 const groups: { label: string; ids: NavId[] }[] = [
   { label: 'Workspace', ids: ['overview'] },
-  { label: 'Compete', ids: ['live', 'grind', 'tournaments', 'directory'] },
+  { label: 'Compete', ids: ['live', 'grind', 'codex', 'tournaments', 'directory'] },
   { label: 'System', ids: ['utilities'] },
 ];
 
