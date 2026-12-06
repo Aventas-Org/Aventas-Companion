@@ -96,7 +96,7 @@ export function MapHeatmap({ map, cells, mode, minimapUrl, className = '' }: Map
         <svg
           viewBox="0 0 100 100"
           preserveAspectRatio="xMidYMid meet"
-          role="img"
+          role="group"
           aria-label={`Opening duel heatmap for ${map}`}
           className="relative z-10 h-full w-full"
         >
