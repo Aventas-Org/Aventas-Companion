@@ -22,6 +22,8 @@ import { SettingsPage } from './pages/SettingsPage';
 import { LiveStrip, useLiveGame } from './platform/LiveGame';
 import { applyCloseToTray, storedPref } from './platform/desktopPrefs';
 import { NAV_ITEMS, type NavId } from './components/nav';
+import { Onboarding, needsOnboarding } from './platform/Onboarding';
+import { UpdateBar, UpdaterProvider } from './platform/updates';
 import './App.css';
 
 type PageProps = {
@@ -40,6 +42,7 @@ function Workbench() {
   const [active, setActive] = useState<NavId>('overview');
   const [searchOpen, setSearchOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [onboarding, setOnboarding] = useState(needsOnboarding);
   const { phase } = useAventasAccount();
   const game = useLiveGame(phase === 'signed-in');
   useEffect(() => { void applyCloseToTray(storedPref('minimizeToTray', true)); }, []);
@@ -125,6 +128,7 @@ function Workbench() {
           </button>
         </div>
       </header>
+      <UpdateBar />
       <OfflineBanner />
       <main key={active} className="app-main min-w-0 flex-1 overflow-y-auto" aria-label={item.label}>
         <div className="app-main-inner a-view-in">
@@ -136,10 +140,11 @@ function Workbench() {
       onOpenShortcuts={() => setShortcutsOpen(true)}
       onNavigate={page => { setActive(page); setSearchOpen(false); }}/>
     <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+    {onboarding && <Onboarding onDone={() => { setOnboarding(false); setActive('overview'); }}/>}
   </div>;
 }
 
 function App() {
-  return <AccountProvider><Workbench /></AccountProvider>;
+  return <AccountProvider><UpdaterProvider><Workbench /></UpdaterProvider></AccountProvider>;
 }
 export default App;

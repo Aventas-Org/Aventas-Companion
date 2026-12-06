@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod cache;
+mod crash;
 mod live;
 mod overlay;
 mod process;
@@ -61,6 +62,9 @@ fn main() {
             platform_api::fetch_public_player,
             check_valorant_process,
             tray::set_close_to_tray,
+            crash::record_ui_error,
+            crash::crash_reports,
+            crash::clear_crash_reports,
             system_metrics::read_system_metrics,
             set_overlay_visible,
             set_overlay_click_through
@@ -68,7 +72,12 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .setup(|app| {
+            if let Ok(dir) = app.path().app_log_dir() {
+                crash::install(dir.join("reports"));
+            }
             if let Ok(dir) = app.path().app_cache_dir() {
                 app.state::<platform_api::ApiState>().set_cache_root(dir.join("companion"));
             }

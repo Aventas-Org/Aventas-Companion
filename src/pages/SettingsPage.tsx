@@ -3,6 +3,8 @@ import { getVersion } from '@tauri-apps/api/app';
 import { SectionCard } from '../components/SectionCard';
 import { applyCloseToTray, applyLaunchOnStartup, readLaunchOnStartup } from '../platform/desktopPrefs';
 import { AccountPrivacy } from '../components/AccountPrivacy';
+import { UpdatesCard } from '../components/UpdatesCard';
+import { CrashReportsCard } from '../components/CrashReportsCard';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { ThemePreview } from '../components/ThemePreview';
 import { PageHeader } from '../components/WorkspaceUI';
@@ -458,6 +460,8 @@ export function SettingsPage() {
                 </dl>
               </SectionCard>
 
+              <UpdatesCard version={appVersion} />
+
               <SectionCard
                 title="Startup & overlay"
                 subtitle="Preferences are saved locally on this device."
@@ -521,6 +525,8 @@ export function SettingsPage() {
           )}
 
           {activeSection === 'advanced' && (
+            <>
+            <CrashReportsCard />
             <SectionCard
               title="Local data & cache"
               subtitle="Export your local settings, clear cached VALORANT artwork, or reset this device."
@@ -592,6 +598,7 @@ export function SettingsPage() {
                 )}
               </div>
             </SectionCard>
+            </>
           )}
         </div>
       </div>
