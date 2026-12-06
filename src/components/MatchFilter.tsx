@@ -13,7 +13,7 @@ interface MatchFilterProps {
 
 export function MatchFilter({ value, onChange }: MatchFilterProps) {
   return (
-    <div className="inline-flex rounded-lg border border-line bg-app p-1">
+    <div role="group" aria-label="Filter matches" className="inline-flex rounded-lg border border-line bg-app p-1">
       {OPTIONS.map((opt) => {
         const isActive = value === opt.value;
         return (

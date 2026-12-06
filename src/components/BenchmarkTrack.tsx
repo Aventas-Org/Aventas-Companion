@@ -25,10 +25,10 @@ export function BenchmarkTrack({ comparison }: BenchmarkTrackProps) {
   const targetPos = positionOf(comparison.targetRankValue, lo, hi);
 
   const status = comparison.meetsTarget
-    ? { label: 'Above target', className: 'bg-emerald-500/15 text-emerald-300' }
+    ? { label: 'Above target', className: 'bg-win/15 text-win' }
     : comparison.meetsCurrent
-      ? { label: 'On pace', className: 'bg-amber-500/15 text-amber-300' }
-      : { label: 'Behind rank', className: 'bg-red-500/15 text-red-300' };
+      ? { label: 'On pace', className: 'bg-warn/15 text-warn' }
+      : { label: 'Behind rank', className: 'bg-loss/15 text-loss' };
 
   return (
     <div className="rounded-lg border border-line bg-panel p-4">
@@ -73,7 +73,7 @@ export function BenchmarkTrack({ comparison }: BenchmarkTrackProps) {
           />
           {/* Target rank average */}
           <span
-            className="absolute -top-1 h-4 w-0.5 rounded bg-amber-400"
+            className="absolute -top-1 h-4 w-0.5 rounded bg-warn"
             style={{ left: `${targetPos}%` }}
             title={`${comparison.targetRank} average`}
           />
@@ -106,7 +106,7 @@ export function BenchmarkLegend() {
         Current rank average
       </span>
       <span className="flex items-center gap-2">
-        <span className="h-3 w-0.5 rounded bg-amber-400" aria-hidden="true" />
+        <span className="h-3 w-0.5 rounded bg-warn" aria-hidden="true" />
         Target rank average
       </span>
     </div>

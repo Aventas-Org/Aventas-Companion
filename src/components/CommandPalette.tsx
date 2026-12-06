@@ -6,37 +6,107 @@ interface CommandPaletteProps {
   active: NavId;
   onClose: () => void;
   onNavigate: (page: NavId) => void;
+  onOpenShortcuts?: () => void;
 }
 
-export function CommandPalette({ open, active, onClose, onNavigate }: CommandPaletteProps) {
+interface CommandEntry {
+  id: string;
+  label: string;
+  kind: 'page' | 'action';
+  navId?: NavId;
+  badge?: string;
+  keywords?: string[];
+}
+
+export function CommandPalette({ open, active, onClose, onNavigate, onOpenShortcuts }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
   const [highlighted, setHighlighted] = useState(0);
   const ref = useRef<HTMLInputElement>(null);
+  const itemRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const wasOpenRef = useRef(false);
+
+  const entries = useMemo<CommandEntry[]>(() => {
+    const pages: CommandEntry[] = NAV_ITEMS.filter(item => item.enabled).map(item => ({
+      id: item.id,
+      label: item.label,
+      kind: 'page',
+      navId: item.id,
+      badge: item.label.startsWith('Demo:') ? 'Sample' : undefined,
+      keywords: [
+        ...(item.id === 'live' ? ['riot'] : []),
+        ...(item.id === 'tournaments' ? ['event'] : []),
+        ...(item.id === 'utilities' ? ['hardware'] : []),
+      ],
+    }));
+
+    const actions: CommandEntry[] = [
+      {
+        id: 'action-shortcuts',
+        label: 'Keyboard shortcuts',
+        kind: 'action',
+        badge: '?',
+        keywords: ['help', 'hotkeys', 'keys', 'shortcuts'],
+      },
+      {
+        id: 'action-settings',
+        label: 'Jump to Settings',
+        kind: 'action',
+        navId: 'settings',
+        badge: 'Action',
+        keywords: ['preferences', 'theme', 'appearance', 'config'],
+      },
+    ];
+
+    return [...pages, ...actions];
+  }, []);
 
   const results = useMemo(() => {
     const needle = query.toLowerCase().trim();
-    return NAV_ITEMS.filter(item => item.enabled && (
-      !needle || item.label.toLowerCase().includes(needle) ||
-      (needle.includes('riot') && item.id === 'live') ||
-      (needle.includes('event') && item.id === 'tournaments') ||
-      (needle.includes('hardware') && item.id === 'utilities')
-    ));
-  }, [query]);
+    return entries.filter(entry =>
+      !needle ||
+      entry.label.toLowerCase().includes(needle) ||
+      entry.keywords?.some(k => k.includes(needle)),
+    );
+  }, [entries, query]);
 
   useEffect(() => {
-    if (!open) { setQuery(''); setHighlighted(0); return; }
-    ref.current?.focus();
+    if (open && !wasOpenRef.current) {
+      previousFocusRef.current = document.activeElement as HTMLElement | null;
+      wasOpenRef.current = true;
+      ref.current?.focus();
+    } else if (!open && wasOpenRef.current) {
+      wasOpenRef.current = false;
+      setQuery('');
+      setHighlighted(0);
+      previousFocusRef.current?.focus();
+      previousFocusRef.current = null;
+    }
   }, [open]);
 
   useEffect(() => { setHighlighted(0); }, [query]);
 
+  useEffect(() => {
+    if (!open) return;
+    const selected = results[highlighted];
+    if (!selected) return;
+    itemRefs.current[selected.id]?.scrollIntoView({ block: 'nearest' });
+  }, [open, highlighted, results]);
+
   if (!open) return null;
 
   function submit(index: number) {
-    const item = results[index];
-    if (!item) return;
-    onNavigate(item.id);
-    onClose();
+    const entry = results[index];
+    if (!entry) return;
+    if (entry.id === 'action-shortcuts') {
+      onClose();
+      onOpenShortcuts?.();
+      return;
+    }
+    if (entry.navId) {
+      onNavigate(entry.navId);
+      onClose();
+    }
   }
 
   return <div className="fixed inset-0 z-50 flex justify-center bg-[#020508]/75 px-4 pt-[12vh] backdrop-blur-[7px]"
@@ -66,10 +136,11 @@ export function CommandPalette({ open, active, onClose, onNavigate }: CommandPal
           className="w-full bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-muted"/>
         <kbd className="rounded border border-line px-1.5 py-1 font-mono text-[10px] text-ink-muted">ESC</kbd>
       </div>
-      <p className="px-4 pb-2 pt-4 text-[11px] text-ink-muted">Navigate to</p>
-      <div id="command-results" role="listbox" aria-label="Companion pages" className="max-h-[360px] overflow-y-auto px-2 pb-2">
+      <p className="px-4 pb-2 pt-4 text-[11px] text-ink-muted">Navigate or run action</p>
+      <div id="command-results" role="listbox" aria-label="Companion pages and actions" className="max-h-[360px] overflow-y-auto px-2 pb-2">
         {results.length === 0 && <p className="px-3 py-8 text-center text-xs text-ink-muted">No matching page. Try “tracker” or “tournaments”.</p>}
         {results.map((item, index) => <button
+          ref={el => { itemRefs.current[item.id] = el; }}
           id={'command-' + item.id} key={item.id} role="option"
           aria-selected={highlighted === index} type="button"
           onMouseEnter={() => setHighlighted(index)}
@@ -78,8 +149,8 @@ export function CommandPalette({ open, active, onClose, onNavigate }: CommandPal
             (highlighted === index ? 'bg-line text-ink' : 'text-ink-muted hover:text-ink')}>
           <span>{item.label}</span>
           <span className="flex items-center gap-2 text-[11px] text-ink-muted">
-            {item.id === active && 'Current'}
-            {item.label.startsWith('Demo:') && <span className="rounded border border-line px-1.5 py-0.5">Sample</span>}
+            {item.kind === 'page' && item.navId === active && 'Current'}
+            {item.badge && <span className="rounded border border-line px-1.5 py-0.5">{item.badge}</span>}
           </span>
         </button>)}
       </div>

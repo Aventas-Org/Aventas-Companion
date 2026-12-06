@@ -145,6 +145,8 @@ export function getMatchFilterOptions(matches: Match[]): MatchFilterChoices {
   };
 }
 
+const isFiniteNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
 /**
  * Computes aggregate statistics from an array of matches.
  * Returns null-safe values: division by zero yields `null` rather than NaN.
@@ -183,10 +185,10 @@ export function computeMatchStats(matches: Match[]): MatchStats {
     } else {
       losses += 1;
     }
-    totalKills += m.kills;
-    totalDeaths += m.deaths;
-    totalAssists += m.assists;
-    if (typeof m.acs === 'number') {
+    totalKills += isFiniteNum(m.kills) ? m.kills : 0;
+    totalDeaths += isFiniteNum(m.deaths) ? m.deaths : 0;
+    totalAssists += isFiniteNum(m.assists) ? m.assists : 0;
+    if (isFiniteNum(m.acs)) {
       acsSum += m.acs;
       acsCount += 1;
     }
@@ -222,15 +224,15 @@ export function computeHitDistribution(matches: Match[]): HitDistribution {
   let lsCount = 0;
 
   for (const m of matches) {
-    if (typeof m.headshotPercent === 'number') {
+    if (isFiniteNum(m.headshotPercent)) {
       hsSum += m.headshotPercent;
       hsCount += 1;
     }
-    if (typeof m.bodyshotPercent === 'number') {
+    if (isFiniteNum(m.bodyshotPercent)) {
       bsSum += m.bodyshotPercent;
       bsCount += 1;
     }
-    if (typeof m.legshotPercent === 'number') {
+    if (isFiniteNum(m.legshotPercent)) {
       lsSum += m.legshotPercent;
       lsCount += 1;
     }
@@ -304,7 +306,7 @@ export function computeMapBreakdown(matches: Match[]): MapBreakdown[] {
     let rrSum = 0;
     let rrCount = 0;
     for (const m of group) {
-      if (typeof m.rrChange === 'number') {
+      if (isFiniteNum(m.rrChange)) {
         rrSum += m.rrChange;
         rrCount += 1;
       }
@@ -376,17 +378,20 @@ export function computeWeaponBreakdown(matches: Match[]): WeaponBreakdown[] {
  */
 export function buildTrendSeries(matches: Match[], maxPoints = 10): TrendPoint[] {
   // Sort oldest-first so the most recent is last.
-  const sorted = [...matches].sort(
-    (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
-  );
+  const sorted = [...matches].sort((a, b) => {
+    const ta = new Date(a.date).getTime();
+    const tb = new Date(b.date).getTime();
+    return (Number.isFinite(ta) ? ta : 0) - (Number.isFinite(tb) ? tb : 0);
+  });
 
   const recent = sorted.slice(-maxPoints);
 
   return recent.map((m, index) => {
     const label = `Match ${sorted.length - recent.length + index + 1}`;
+    const value = isFiniteNum(m.acs) ? m.acs : isFiniteNum(m.kills) ? m.kills : 0;
     return {
       label,
-      value: typeof m.acs === 'number' ? m.acs : m.kills,
+      value,
       result: m.result,
       map: m.map,
       agent: m.agent,
@@ -404,22 +409,26 @@ export function buildMetricTrendSeries(
   metric: TrendMetric,
   maxPoints = 10,
 ): TrendPoint[] {
-  const sorted = [...matches].sort(
-    (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
-  );
+  const sorted = [...matches].sort((a, b) => {
+    const ta = new Date(a.date).getTime();
+    const tb = new Date(b.date).getTime();
+    return (Number.isFinite(ta) ? ta : 0) - (Number.isFinite(tb) ? tb : 0);
+  });
 
   const points: TrendPoint[] = [];
   for (const m of sorted) {
     let value: number | null = null;
     if (metric === 'acs') {
-      value = typeof m.acs === 'number' ? m.acs : null;
+      value = isFiniteNum(m.acs) ? m.acs : null;
     } else if (metric === 'kd') {
-      value = m.deaths > 0 ? Number((m.kills / m.deaths).toFixed(2)) : m.kills;
+      if (isFiniteNum(m.kills) && isFiniteNum(m.deaths)) {
+        value = m.deaths > 0 ? Number((m.kills / m.deaths).toFixed(2)) : m.kills;
+      }
     } else if (metric === 'rr') {
-      value = typeof m.rrChange === 'number' ? m.rrChange : null;
+      value = isFiniteNum(m.rrChange) ? m.rrChange : null;
     }
 
-    if (value === null) continue;
+    if (!isFiniteNum(value)) continue;
     points.push({
       label: `${m.map} #${points.length + 1}`,
       value,
@@ -442,7 +451,7 @@ export function buildMetricTrendSeries(
  * @returns A formatted string.
  */
 export function formatMetric(value: number | null, decimals = 1, suffix = ''): string {
-  if (value === null) return 'N/A';
+  if (value === null || !Number.isFinite(value)) return 'N/A';
   return `${value.toFixed(decimals)}${suffix}`;
 }
 

@@ -133,7 +133,7 @@ export function MapHeatmap({ map, cells, mode, minimapUrl, className = '' }: Map
                 tabIndex={0}
                 aria-pressed={isSelected}
                 aria-label={`${zone.label} zone`}
-                className="cursor-pointer outline-none"
+                className="cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent [&:focus-visible>rect]:!stroke-accent [&:focus-visible>rect]:stroke-[0.9]"
                 style={{ opacity: isDimmed ? 0.48 : 1, transition: 'opacity 150ms ease' }}
                 onMouseEnter={() => setHoveredZoneId(zone.id)}
                 onMouseLeave={() => setHoveredZoneId((cur) => (cur === zone.id ? null : cur))}
@@ -225,8 +225,8 @@ export function MapHeatmap({ map, cells, mode, minimapUrl, className = '' }: Map
         {activeZone && activeZoneStats && (
           <div className="pointer-events-none absolute bottom-2.5 left-2.5 z-20 flex items-center gap-2.5 rounded-md border border-line/85 bg-panel/90 px-2.5 py-1 text-[11px] backdrop-blur-sm">
             <span className="font-medium text-ink">{activeZone.label}</span>
-            <span className="font-mono text-emerald-400">+{activeZoneStats.bloods} FB</span>
-            <span className="font-mono text-rose-400">-{activeZoneStats.deaths} FD</span>
+            <span className="font-mono text-win">+{activeZoneStats.bloods} FB</span>
+            <span className="font-mono text-loss">-{activeZoneStats.deaths} FD</span>
           </div>
         )}
       </div>

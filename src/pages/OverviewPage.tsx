@@ -28,8 +28,8 @@ function formatDate(timestamp?: number): string {
 
 function SignalGlyph({ running, checking, unavailable }: { running: boolean; checking: boolean; unavailable: boolean }) {
   return <div className="relative mx-auto flex size-[228px] items-center justify-center sm:size-[252px]" aria-hidden="true">
-    <div className={'absolute inset-0 rounded-full ' + (running ? 'bg-emerald-400/[0.045]' : 'bg-accent/[0.025]')} />
-    <svg viewBox="0 0 260 260" className={'absolute inset-0 size-full ' + (running ? 'text-emerald-400' : 'text-accent')} fill="none">
+    <div className={'absolute inset-0 rounded-full ' + (running ? 'bg-win/[0.045]' : 'bg-accent/[0.025]')} />
+    <svg viewBox="0 0 260 260" className={'absolute inset-0 size-full ' + (running ? 'text-win' : 'text-accent')} fill="none">
       <circle cx="130" cy="130" r="115" stroke="currentColor" strokeOpacity=".17"/>
       <circle cx="130" cy="130" r="100" stroke="currentColor" strokeOpacity=".35" strokeDasharray="3 10"/>
       <circle cx="130" cy="130" r="81" stroke="currentColor" strokeOpacity=".17"/>
@@ -40,8 +40,8 @@ function SignalGlyph({ running, checking, unavailable }: { running: boolean; che
       {running && <circle cx="130" cy="130" r="102" stroke="currentColor" strokeWidth="2" strokeDasharray="44 596" strokeLinecap="round" className="origin-center animate-[spin_14s_linear_infinite]"/>}
     </svg>
     <div className={'relative z-10 flex size-[112px] flex-col items-center justify-center rounded-full border ' + (running
-      ? 'border-emerald-400/35 bg-emerald-400/[0.08]' : 'border-line bg-app/85')}>
-      <CrosshairIcon width={32} height={32} className={running ? 'text-emerald-400' : 'text-accent'}/>
+      ? 'border-win/35 bg-win/[0.08]' : 'border-line bg-app/85')}>
+      <CrosshairIcon width={32} height={32} className={running ? 'text-win' : 'text-accent'}/>
       <span className="mt-2 font-display text-[12px] font-semibold text-ink">
         {unavailable ? 'Unavailable' : checking ? 'Scanning' : running ? 'Game active' : 'On standby'}
       </span>
@@ -166,6 +166,7 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
 
   const running = status.phase === 'ready' && status.response.status === 'running';
   const checking = status.phase === 'loading';
+  const refreshing = accountStatus === 'loading' || eventStatus === 'loading';
   const processLabel = status.phase === 'error' ? 'Local detector unavailable' :
     checking ? 'Checking for VALORANT' : running ? 'VALORANT process running' :
     'VALORANT is not running';
@@ -177,9 +178,13 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
         <h1 className="page-heading mt-2">Your competitive desk.</h1>
         <p className="page-description mt-3">Match history, tournaments and PC health — where you need them.</p>
       </div>
-      <button type="button" className="a-button !py-2.5" onClick={() => setRevision(value => value + 1)}>
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M20 6v5h-5M4 18v-5h5"/><path d="M5.5 10a7.5 7.5 0 0 1 12.8-3M18.5 14a7.5 7.5 0 0 1-12.8 3"/></svg>
-        Refresh dashboard
+      <button type="button" className="a-button !py-2.5 disabled:cursor-not-allowed disabled:opacity-60"
+        disabled={refreshing} aria-busy={refreshing} onClick={() => setRevision(value => value + 1)}>
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"
+          className={refreshing ? 'animate-spin' : undefined}>
+          <path d="M20 6v5h-5M4 18v-5h5"/><path d="M5.5 10a7.5 7.5 0 0 1 12.8-3M18.5 14a7.5 7.5 0 0 1-12.8 3"/>
+        </svg>
+        {refreshing ? 'Refreshing…' : 'Refresh dashboard'}
       </button>
     </div>
 
@@ -290,7 +295,7 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
         {recent.length > 0 && hasResults ? <div className="divide-y divide-line/70">
           {recent.map((match, index) => {
             const outcome = String(match.result || '').toLowerCase();
-            const resultTone = outcome === 'win' ? 'text-emerald-400' : outcome === 'loss' ? 'text-accent' : 'text-ink-muted';
+            const resultTone = outcome === 'win' ? 'text-win' : outcome === 'loss' ? 'text-loss' : 'text-ink-muted';
             const matchMapArt = mapArt(art, String(match.map || ''));
             return <div key={String(match.id || index)} className="relative flex min-h-[72px] items-center gap-3.5 overflow-hidden px-5 py-3">
               {matchMapArt?.banner && (

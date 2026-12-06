@@ -5,21 +5,21 @@ const SEVERITY_STYLES: Record<
   { container: string; accent: string; text: string; label: string }
 > = {
   positive: {
-    container: 'border-emerald-500/25 bg-emerald-500/[0.06]',
-    accent: 'text-emerald-300',
-    text: 'text-emerald-300',
+    container: 'border-win/25 bg-win/[0.06]',
+    accent: 'text-win',
+    text: 'text-win',
     label: 'Strength',
   },
   warning: {
-    container: 'border-amber-500/25 bg-amber-500/[0.06]',
-    accent: 'text-amber-300',
-    text: 'text-amber-300',
+    container: 'border-warn/25 bg-warn/[0.06]',
+    accent: 'text-warn',
+    text: 'text-warn',
     label: 'Watch',
   },
   negative: {
-    container: 'border-red-500/25 bg-red-500/[0.06]',
-    accent: 'text-red-300',
-    text: 'text-red-300',
+    container: 'border-loss/25 bg-loss/[0.06]',
+    accent: 'text-loss',
+    text: 'text-loss',
     label: 'Fix this',
   },
 };

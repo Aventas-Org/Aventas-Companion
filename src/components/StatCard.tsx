@@ -8,7 +8,7 @@ interface StatCardProps {
 const VALUE_TONES: Record<NonNullable<StatCardProps['tone']>, string> = {
   default: 'text-ink',
   accent: 'text-accent',
-  warning: 'text-amber-300',
+  warning: 'text-warn',
 };
 
 /**

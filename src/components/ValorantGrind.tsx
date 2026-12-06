@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { AgentMastery, MapPool, RankProgress, RankState, RoleSplit } from '../services/grind.d.mts';
 import { RANK_TIERS } from '../services/grind.mjs';
 import { agentArt, rankArt, roleArt } from '../services/valorant-assets.mjs';
@@ -7,15 +7,27 @@ import type { AssetIndex } from '../services/valorant-assets.d.mts';
 /** Official role icon when the asset index is loaded, original glyph otherwise. */
 export function RoleMark({ role, art, size = 16 }: { role: string; art: AssetIndex | null; size?: number }) {
   const icon = roleArt(art, role);
-  return icon ? <img src={icon} alt="" width={size} height={size} className="shrink-0 opacity-90" draggable={false} style={{ filter: 'brightness(0) invert(1)' }}/> : <RoleGlyph role={role} size={size}/>;
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setFailed(false);
+  }, [icon]);
+  return icon && !failed
+    ? <img src={icon} alt="" width={size} height={size} className="role-mark-img shrink-0 opacity-90" draggable={false} onError={() => setFailed(true)}/>
+    : <RoleGlyph role={role} size={size}/>;
 }
 
 /** Agent face (square icon) with an initial as the offline fallback. */
 export function AgentFace({ agent, art, size = 32 }: { agent: string | null; art: AssetIndex | null; size?: number }) {
   const a = agentArt(art, agent);
   const icon = a?.small ?? a?.icon;
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setFailed(false);
+  }, [icon]);
   return <span className="grind-face" style={{ width: size, height: size }}>
-    {icon ? <img src={icon} alt="" draggable={false} loading="lazy"/> : <span className="font-display text-[12px] font-semibold text-ink-muted">{(agent ?? '?').slice(0, 1)}</span>}
+    {icon && !failed
+      ? <img src={icon} alt="" draggable={false} loading="lazy" onError={() => setFailed(true)}/>
+      : <span className="font-display text-[12px] font-semibold text-ink-muted">{(agent ?? '?').slice(0, 1)}</span>}
   </span>;
 }
 
@@ -281,6 +293,12 @@ export function RankBadge(props: RankBadgeProps) {
   const { artUrl, art, size = 'md', showRR = false, className = '' } = props;
   const [imgFailed, setImgFailed] = useState(false);
   const info = resolveRankInfo(props);
+  const resolvedArtUrl = info ? (artUrl ?? (art ? rankArt(art, info)?.icon : null)) : null;
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [resolvedArtUrl]);
+
   const s = BADGE_SIZES[size];
 
   if (!info) {
@@ -292,7 +310,6 @@ export function RankBadge(props: RankBadgeProps) {
     );
   }
 
-  const resolvedArtUrl = artUrl ?? (art ? rankArt(art, info)?.icon : null);
   const showImg = Boolean(resolvedArtUrl) && !imgFailed;
   const rrPct = info.rr === null ? 0 : info.radiant ? 100 : Math.max(0, Math.min(100, info.rr));
 
@@ -334,6 +351,11 @@ export function RankBadge(props: RankBadgeProps) {
 }
 
 export function RankCard({ rank, sample, art }: { rank: RankProgress | null; sample: boolean; art: AssetIndex | null }) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const tierIcon = rank ? rankArt(art, rank)?.icon : null;
+  useEffect(() => {
+    setImgFailed(false);
+  }, [tierIcon]);
   if (!rank) return <section className="a-panel flex flex-col justify-center p-6">
     <p className="a-eyebrow">COMPETITIVE RANK</p>
     <p className="mt-2 font-display text-[17px] font-semibold text-ink">Rank appears after your Riot link</p>
@@ -344,12 +366,12 @@ export function RankCard({ rank, sample, art }: { rank: RankProgress | null; sam
     <div className="pointer-events-none absolute -right-16 -top-16 size-56 rounded-full opacity-[.12]" style={{ background: `radial-gradient(circle, ${rank.color}, transparent 70%)` }} aria-hidden="true"/>
     <div className="flex items-center justify-between gap-2">
       <p className="a-eyebrow">COMPETITIVE RANK</p>
-      {sample && <span className="font-mono text-[10px] text-amber-300">SAMPLE</span>}
+      {sample && <span className="font-mono text-[10px] text-warn">SAMPLE</span>}
     </div>
     <div className="mt-3 flex items-center gap-5">
-      {(() => { const tier = rankArt(art, rank); return tier?.icon
-        ? <img src={tier.icon} alt={rank.label} width={88} height={88} className="size-[88px] shrink-0 object-contain drop-shadow-[0_6px_18px_rgba(0,0,0,.45)]" draggable={false}/>
-        : <RankEmblem index={rank.index} division={rank.division} radiant={rank.radiant}/>; })()}
+      {tierIcon && !imgFailed
+        ? <img src={tierIcon} alt={rank.label} width={88} height={88} className="size-[88px] shrink-0 object-contain drop-shadow-[0_6px_18px_rgba(0,0,0,.45)]" draggable={false} onError={() => setImgFailed(true)}/>
+        : <RankEmblem index={rank.index} division={rank.division} radiant={rank.radiant}/>}
       <div className="min-w-0">
         <p className="a-number text-[30px] leading-none" style={{ color: rank.color }}>{rank.label}</p>
         <p className="mt-1.5 font-mono text-[12px] text-ink">{rank.rr} RR{rank.next && <span className="text-ink-muted"> · next {rank.next}</span>}</p>
@@ -364,7 +386,7 @@ export function RankCard({ rank, sample, art }: { rank: RankProgress | null; sam
     <dl className="mt-5 grid grid-cols-3 gap-3 border-t border-line/60 pt-4">
       <div><dt className="text-[10px] text-ink-muted">WINS TO RANK UP</dt><dd className="a-number mt-1 text-[20px] text-ink">{rank.winsToNext ?? '—'}</dd></div>
       <div><dt className="text-[10px] text-ink-muted">NET RR · LAST {rank.recentGames || '—'}</dt>
-        <dd className={'a-number mt-1 text-[20px] ' + ((rank.recentNet ?? 0) >= 0 ? 'text-emerald-400' : 'text-amber-300')}>{rank.recentNet === null ? '—' : (rank.recentNet >= 0 ? '+' : '') + rank.recentNet}</dd></div>
+        <dd className={'a-number mt-1 text-[20px] ' + ((rank.recentNet ?? 0) >= 0 ? 'text-win' : 'text-warn')}>{rank.recentNet === null ? '—' : (rank.recentNet >= 0 ? '+' : '') + rank.recentNet}</dd></div>
       <div><dt className="text-[10px] text-ink-muted">AVG WIN / LOSS</dt><dd className="a-number mt-1 text-[20px] text-ink">+{fmt(rank.avgWinRR)}<span className="text-ink-muted"> / {fmt(rank.avgLossRR)}</span></dd></div>
     </dl>
   </section>;
@@ -379,7 +401,7 @@ export function AgentMasteryGrid({ agents, art }: { agents: AgentMastery[]; art:
       const r = 21, c = 2 * Math.PI * r, face = agentArt(art, a.agent);
       const tone = face?.gradient[0]?.slice(0, 7) ?? roleTone[a.role];
       return <article key={a.agent} className={'grind-agent' + (face?.portrait ? ' has-portrait' : '')} style={{ ['--role' as string]: tone }}>
-        {face?.portrait && <img src={face.portrait} alt="" aria-hidden="true" className="grind-portrait" draggable={false} loading="lazy"/>}
+        {face?.portrait && <img src={face.portrait} alt="" aria-hidden="true" className="grind-portrait" draggable={false} loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }}/>}
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="flex items-center gap-1.5 text-[11px] font-medium" style={{ color: tone }}><RoleMark role={a.role} art={art} size={13}/>{a.role}{i === 0 && <span className="ml-1 rounded bg-line/70 px-1.5 py-px text-[9px] text-ink">MAIN</span>}</p>
@@ -419,18 +441,20 @@ export function MapPoolTable({ maps, art }: { maps: MapPool[]; art: AssetIndex |
   if (!maps.length) return <p className="mt-5 text-[12px] text-ink-muted">Map pool fills in as you play.</p>;
   const best = [...maps].filter(m => m.games >= 2).sort((a, b) => b.winRate - a.winRate)[0]?.map;
   const worst = [...maps].filter(m => m.games >= 2).sort((a, b) => a.winRate - b.winRate)[0]?.map;
-  return <table className="mt-4 w-full text-[12px]">
-    <thead><tr className="text-left text-[10px] text-ink-muted"><th className="py-2 font-medium">MAP</th><th className="font-medium">WIN RATE</th><th className="text-right font-medium">SCORE</th><th className="hidden text-right font-medium sm:table-cell">BEST AGENT</th></tr></thead>
-    <tbody className="divide-y divide-line/50">
-      {maps.map(m => <tr key={m.map}>
-        <td className="py-2.5 pr-3"><span className="font-medium text-ink">{m.map}</span>
-          {m.map === best && best !== worst && <span className="ml-2 rounded bg-emerald-400/15 px-1.5 py-px text-[9px] font-semibold text-emerald-300">BEST</span>}
-          {m.map === worst && best !== worst && <span className="ml-2 rounded bg-amber-300/15 px-1.5 py-px text-[9px] font-semibold text-amber-300">FOCUS</span>}
-          <span className="block font-mono text-[10px] text-ink-muted">{m.wins}W {m.games - m.wins}L</span></td>
-        <td className="w-[40%] pr-4"><div className="flex items-center gap-2"><div className="grind-bar flex-1"><span style={{ width: m.winRate + '%', background: m.winRate >= 50 ? 'rgb(52 211 153)' : 'rgb(var(--color-accent))' }}/></div><span className="w-9 text-right font-mono text-[11px] text-ink">{fmt(m.winRate)}%</span></div></td>
-        <td className="text-right font-mono text-ink">{fmt(m.score)}</td>
-        <td className="hidden text-right text-ink-muted sm:table-cell"><span className="inline-flex items-center gap-2">{m.topAgent ?? '—'}{m.topAgent && <AgentFace agent={m.topAgent} art={art} size={24}/>}</span></td>
-      </tr>)}
-    </tbody>
-  </table>;
+  return <div className="mt-4 overflow-x-auto">
+    <table className="w-full text-[12px]">
+      <thead><tr className="text-left text-[10px] text-ink-muted"><th className="py-2 font-medium">MAP</th><th className="font-medium">WIN RATE</th><th className="text-right font-medium">SCORE</th><th className="hidden text-right font-medium sm:table-cell">BEST AGENT</th></tr></thead>
+      <tbody className="divide-y divide-line/50">
+        {maps.map(m => <tr key={m.map}>
+          <td className="py-2.5 pr-3"><span className="font-medium text-ink">{m.map}</span>
+            {m.map === best && best !== worst && <span className="ml-2 rounded bg-win/15 px-1.5 py-px text-[9px] font-semibold text-win">BEST</span>}
+            {m.map === worst && best !== worst && <span className="ml-2 rounded bg-warn/15 px-1.5 py-px text-[9px] font-semibold text-warn">FOCUS</span>}
+            <span className="block font-mono text-[10px] text-ink-muted">{m.wins}W {m.games - m.wins}L</span></td>
+          <td className="w-[40%] pr-4"><div className="flex items-center gap-2"><div className="grind-bar flex-1"><span style={{ width: m.winRate + '%', background: m.winRate >= 50 ? 'rgb(var(--color-win))' : 'rgb(var(--color-accent))' }}/></div><span className="w-9 text-right font-mono text-[11px] text-ink">{fmt(m.winRate)}%</span></div></td>
+          <td className="text-right font-mono text-ink">{fmt(m.score)}</td>
+          <td className="hidden text-right text-ink-muted sm:table-cell"><span className="inline-flex items-center gap-2">{m.topAgent ?? '—'}{m.topAgent && <AgentFace agent={m.topAgent} art={art} size={24}/>}</span></td>
+        </tr>)}
+      </tbody>
+    </table>
+  </div>;
 }

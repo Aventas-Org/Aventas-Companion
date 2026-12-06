@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { getVersion } from '@tauri-apps/api/app';
 import { BrandLogo } from './BrandLogo';
 import { useAventasAccount } from '../platform/AccountContext';
 import { NAV_ITEMS, type NavId } from './nav';
@@ -41,6 +42,7 @@ function NavButton({ id, active, onNavigate }: { id: NavId; active: boolean; onN
     className={[
       'group relative flex min-h-[39px] w-full items-center gap-3 rounded-[7px] px-2.5 text-left text-[12px] font-medium',
       'transition-colors duration-150 focus-visible:outline-offset-0',
+      'disabled:opacity-40 disabled:cursor-not-allowed',
       active ? 'bg-accent/10 text-ink' : 'text-ink-muted hover:bg-line/55 hover:text-ink',
     ].join(' ')}>
     {active && <span className="absolute bottom-[8px] left-0 top-[8px] w-[2px] rounded-r bg-accent" aria-hidden="true"/>}
@@ -52,8 +54,22 @@ function NavButton({ id, active, onNavigate }: { id: NavId; active: boolean; onN
 
 export function Sidebar({ active, onNavigate, onSearch }: SidebarProps) {
   const [labExpanded, setLabExpanded] = useState(() => labIds.includes(active));
+  const [version, setVersion] = useState('0.1.0');
   const { phase, account } = useAventasAccount();
   useEffect(() => { if (labIds.includes(active)) setLabExpanded(true); }, [active]);
+  useEffect(() => {
+    let cancelled = false;
+    getVersion()
+      .then(v => {
+        if (!cancelled && v) setVersion(v);
+      })
+      .catch(() => {
+        // Fallback to '0.1.0' in browser preview
+      });
+    return () => { cancelled = true; };
+  }, []);
+
+  const accountLabel = account ? 'View connected Aventas account' : 'Connect Aventas account';
 
   return <aside aria-label="Primary navigation" className="app-sidebar flex h-full w-[74px] shrink-0 flex-col overflow-y-auto border-r px-3 py-5 xl:w-[252px] xl:px-4">
     <div className="mb-9 flex items-center justify-center xl:justify-start xl:px-1">
@@ -97,7 +113,7 @@ export function Sidebar({ active, onNavigate, onSearch }: SidebarProps) {
       <NavButton id="settings" active={active === 'settings'} onNavigate={onNavigate}/>
       <button type="button" onClick={() => onNavigate('live')}
         className="group flex w-full items-center gap-2 rounded-[8px] bg-app/70 p-2 text-left hover:bg-line/50 xl:p-3"
-        title={account ? 'View connected Aventas account' : 'Connect Aventas account'}>
+        title={accountLabel} aria-label={accountLabel}>
         <span className="flex size-8 shrink-0 items-center justify-center rounded-[6px] border border-line bg-panel font-display text-[13px] font-semibold text-ink">
           {account?.name?.slice(0,1).toUpperCase() || 'A'}
         </span>
@@ -105,10 +121,10 @@ export function Sidebar({ active, onNavigate, onSearch }: SidebarProps) {
           <span className="block truncate text-[11px] font-medium text-ink">{account?.name || 'Guest workspace'}</span>
           <span className="mt-0.5 block text-[10px] text-ink-muted">{phase === 'signed-in' ? 'Website connected' : 'Connect account'}</span>
         </span>
-        <span className={'a-status-dot ml-auto hidden xl:inline-block ' + (phase === 'signed-in' ? 'text-emerald-400' : 'text-ink-muted')} aria-hidden="true"/>
+        <span className={'a-status-dot ml-auto hidden xl:inline-block ' + (phase === 'signed-in' ? 'text-win' : 'text-ink-muted')} aria-hidden="true"/>
       </button>
       <div className="hidden items-center justify-between px-1 text-[10px] text-ink-muted/80 xl:flex">
-        <span>Companion preview</span><span>v0.1.0</span>
+        <span>Companion preview</span><span>v{version}</span>
       </div>
     </div>
   </aside>;

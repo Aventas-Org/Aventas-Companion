@@ -152,6 +152,7 @@ export function PerformancePage() {
             })}
           </div>
           <MapHeatmap
+            key={activeMap}
             map={activeMap}
             cells={activeCells}
             mode={heatMode}
@@ -206,10 +207,10 @@ export function PerformancePage() {
                     <p
                       className={`a-number text-sm ${
                         rate >= 55
-                          ? 'text-emerald-300'
+                          ? 'text-win'
                           : rate >= 45
-                            ? 'text-amber-300'
-                            : 'text-red-300'
+                            ? 'text-warn'
+                            : 'text-loss'
                       }`}
                     >
                       {Math.round(rate)}%

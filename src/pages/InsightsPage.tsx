@@ -161,7 +161,7 @@ export function InsightsPage() {
         </div>
         <div className="workspace-panel p-5">
           <p className="a-eyebrow">Top focus right now</p>
-          <p className="mt-2 text-sm font-semibold leading-snug text-amber-300">
+          <p className="mt-2 text-sm font-semibold leading-snug text-warn">
             {view.insights[0]?.title ?? 'No standout issue — keep grinding.'}
           </p>
         </div>

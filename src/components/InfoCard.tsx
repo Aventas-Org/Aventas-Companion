@@ -5,15 +5,15 @@ export type InfoTone = 'neutral' | 'accent' | 'success' | 'warning';
 const TITLE_TONES: Record<InfoTone, string> = {
   neutral: 'text-ink',
   accent: 'text-accent',
-  success: 'text-emerald-300',
-  warning: 'text-amber-300',
+  success: 'text-win',
+  warning: 'text-warn',
 };
 
 const ICON_TONES: Record<InfoTone, string> = {
   neutral: 'bg-line text-ink',
   accent: 'bg-accent/10 text-accent',
-  success: 'bg-emerald-500/10 text-emerald-300',
-  warning: 'bg-amber-500/10 text-amber-300',
+  success: 'bg-win/10 text-win',
+  warning: 'bg-warn/10 text-warn',
 };
 
 interface InfoCardProps {
