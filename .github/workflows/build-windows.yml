@@ -74,7 +74,7 @@ jobs:
         run: |
           $path = 'src-tauri/tauri.conf.json'
           $config = Get-Content -Raw $path | ConvertFrom-Json
-          $base = [version]($config.version.Split('-', '+')[0])
+          $base = [version](($config.version -split '[-+]', 2)[0])
           $patch = $base.Build + [int]$env:GITHUB_RUN_NUMBER
           if ($patch -gt 65535) { throw 'Preview version exceeds the Windows Installer patch limit.' }
           $config.version = "$($base.Major).$($base.Minor).$patch"
