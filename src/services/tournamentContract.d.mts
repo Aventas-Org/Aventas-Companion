@@ -31,6 +31,7 @@ export interface Match {
   bestOf?: number;
 }
 export interface Bracket {
+  provisional?: boolean;
   tournament: Tournament;
   matches: Match[];
   teams: Array<{ id: string; name: string }>;
