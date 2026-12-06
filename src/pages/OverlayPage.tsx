@@ -1,4 +1,7 @@
 import { useAnalysis } from '../hooks/useAnalysis';
+import { useValorantAssets } from '../hooks/useValorantAssets';
+import { useValorantStatus } from '../hooks/useValorantStatus';
+import { AgentFace, RankBadge } from '../components/ValorantGrind';
 
 /**
  * The in-game overlay HUD.
@@ -32,18 +35,60 @@ function StatRow({ label, value, hint }: { label: string; value: string; hint?: 
 }
 
 export function OverlayPage() {
-  const { recent } = useAnalysis();
+  const { session, recent } = useAnalysis();
+  const art = useValorantAssets();
+  const game = useValorantStatus();
   const { record, openingDuels, clutch, economy, utility, insights } = recent;
   const focus = insights[0];
+
+  const running = game.phase === 'ready' && game.response.status === 'running';
+  const statusLabel =
+    game.phase === 'loading'
+      ? 'Scanning…'
+      : game.phase === 'error'
+        ? 'Detector N/A'
+        : running
+          ? 'VALORANT live'
+          : 'Standby';
+  const statusDotClass =
+    running
+      ? 'bg-emerald-400'
+      : game.phase === 'error'
+        ? 'bg-amber-400'
+        : 'bg-ink-muted/60';
 
   return (
     <div className="pointer-events-none fixed inset-0 select-none p-6">
       <div className="pointer-events-auto absolute bottom-6 left-6 w-80 rounded-xl border border-line bg-app/90 p-4 shadow-2xl">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-semibold tracking-tight text-ink">Aventas Overlay</span>
-          <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
-            Demo data
-          </span>
+          <div className="flex items-center gap-1.5">
+            <span
+              className="inline-flex items-center gap-1.5 rounded border border-line bg-panel/80 px-1.5 py-0.5 text-[10px] font-medium text-ink-muted"
+              title={
+                game.phase === 'ready' && game.response.processName
+                  ? `Process: ${game.response.processName}`
+                  : 'Windows process monitor'
+              }
+            >
+              <span className={`size-1.5 rounded-full ${statusDotClass}`} aria-hidden="true" />
+              {statusLabel}
+            </span>
+            <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
+              Demo data
+            </span>
+          </div>
+        </div>
+
+        <div className="mt-3 flex items-center justify-between gap-2.5 rounded-lg border border-line/80 bg-panel/70 px-2.5 py-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <AgentFace agent={session.player.mainAgent} art={art} size={30} />
+            <div className="min-w-0">
+              <p className="truncate text-xs font-semibold text-ink">{session.player.mainAgent}</p>
+              <p className="truncate text-[10px] text-ink-muted">{session.player.mainRole}</p>
+            </div>
+          </div>
+          <RankBadge rank={session.player.currentRank} art={art} size="sm" />
         </div>
 
         <div className="mt-3 flex flex-col gap-2.5">

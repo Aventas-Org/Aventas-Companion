@@ -14,7 +14,7 @@ function LiveSparkline({samples,kind}: {samples:Sample[];kind:'cpu'|'memory'}) {
   const values=samples.map((s,i)=>({index:i,value:s[kind]}))
     .filter(p=>typeof p.value==='number'&&Number.isFinite(p.value));
   if(values.length<2) return <p className="flex h-[58px] items-center text-[11px] text-ink-muted">Collecting Windows samples…</p>;
-  const width=220, height=64, divisor=Math.max(samples.length-1,1);
+  const width=220, divisor=Math.max(samples.length-1,1);
   const points=values.map(p=>({
     x:width*p.index/divisor, y:Math.max(4,Math.min(60,64-(p.value as number)*0.6)),
   }));

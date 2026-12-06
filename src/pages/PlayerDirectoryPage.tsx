@@ -4,6 +4,9 @@ import {
   PageHeader, SectionHeading, Signal, MetricGrid, EmptyWorkspace,
   ErrorWorkspace, LoadingWorkspace, formatMetric, formatStamp,
 } from '../components/WorkspaceUI';
+import { useValorantAssets } from '../hooks/useValorantAssets';
+import { AgentFace, RankBadge, RoleMark } from '../components/ValorantGrind';
+import { agentArt, mapArt } from '../services/valorant-assets.mjs';
 
 interface Rank { tier:string;division:number;rr:number }
 interface PublicPlayer {
@@ -20,9 +23,9 @@ function isPlayer(value:unknown):value is PublicPlayer{
   return typeof p.handle==='string'&&/^[0-9a-f]{18}$/.test(p.handle) &&
     typeof p.riotId==='string'&&typeof p.tagline==='string';
 }
-function rank(value?:Rank){return value?value.tier+' '+value.division+' · '+value.rr+' RR':'Not available';}
 
 export function PlayerDirectoryPage(){
+  const art=useValorantAssets();
   const [query,setQuery]=useState(''),[status,setStatus]=useState<Status>('idle');
   const [players,setPlayers]=useState<PublicPlayer[]>([]);
   const [active,setActive]=useState<PublicPlayer|null>(null);
@@ -98,11 +101,17 @@ export function PlayerDirectoryPage(){
         {status==='ready'&&players.map(p=><button key={p.handle} type="button"
           onClick={()=>void select(p)} aria-pressed={active?.handle===p.handle}
           className={'workspace-row group w-full text-left '+(active?.handle===p.handle?'bg-accent/[.07]':'')}>
-          <span className="workspace-avatar">{p.riotId.slice(0,1).toUpperCase()}</span>
+          <AgentFace agent={p.topAgents?.[0]?.agent??null} art={art} size={38}/>
           <span className="min-w-0 flex-1">
             <span className="block truncate font-display text-[14px] font-semibold text-ink">{p.riotId}<span className="text-ink-muted">#{p.tagline}</span></span>
-            <span className="mt-1 block text-[11px] text-ink-muted">{p.region||'Region unavailable'} · {rank(p.currentRank)}</span>
+            <span className="mt-1 block truncate text-[11px] text-ink-muted">
+              {p.region||'Region unavailable'}
+              {p.statistics&&p.statistics.games>0
+                ?` · ADR ${formatMetric(p.statistics.adr)} · HS ${formatMetric(p.statistics.headshotPercent,1,'%')}`
+                :null}
+            </span>
           </span>
+          <RankBadge rank={p.currentRank??null} art={art} size="sm" className="hidden sm:inline-flex"/>
           <span className="text-[17px] text-ink-muted group-hover:text-accent" aria-hidden="true">›</span>
         </button>)}
       </section>
@@ -115,7 +124,7 @@ export function PlayerDirectoryPage(){
           <div className="a-panel space-y-5 p-6 sm:p-7">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-4">
-                <span className="workspace-avatar !size-14 !text-[24px]">{active.riotId.slice(0,1).toUpperCase()}</span>
+                <AgentFace agent={active.topAgents?.[0]?.agent??null} art={art} size={56}/>
                 <div>
                   <p className="page-kicker uppercase">Verified public listing</p>
                   <h2 className="mt-1 font-display text-[23px] font-semibold tracking-[-.035em] text-ink">{active.riotId}<span className="text-ink-muted">#{active.tagline}</span></h2>
@@ -124,9 +133,15 @@ export function PlayerDirectoryPage(){
               </div>
               <Signal tone="live">Visibility enabled</Signal>
             </div>
-            <div className="grid gap-3 border-t border-line pt-5 sm:grid-cols-2">
-              <div><p className="a-eyebrow">CURRENT RANK</p><p className="mt-2 font-display text-[18px] font-semibold text-ink">{rank(active.currentRank)}</p></div>
-              <div><p className="a-eyebrow">PEAK RANK</p><p className="mt-2 font-display text-[18px] font-semibold text-ink">{rank(active.peakRank)}</p></div>
+            <div className="grid gap-4 border-t border-line pt-5 sm:grid-cols-2">
+              <div>
+                <p className="a-eyebrow mb-2">CURRENT RANK</p>
+                <RankBadge rank={active.currentRank??null} art={art} size="lg" showRR/>
+              </div>
+              <div>
+                <p className="a-eyebrow mb-2">PEAK RANK</p>
+                <RankBadge rank={active.peakRank??null} art={art} size="lg"/>
+              </div>
             </div>
           </div>
           {active.statistics&&active.statistics.games>0?<MetricGrid values={[
@@ -134,16 +149,48 @@ export function PlayerDirectoryPage(){
             {label:'WIN RATE',value:formatMetric(active.statistics.winRate,1,'%'),hint:'Competitive',tone:'positive'},
             {label:'K/D RATIO',value:formatMetric(active.statistics.kd,2),hint:'Competitive'},
             {label:'AVERAGE ACS',value:formatMetric(active.statistics.acs),hint:'Recorded data'},
+            {label:'AVERAGE ADR',value:formatMetric(active.statistics.adr,1),hint:'Damage / round'},
+            {label:'HEADSHOT %',value:formatMetric(active.statistics.headshotPercent,1,'%'),hint:'Accuracy',tone:'accent'},
           ]}/>:<EmptyWorkspace kicker="Player performance" title="No public match aggregates yet."
             detail="This player chose to be listed, but no public competitive history has been synchronized. We do not display placeholder wins or ranks."/>}
           {!!active.topAgents?.length&&<div className="workspace-panel">
             <div className="border-b border-line px-5 py-4"><SectionHeading title="Most-played agents" detail="Consented competitive aggregate."/></div>
-            {active.topAgents.map((agent,i)=><div key={agent.agent||i} className="workspace-row">
-              <span className="a-number w-7 text-[13px] text-ink-muted">{String(i+1).padStart(2,'0')}</span>
-              <span className="flex-1 text-[12px] font-semibold text-ink">{agent.agent}</span>
-              <span className="text-[11px] text-ink-muted">{formatMetric(agent.games)} games</span>
-              <span className="a-number min-w-14 text-right text-[13px]">{formatMetric(agent.winRate,1,'%')}</span>
-            </div>)}
+            {active.topAgents.map((agent,i)=>{
+              const role=agentArt(art,agent.agent)?.role??null;
+              return <div key={agent.agent||i} className="workspace-row">
+                <span className="a-number w-7 text-[13px] text-ink-muted">{String(i+1).padStart(2,'0')}</span>
+                <AgentFace agent={agent.agent} art={art} size={32}/>
+                <div className="min-w-0 flex-1">
+                  <span className="block truncate text-[12px] font-semibold text-ink">{agent.agent}</span>
+                  {role&&<span className="mt-0.5 inline-flex items-center gap-1 text-[10px] text-ink-muted">
+                    <RoleMark role={role} art={art} size={12}/>
+                    {role}
+                  </span>}
+                </div>
+                <span className="text-[11px] text-ink-muted">{formatMetric(agent.games)} games</span>
+                <span className="a-number min-w-14 text-right text-[13px]">{formatMetric(agent.winRate,1,'%')}</span>
+              </div>;
+            })}
+          </div>}
+          {!!active.topMaps?.length&&<div className="workspace-panel">
+            <div className="border-b border-line px-5 py-4"><SectionHeading title="Most-played maps" detail="Consented competitive map pool."/></div>
+            {active.topMaps.map((entry,i)=>{
+              const mArt=mapArt(art,entry.map);
+              const thumb=mArt?.banner??mArt?.splash??null;
+              return <div key={entry.map||i} className="workspace-row">
+                <span className="a-number w-7 text-[13px] text-ink-muted">{String(i+1).padStart(2,'0')}</span>
+                {thumb?(
+                  <span className="inline-flex h-8 w-14 shrink-0 overflow-hidden rounded-[6px] border border-line bg-app">
+                    <img src={thumb} alt="" className="h-full w-full object-cover" draggable={false} loading="lazy"/>
+                  </span>
+                ):(
+                  <span className="workspace-avatar !h-8 !w-14 !rounded-[6px] !text-[11px]">{entry.map.slice(0,2).toUpperCase()}</span>
+                )}
+                <span className="min-w-0 flex-1 truncate text-[12px] font-semibold text-ink">{entry.map}</span>
+                <span className="text-[11px] text-ink-muted">{formatMetric(entry.games)} games</span>
+                <span className="a-number min-w-14 text-right text-[13px]">{formatMetric(entry.winRate,1,'%')}</span>
+              </div>;
+            })}
           </div>}
           <p className="text-[11px] leading-5 text-ink-muted">Website aggregate last updated {formatStamp(active.lastUpdated)}. Visibility and consent are controlled by the account owner on the website.</p>
         </>}

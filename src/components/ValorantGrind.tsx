@@ -1,4 +1,5 @@
-import type { AgentMastery, MapPool, RankProgress, RoleSplit } from '../services/grind.d.mts';
+import { useId, useState } from 'react';
+import type { AgentMastery, MapPool, RankProgress, RankState, RoleSplit } from '../services/grind.d.mts';
 import { RANK_TIERS } from '../services/grind.mjs';
 import { agentArt, rankArt, roleArt } from '../services/valorant-assets.mjs';
 import type { AssetIndex } from '../services/valorant-assets.d.mts';
@@ -30,18 +31,306 @@ export function RoleGlyph({ role, size = 16 }: { role: string; size?: number }) 
   return <svg {...p}><circle cx="12" cy="12" r="8"/></svg>;
 }
 
-/** Geometric tier emblem in the tier colour, division pips underneath. Original artwork. */
-export function RankEmblem({ index, division, radiant, size = 88 }: { index: number; division: number; radiant: boolean; size?: number }) {
-  const color = RANK_TIERS[index]?.color ?? '#888';
-  const facets = Math.min(index, 6);
-  return <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
-    <defs><linearGradient id={'rk' + index} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={color}/><stop offset="1" stopColor={color} stopOpacity=".55"/></linearGradient></defs>
-    <path d="M50 6 88 34 74 84H26L12 34Z" fill={'url(#rk' + index + ')'} fillOpacity=".18" stroke={color} strokeWidth="2.5"/>
-    <path d="M50 22 72 38 64 70H36L28 38Z" fill={'url(#rk' + index + ')'}/>
-    {Array.from({ length: facets }, (_, i) => <path key={i} d={`M50 ${28 + i * 6} L${60 - i} ${42 + i * 3}`} stroke="#0d1118" strokeOpacity=".35" strokeWidth="1.5"/>)}
-    {radiant ? <circle cx="50" cy="48" r="7" fill="#fff" fillOpacity=".9"/> :
-      [0, 1, 2].map(i => <rect key={i} x={35 + i * 11} y="91" width="8" height="5" rx="1.5" fill={color} fillOpacity={i < division ? 1 : .2}/>)}
-  </svg>;
+/**
+ * Distinct geometric SVG emblem for each of the 9 Valorant competitive tiers,
+ * with crisp 1/2/3 division chevrons underneath (or radiant core for Radiant).
+ */
+export function RankEmblem({ index, division = 1, radiant = false, size = 88 }: { index: number; division?: number; radiant?: boolean; size?: number }) {
+  const uid = useId().replace(/:/g, '');
+  const safeIndex = Math.max(0, Math.min(RANK_TIERS.length - 1, index));
+  const color = RANK_TIERS[safeIndex]?.color ?? '#8C8C8C';
+  const div = radiant ? 3 : Math.max(1, Math.min(3, Math.round(division)));
+  const gradId = `rk-${uid}-${safeIndex}`;
+  const hiId = `rkhi-${uid}-${safeIndex}`;
+  const glowId = `rkglow-${uid}-${safeIndex}`;
+
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true" className="shrink-0">
+      <defs>
+        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={color} stopOpacity="0.98"/>
+          <stop offset="1" stopColor={color} stopOpacity="0.42"/>
+        </linearGradient>
+        <linearGradient id={hiId} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#ffffff" stopOpacity="0.72"/>
+          <stop offset="0.5" stopColor={color} stopOpacity="0.25"/>
+          <stop offset="1" stopColor="#000000" stopOpacity="0.35"/>
+        </linearGradient>
+        <radialGradient id={glowId} cx="50%" cy="44%" r="48%">
+          <stop offset="0" stopColor={color} stopOpacity="0.32"/>
+          <stop offset="1" stopColor={color} stopOpacity="0"/>
+        </radialGradient>
+      </defs>
+
+      {/* Subtle tier aura */}
+      <circle cx="50" cy="44" r="40" fill={`url(#${glowId})`}/>
+
+      {/* Tier-specific geometric emblem */}
+      {safeIndex === 0 && (
+        /* Iron: heavy riveted industrial octagon plate */
+        <g>
+          <polygon points="33,12 67,12 85,30 85,58 67,76 33,76 15,58 15,30" fill={`url(#${gradId})`} fillOpacity="0.2" stroke={color} strokeWidth="2.4"/>
+          <polygon points="38,22 62,22 74,34 74,54 62,66 38,66 26,54 26,34" fill={`url(#${gradId})`}/>
+          <line x1="26" y1="44" x2="74" y2="44" stroke="#0d1118" strokeOpacity="0.45" strokeWidth="2"/>
+          <circle cx="50" cy="44" r="6" fill="#0d1118" fillOpacity="0.55" stroke={color} strokeWidth="1.5"/>
+        </g>
+      )}
+
+      {safeIndex === 1 && (
+        /* Bronze: forged chevron shield */
+        <g>
+          <path d="M20 16H80L76 54L50 78L24 54Z" fill={`url(#${gradId})`} fillOpacity="0.2" stroke={color} strokeWidth="2.4" strokeLinejoin="round"/>
+          <path d="M30 24H70L67 49L50 67L33 49Z" fill={`url(#${gradId})`}/>
+          <path d="M33 38L50 54L67 38" fill="none" stroke="#0d1118" strokeOpacity="0.5" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
+        </g>
+      )}
+
+      {safeIndex === 2 && (
+        /* Silver: winged chamfered crest */
+        <g>
+          <polygon points="50,10 82,30 72,66 50,78 28,66 18,30" fill={`url(#${gradId})`} fillOpacity="0.2" stroke={color} strokeWidth="2.3"/>
+          <polygon points="50,19 72,33 64,60 50,69 36,60 28,33" fill={`url(#${gradId})`}/>
+          <polygon points="50,19 72,33 50,46" fill={`url(#${hiId})`}/>
+          <path d="M14 34L26 42L22 56" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round"/>
+          <path d="M86 34L74 42L78 56" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round"/>
+        </g>
+      )}
+
+      {safeIndex === 3 && (
+        /* Gold: crowned hexagonal crest */
+        <g>
+          <polygon points="50,8 84,28 80,62 50,78 20,62 16,28" fill={`url(#${gradId})`} fillOpacity="0.2" stroke={color} strokeWidth="2.4"/>
+          <polygon points="50,18 74,32 70,58 50,70 30,58 26,32" fill={`url(#${gradId})`}/>
+          <polygon points="50,24 62,44 50,62 38,44" fill={`url(#${hiId})`}/>
+          <path d="M32 22L40 12L50 18L60 12L68 22" fill="none" stroke={color} strokeWidth="2.2" strokeLinejoin="round"/>
+        </g>
+      )}
+
+      {safeIndex === 4 && (
+        /* Platinum: sharp teal prism & dual side blades */
+        <g>
+          <polygon points="50,7 79,34 66,74 50,80 34,74 21,34" fill={`url(#${gradId})`} fillOpacity="0.18" stroke={color} strokeWidth="2.3"/>
+          <polygon points="50,14 70,36 50,72 30,36" fill={`url(#${gradId})`}/>
+          <polygon points="50,14 70,36 50,46" fill={`url(#${hiId})`}/>
+          <polygon points="13,38 23,30 27,54 17,60" fill={color} fillOpacity="0.55"/>
+          <polygon points="87,38 77,30 73,54 83,60" fill={color} fillOpacity="0.55"/>
+        </g>
+      )}
+
+      {safeIndex === 5 && (
+        /* Diamond: sharp faceted crystal geometry with crown & pavilion facets */
+        <g>
+          {/* Outer crystal frame */}
+          <polygon points="50,6 84,34 70,76 50,82 30,76 16,34" fill={`url(#${gradId})`} fillOpacity="0.16" stroke={color} strokeWidth="2.2" strokeLinejoin="round"/>
+          {/* Side wing shards */}
+          <polygon points="12,35 20,25 24,52 15,58" fill={color} fillOpacity="0.65"/>
+          <polygon points="88,35 80,25 76,52 85,58" fill={color} fillOpacity="0.65"/>
+          {/* Main cut gemstone body */}
+          <polygon points="50,11 76,34 65,68 50,76 35,68 24,34" fill={`url(#${gradId})`}/>
+          {/* Top crown & table facets */}
+          <polygon points="50,11 64,29 50,37 36,29" fill="#ffffff" fillOpacity="0.45"/>
+          <polygon points="36,29 50,37 35,68 24,34" fill="#ffffff" fillOpacity="0.16"/>
+          <polygon points="64,29 76,34 65,68 50,37" fill="#0d1118" fillOpacity="0.28"/>
+          {/* Inner pavilion core */}
+          <polygon points="50,37 65,68 50,76 35,68" fill={`url(#${hiId})`}/>
+          {/* Crisp facet edge lines */}
+          <path d="M24,34 L76,34 M36,29 L50,76 L64,29 M50,11 L50,76" stroke="#ffffff" strokeOpacity="0.42" strokeWidth="1.1"/>
+        </g>
+      )}
+
+      {safeIndex === 6 && (
+        /* Ascendant: emerald spire with ascending wing blades */
+        <g>
+          <polygon points="50,6 82,36 68,74 50,81 32,74 18,36" fill={`url(#${gradId})`} fillOpacity="0.18" stroke={color} strokeWidth="2.3"/>
+          <path d="M12 44L26 24L30 56Z" fill={color} fillOpacity="0.72"/>
+          <path d="M88 44L74 24L70 56Z" fill={color} fillOpacity="0.72"/>
+          <polygon points="50,12 69,39 50,75 31,39" fill={`url(#${gradId})`}/>
+          <polygon points="50,24 60,41 50,61 40,41" fill="#ffffff" fillOpacity="0.35"/>
+        </g>
+      )}
+
+      {safeIndex === 7 && (
+        /* Immortal: crimson angular horned crest with obsidian core */
+        <g>
+          <path d="M18 18L34 26L50 10L66 26L82 18L76 58L50 80L24 58Z" fill={`url(#${gradId})`} fillOpacity="0.22" stroke={color} strokeWidth="2.3" strokeLinejoin="round"/>
+          <polygon points="50,18 70,38 59,68 50,74 41,68 30,38" fill={`url(#${gradId})`}/>
+          <polygon points="50,30 60,43 50,60 40,43" fill="#12080c" fillOpacity="0.82" stroke={color} strokeWidth="1.2"/>
+          <path d="M22 26L34 42M78 26L66 42" stroke="#ffffff" strokeOpacity="0.35" strokeWidth="1.5"/>
+        </g>
+      )}
+
+      {safeIndex === 8 && (
+        /* Radiant: golden-white sunburst star & crown */
+        <g>
+          <polygon points="50,5 59,28 84,22 68,42 86,58 61,60 50,82 39,60 14,58 32,42 16,22 41,28" fill={`url(#${gradId})`} fillOpacity="0.26" stroke={color} strokeWidth="2" strokeLinejoin="round"/>
+          <polygon points="50,14 62,35 80,44 62,53 50,74 38,53 20,44 38,35" fill={`url(#${gradId})`}/>
+          <circle cx="50" cy="44" r="9" fill="#ffffff" fillOpacity="0.92"/>
+          <circle cx="50" cy="44" r="4.5" fill={color}/>
+        </g>
+      )}
+
+      {/* Division chevrons / pips underneath */}
+      {radiant ? (
+        <polygon points="50,85 56,91 50,97 44,91" fill={color} fillOpacity="0.95"/>
+      ) : (
+        [0, 1, 2].map((i) => {
+          const active = i < div;
+          const cx = 34 + i * 16;
+          return (
+            <polygon
+              key={i}
+              points={`${cx - 5},94 ${cx},87 ${cx + 5},94 ${cx + 3},96 ${cx},91 ${cx - 3},96`}
+              fill={color}
+              fillOpacity={active ? 1 : 0.22}
+            />
+          );
+        })
+      )}
+    </svg>
+  );
+}
+
+export interface RankInput {
+  tier: string;
+  division?: number;
+  rr?: number;
+  index?: number;
+  color?: string;
+  radiant?: boolean;
+  label?: string;
+}
+
+export interface RankBadgeProps {
+  rank?: RankInput | RankState | RankProgress | string | null;
+  tier?: string;
+  division?: number;
+  rr?: number;
+  artUrl?: string | null;
+  art?: AssetIndex | null;
+  color?: string;
+  size?: 'sm' | 'md' | 'lg';
+  showRR?: boolean;
+  className?: string;
+}
+
+function resolveRankInfo(props: RankBadgeProps) {
+  let tierName: string | null = props.tier ?? null;
+  let division = props.division;
+  let rr = props.rr;
+  let explicitColor = props.color;
+  let explicitIndex: number | undefined;
+  let explicitRadiant: boolean | undefined;
+  let explicitLabel: string | undefined;
+
+  if (typeof props.rank === 'string') {
+    const raw = props.rank.trim();
+    if (raw) {
+      const m = raw.match(/^(.*?)\s*([123])$/);
+      if (m) {
+        tierName = m[1].trim();
+        division = division ?? Number(m[2]);
+      } else {
+        tierName = raw;
+      }
+    }
+  } else if (props.rank && typeof props.rank === 'object') {
+    tierName = tierName ?? props.rank.tier;
+    division = division ?? props.rank.division;
+    rr = rr ?? props.rank.rr;
+    explicitColor = explicitColor ?? props.rank.color;
+    explicitIndex = props.rank.index;
+    explicitRadiant = props.rank.radiant;
+    explicitLabel = 'label' in props.rank ? props.rank.label : undefined;
+  }
+
+  if (!tierName) return null;
+
+  const foundIndex = typeof explicitIndex === 'number' && explicitIndex >= 0
+    ? explicitIndex
+    : RANK_TIERS.findIndex((t) => t.tier.toLowerCase() === tierName!.toLowerCase());
+  const index = foundIndex >= 0 ? foundIndex : 0;
+  const tierMeta = RANK_TIERS[index];
+  const radiant = explicitRadiant ?? (index === RANK_TIERS.length - 1);
+  const safeDiv = radiant ? 1 : Math.max(1, Math.min(3, Math.round(division ?? 1)));
+  const resolvedTier = foundIndex >= 0 ? tierMeta.tier : tierName;
+  const label = explicitLabel ?? (radiant ? resolvedTier : `${resolvedTier} ${safeDiv}`);
+  const color = explicitColor ?? (foundIndex >= 0 ? tierMeta.color : '#8C8C8C');
+
+  return {
+    tier: resolvedTier,
+    index,
+    division: safeDiv,
+    radiant,
+    rr: typeof rr === 'number' && Number.isFinite(rr) ? rr : null,
+    label,
+    color,
+  };
+}
+
+const BADGE_SIZES = {
+  sm: { icon: 20, text: 'text-[12px]', rrText: 'text-[10px]', pad: 'px-2 py-1 gap-1.5', barW: 'w-14' },
+  md: { icon: 28, text: 'text-[13px]', rrText: 'text-[11px]', pad: 'px-2.5 py-1.5 gap-2', barW: 'w-20' },
+  lg: { icon: 42, text: 'text-[15px]', rrText: 'text-[11px]', pad: 'px-3.5 py-2 gap-3', barW: 'w-28' },
+} as const;
+
+/**
+ * Reusable Valorant rank badge: official artUrl icon (with RankEmblem fallback),
+ * tier-colored label (e.g. "Diamond 2"), and optional compact RR progress bar.
+ */
+export function RankBadge(props: RankBadgeProps) {
+  const { artUrl, art, size = 'md', showRR = false, className = '' } = props;
+  const [imgFailed, setImgFailed] = useState(false);
+  const info = resolveRankInfo(props);
+  const s = BADGE_SIZES[size];
+
+  if (!info) {
+    return (
+      <span className={`rank-badge inline-flex items-center rounded-md border border-line bg-panel/70 ${s.pad} ${className}`}>
+        <span className="inline-block rounded-full border border-line/80 bg-app/60" style={{ width: s.icon * 0.8, height: s.icon * 0.8 }} aria-hidden="true"/>
+        <span className={`${s.text} font-medium text-ink-muted`}>Unranked</span>
+      </span>
+    );
+  }
+
+  const resolvedArtUrl = artUrl ?? (art ? rankArt(art, info)?.icon : null);
+  const showImg = Boolean(resolvedArtUrl) && !imgFailed;
+  const rrPct = info.rr === null ? 0 : info.radiant ? 100 : Math.max(0, Math.min(100, info.rr));
+
+  return (
+    <span
+      className={`rank-badge inline-flex items-center rounded-md ${s.pad} ${className}`}
+      style={{ ['--rank-color' as string]: info.color }}
+    >
+      {showImg ? (
+        <img
+          src={resolvedArtUrl!}
+          alt={info.label}
+          width={s.icon}
+          height={s.icon}
+          className="shrink-0 object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)]"
+          draggable={false}
+          onError={() => setImgFailed(true)}
+        />
+      ) : (
+        <RankEmblem index={info.index} division={info.division} radiant={info.radiant} size={s.icon}/>
+      )}
+      <span className="min-w-0">
+        <span className={`block truncate font-display font-semibold leading-tight tracking-[-.01em] ${s.text}`} style={{ color: info.color }}>
+          {info.label}
+        </span>
+        {showRR && info.rr !== null && (
+          <span className="mt-1 flex items-center gap-2">
+            {!info.radiant && (
+              <span className={`block h-1 overflow-hidden rounded-full bg-line/70 ${s.barW}`}>
+                <span className="block h-full rounded-full transition-[width] duration-300" style={{ width: `${rrPct}%`, backgroundColor: info.color }}/>
+              </span>
+            )}
+            <span className={`font-mono leading-none text-ink-muted ${s.rrText}`}>{info.rr} RR</span>
+          </span>
+        )}
+      </span>
+    </span>
+  );
 }
 
 export function RankCard({ rank, sample, art }: { rank: RankProgress | null; sample: boolean; art: AssetIndex | null }) {
@@ -51,8 +340,8 @@ export function RankCard({ rank, sample, art }: { rank: RankProgress | null; sam
     <p className="mt-1.5 text-[12px] leading-5 text-ink-muted">Once your website account has a verified competitive rank, your division, RR and wins-to-rank-up show here.</p>
   </section>;
   const pct = rank.radiant ? 100 : rank.rr;
-  return <section className="a-panel relative overflow-hidden p-6" style={{ ['--rank' as string]: rank.color }}>
-    <div className="pointer-events-none absolute -right-16 -top-16 size-56 rounded-full opacity-[.10]" style={{ background: `radial-gradient(circle, ${rank.color}, transparent 70%)` }} aria-hidden="true"/>
+  return <section className="a-panel rank-glow relative overflow-hidden p-6" style={{ ['--rank' as string]: rank.color, ['--rank-color' as string]: rank.color }}>
+    <div className="pointer-events-none absolute -right-16 -top-16 size-56 rounded-full opacity-[.12]" style={{ background: `radial-gradient(circle, ${rank.color}, transparent 70%)` }} aria-hidden="true"/>
     <div className="flex items-center justify-between gap-2">
       <p className="a-eyebrow">COMPETITIVE RANK</p>
       {sample && <span className="font-mono text-[10px] text-amber-300">SAMPLE</span>}

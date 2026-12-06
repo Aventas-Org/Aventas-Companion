@@ -35,6 +35,9 @@ export function canonicalAgent(name: string | null): string | null;
 export function agentRole(name: string | null): Role | 'Unknown';
 export interface RankState { tier: string; index: number; color: string; division: number; rr: number; radiant: boolean }
 export function readRank(input: unknown): RankState | null;
+export function nextDivision(rank: { tier: string; index: number; division: number; radiant: boolean }): string | null;
+export function rankTierColor(tier: string | null | undefined): string;
+export function formatRank(rank: { tier: string; division?: number; radiant?: boolean } | null | undefined): string;
 export interface RankProgress extends RankState {
   label: string; next: string | null; rrToNext: number | null; winsToNext: number | null;
   recentNet: number | null; recentGames: number; avgWinRR: number | null; avgLossRR: number | null;

@@ -19,8 +19,9 @@ export function AccountPrivacy() {
   const [state,setState]=useState<State>({phase:'idle',isPublic:null});
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState('');
+  const accountId=account?.id;
   useEffect(()=>{
-    if(phase!=='signed-in'||!account){
+    if(phase!=='signed-in'||!accountId){
       setState({phase:'idle',isPublic:null});setMessage('');return;
     }
     let cancelled=false;
@@ -29,7 +30,7 @@ export function AccountPrivacy() {
       .then(profile=>{if(!cancelled)setState({phase:'ready',isPublic:readVisibility(profile)});})
       .catch(()=>{if(!cancelled)setState({phase:'error',isPublic:null});});
     return()=>{cancelled=true;};
-  },[phase,account?.id]);
+  },[phase,accountId]);
 
   async function toggle(next:boolean){
     if(busy||state.phase!=='ready')return;

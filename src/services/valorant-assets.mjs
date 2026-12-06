@@ -51,13 +51,19 @@ export function buildAssetIndex(agentsPayload, tiersPayload, mapsPayload) {
     const color = s(t.color);
     tiers[assetKey(name)] = { name, icon: cdn(t.largeIcon ?? t.smallIcon), color: color && /^[0-9a-f]{8}$/i.test(color) ? '#' + color.slice(0, 6) : null };
   }
-  /** @type {Record<string, { name: string, banner: string|null, splash: string|null }>} */
+  /** @type {Record<string, { name: string, banner: string|null, splash: string|null, minimap: string, callouts: Array<{ regionName?: string, superRegionName?: string, location?: { x: number, y: number } }> }>} */
   const maps = {};
   const mapRows = /** @type {any} */ (mapsPayload)?.data;
   if (Array.isArray(mapRows)) for (const m of mapRows) {
     const name = s(m?.displayName);
     if (!name || !m?.listViewIcon) continue;
-    maps[assetKey(name)] = { name, banner: cdn(m.listViewIcon), splash: cdn(m.splash) };
+    maps[assetKey(name)] = {
+      name,
+      banner: cdn(m.listViewIcon),
+      splash: cdn(m.splash),
+      minimap: cdn(m.displayIcon) ?? '',
+      callouts: Array.isArray(m.callouts) ? m.callouts : [],
+    };
   }
   return { agents, tiers, maps, fetchedAt: 0 };
 }

@@ -39,20 +39,20 @@ export function ClutchBreakdown({ clutch }: ClutchBreakdownProps) {
           <span className="text-xs text-ink-muted">{verdict.blurb}</span>
         </div>
         <span className="text-xs text-ink-muted">
-          {clutch.wins}/{clutch.attempts} situations won
+          <span className="a-number text-ink">{clutch.wins}/{clutch.attempts}</span> situations won
           {clutch.winRate !== null && clutch.expectedRate !== null && (
             <>
               {' · '}
-              <span className="text-ink">{Math.round(clutch.winRate)}%</span>
+              <span className="a-number text-ink">{Math.round(clutch.winRate)}%</span>
               {' vs '}
-              {Math.round(clutch.expectedRate)}% rank average
+              <span className="a-number">{Math.round(clutch.expectedRate)}%</span> rank average
             </>
           )}
         </span>
       </div>
 
       {clutch.breakdown.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-line bg-panel px-4 py-8 text-center text-xs text-ink-muted">
+        <p className="workspace-panel border-dashed px-4 py-8 text-center text-xs text-ink-muted">
           No clutch situations recorded in this window.
         </p>
       ) : (
@@ -61,19 +61,19 @@ export function ClutchBreakdown({ clutch }: ClutchBreakdownProps) {
             const winRate = entry.winRate ?? 0;
             const ahead = entry.delta >= 0;
             return (
-              <div key={entry.type} className="rounded-lg border border-line bg-panel p-3">
+              <div key={entry.type} className="workspace-panel p-3.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-semibold text-ink">{entry.type}</span>
-                  <span className="text-[11px] text-ink-muted">
+                  <span className="font-display text-sm font-semibold text-ink">{entry.type}</span>
+                  <span className="a-number text-[11px] text-ink-muted">
                     {entry.wins}/{entry.attempts}
                   </span>
                 </div>
                 <p
-                  className={`mt-1 text-lg font-semibold ${ahead ? 'text-emerald-300' : 'text-red-300'}`}
+                  className={`a-number mt-1.5 text-xl leading-none ${ahead ? 'text-emerald-300' : 'text-red-300'}`}
                 >
                   {Math.round(winRate)}%
                 </p>
-                <div className="relative mt-2 h-1.5 w-full rounded-full bg-line">
+                <div className="relative mt-2.5 h-1.5 w-full rounded-full bg-line/80">
                   <div
                     className={`h-full rounded-full ${ahead ? 'bg-emerald-400' : 'bg-red-400'}`}
                     style={{ width: `${Math.min(100, Math.max(0, winRate))}%` }}
@@ -85,9 +85,9 @@ export function ClutchBreakdown({ clutch }: ClutchBreakdownProps) {
                     title={`Rank average ${entry.benchmark}%`}
                   />
                 </div>
-                <p className="mt-1.5 text-[10px] text-ink-muted">
-                  Avg {entry.benchmark}% ·{' '}
-                  <span className={ahead ? 'text-emerald-400' : 'text-red-400'}>
+                <p className="mt-2 text-[10px] text-ink-muted">
+                  Avg <span className="a-number">{entry.benchmark}%</span> ·{' '}
+                  <span className={`a-number ${ahead ? 'text-emerald-400' : 'text-red-400'}`}>
                     {entry.delta >= 0 ? '+' : ''}
                     {Math.round(entry.delta)} pts
                   </span>

@@ -6,6 +6,10 @@ import { validTournament } from '../services/tournamentContract.mjs';
 import type { Tournament } from '../services/tournamentContract.mjs';
 import { CrosshairIcon, TrophyIcon, PerformanceIcon } from '../components/icons';
 import type { NavId } from '../components/nav';
+import { useValorantAssets } from '../hooks/useValorantAssets';
+import { AgentFace, RankBadge } from '../components/ValorantGrind';
+import { mapArt } from '../services/valorant-assets.mjs';
+import { readRank } from '../services/grind.mjs';
 
 type Data = Record<string, unknown>;
 type AccountStatus = 'loading' | 'ready' | 'unavailable';
@@ -58,6 +62,7 @@ function ActionLink({ label, onClick, primary = false }: { label: string; onClic
 export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) {
   const status = useValorantStatus();
   const { phase, account } = useAventasAccount();
+  const art = useValorantAssets();
   const [dashboard, setDashboard] = useState<Data | null>(null);
   const [profile, setProfile] = useState<Data | null>(null);
   const [accountStatus, setAccountStatus] = useState<AccountStatus>('loading');
@@ -65,8 +70,9 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
   const [eventStatus, setEventStatus] = useState<EventStatus>('loading');
   const [revision, setRevision] = useState(0);
 
+  const accountId = account?.id;
   useEffect(() => {
-    if (phase !== 'signed-in' || !account) {
+    if (phase !== 'signed-in' || !accountId) {
       setDashboard(null); setProfile(null); setAccountStatus('unavailable');
       return;
     }
@@ -87,7 +93,7 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
       }
     });
     return () => { cancelled = true; };
-  }, [phase, account?.id, revision]);
+  }, [phase, accountId, revision]);
 
   useEffect(() => {
     let cancelled = false;
@@ -120,6 +126,44 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
   const hasResults = typeof games === 'number' && games > 0;
   const recent = Array.isArray(dashboard?.recentMatches) && !isDemo
     ? dashboard.recentMatches.map(record).slice(0, 4) : [];
+  const currentRank = !isDemo && online ? (readRank(dashboard) ?? readRank(profile)) : null;
+
+  const topAgents: Array<{ agent: string; games: number; winRate: number | null; kd: number | null }> = (() => {
+    if (isDemo || !online) return [];
+    if (Array.isArray(dashboard?.agents) && dashboard.agents.length > 0) {
+      return dashboard.agents.map(record).slice(0, 3).map(a => ({
+        agent: String(a.agent || 'Unknown'),
+        games: typeof a.games === 'number' ? a.games : 0,
+        winRate: typeof a.winRate === 'number' ? a.winRate : null,
+        kd: typeof a.kd === 'number' ? a.kd : null,
+      }));
+    }
+    if (!recent.length) return [];
+    const byAgent = new Map<string, { games: number; wins: number; kills: number; deaths: number }>();
+    for (const m of recent) {
+      const name = typeof m.agent === 'string' && m.agent.trim() ? m.agent.trim() : null;
+      if (!name) continue;
+      const cur = byAgent.get(name) ?? { games: 0, wins: 0, kills: 0, deaths: 0 };
+      cur.games += 1;
+      if (String(m.result || '').toLowerCase() === 'win') cur.wins += 1;
+      cur.kills += typeof m.kills === 'number' ? m.kills : 0;
+      cur.deaths += typeof m.deaths === 'number' ? m.deaths : 0;
+      byAgent.set(name, cur);
+    }
+    return [...byAgent.entries()]
+      .sort((a, b) => b[1].games - a[1].games)
+      .slice(0, 3)
+      .map(([agent, d]) => ({
+        agent,
+        games: d.games,
+        winRate: d.games ? (d.wins / d.games) * 100 : null,
+        kd: d.deaths ? d.kills / d.deaths : d.kills,
+      }));
+  })();
+
+  const featuredMapName = recent[0]?.map ? String(recent[0].map) : null;
+  const featuredMapArt = featuredMapName ? mapArt(art, featuredMapName) : null;
+
   const running = status.phase === 'ready' && status.response.status === 'running';
   const checking = status.phase === 'loading';
   const processLabel = status.phase === 'error' ? 'Local detector unavailable' :
@@ -164,8 +208,8 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
       </div>
     </section>
 
-    <section aria-label="Account performance">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+    <section aria-label="Account performance" className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <h2 className="font-display text-[17px] font-semibold text-ink">Performance at a glance</h2>
           <span className="a-chip" data-tone={hasResults ? 'live' : 'warning'}>
@@ -178,6 +222,42 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
             phase === 'checking' || accountStatus === 'loading' ? 'Checking website' : 'Stats unavailable'}
         </span>
       </div>
+
+      {(currentRank || topAgents.length > 0) && (
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
+          <div className="a-panel relative overflow-hidden p-5">
+            {currentRank && <div className="pointer-events-none absolute -right-10 -top-10 size-40 rounded-full opacity-[.12]" style={{ background: `radial-gradient(circle, ${currentRank.color}, transparent 70%)` }} aria-hidden="true"/>}
+            <p className="a-eyebrow mb-3">CURRENT RANK</p>
+            <RankBadge rank={currentRank} art={art} size="lg" showRR/>
+          </div>
+          <div className="a-panel p-5">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <p className="a-eyebrow">TOP AGENTS</p>
+              <button type="button" onClick={() => onNavigate?.('live')} className="text-[11px] font-semibold text-accent hover:underline">
+                Agent breakdown ↗
+              </button>
+            </div>
+            {topAgents.length > 0 ? (
+              <div className="grid gap-2.5 sm:grid-cols-3">
+                {topAgents.map(a => (
+                  <div key={a.agent} className="flex items-center gap-3 rounded-[9px] border border-line/70 bg-app/45 px-3 py-2.5">
+                    <AgentFace agent={a.agent} art={art} size={36}/>
+                    <div className="min-w-0">
+                      <p className="truncate text-[13px] font-semibold text-ink">{a.agent}</p>
+                      <p className="font-mono text-[11px] text-ink-muted">
+                        {a.games}G{a.winRate !== null ? ` · ${numeric(a.winRate)}%` : ''}{a.kd !== null ? ` · ${numeric(a.kd, 2)}` : ''}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-[12px] text-ink-muted">Play verified matches to surface your top agents.</p>
+            )}
+          </div>
+        </div>
+      )}
+
       <div className="a-metric-strip">
         {[
           { label: 'Recorded matches', value: hasResults ? numeric(games) : '—', hint: hasResults ? 'Official website history' : 'Awaiting match sync' },
@@ -194,27 +274,39 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
 
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(310px,.82fr)]">
       <section className="a-panel min-w-0 overflow-hidden">
-        <div className="flex items-center justify-between border-b border-line px-5 py-4">
-          <div>
+        <div className="relative flex items-center justify-between overflow-hidden border-b border-line px-5 py-4">
+          {featuredMapArt?.banner && (
+            <img src={featuredMapArt.banner} alt="" aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 h-full w-1/2 object-cover opacity-[.14] [mask-image:linear-gradient(90deg,transparent,black_70%)]" draggable={false}/>
+          )}
+          <div className="relative">
             <h2 className="font-display text-[17px] font-semibold text-ink">Recent performance</h2>
-            <p className="mt-1 text-[11px] text-ink-muted">Your completed matches on the Aventas website</p>
+            <p className="mt-1 text-[11px] text-ink-muted">
+              {featuredMapName ? `Latest on ${featuredMapName} · ` : ''}Your completed matches on the Aventas website
+            </p>
           </div>
           <button type="button" onClick={() => onNavigate?.('live')}
-            className="text-[12px] font-semibold text-accent hover:underline">Full history</button>
+            className="relative text-[12px] font-semibold text-accent hover:underline">Full history</button>
         </div>
         {recent.length > 0 && hasResults ? <div className="divide-y divide-line/70">
           {recent.map((match, index) => {
             const outcome = String(match.result || '').toLowerCase();
             const resultTone = outcome === 'win' ? 'text-emerald-400' : outcome === 'loss' ? 'text-accent' : 'text-ink-muted';
-            return <div key={String(match.id || index)} className="flex min-h-[72px] items-center gap-4 px-5 py-3">
-              <span className={'flex size-8 shrink-0 items-center justify-center rounded-[6px] border border-line bg-app font-display text-[13px] font-semibold ' + resultTone}>
+            const matchMapArt = mapArt(art, String(match.map || ''));
+            return <div key={String(match.id || index)} className="relative flex min-h-[72px] items-center gap-3.5 overflow-hidden px-5 py-3">
+              {matchMapArt?.banner && (
+                <img src={matchMapArt.banner} alt="" aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 h-full w-[42%] object-cover opacity-[.12] [mask-image:linear-gradient(90deg,transparent,black_75%)]" draggable={false} loading="lazy"/>
+              )}
+              <span className={'relative flex size-8 shrink-0 items-center justify-center rounded-[6px] border border-line bg-app font-display text-[13px] font-semibold ' + resultTone}>
                 {outcome === 'win' ? 'W' : outcome === 'loss' ? 'L' : '–'}
               </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[13px] font-semibold text-ink">{String(match.map || 'Map unavailable')}</p>
-                <p className="mt-1 truncate text-[11px] text-ink-muted">{String(match.agent || 'Agent unavailable')} · {formatDate(match.playedAt as number | undefined)}</p>
+              <div className="relative shrink-0">
+                <AgentFace agent={typeof match.agent === 'string' ? match.agent : null} art={art} size={36}/>
               </div>
-              <div className="text-right">
+              <div className="relative min-w-0 flex-1">
+                <p className="truncate text-[13px] font-semibold text-ink">{String(match.map || 'Map unavailable')}</p>
+                <p className="mt-0.5 truncate text-[11px] text-ink-muted">{String(match.agent || 'Agent unavailable')} · {formatDate(match.playedAt as number | undefined)}</p>
+              </div>
+              <div className="relative text-right">
                 <p className="a-number text-[16px] text-ink">{[match.kills,match.deaths,match.assists].map(value => numeric(value)).join(' / ')}</p>
                 <p className="text-[10px] text-ink-muted">Kills / deaths / assists</p>
               </div>

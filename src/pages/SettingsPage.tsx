@@ -3,6 +3,7 @@ import { SectionCard } from '../components/SectionCard';
 import { AccountPrivacy } from '../components/AccountPrivacy';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { ThemePreview } from '../components/ThemePreview';
+import { PageHeader } from '../components/WorkspaceUI';
 import { CheckIcon } from '../components/icons';
 import { useTheme } from '../hooks/useTheme';
 import {
@@ -55,14 +56,12 @@ export function SettingsPage() {
   );
 
   return (
-    <div className="flex flex-1 flex-col gap-6 p-6">
-      <div>
-        <h2 className="text-2xl font-semibold tracking-tight text-ink">Settings</h2>
-        <p className="mt-1 text-sm text-ink-muted">
-          Make Aventas Companion look and feel the way you want. Changes apply instantly and are
-          remembered on this device.
-        </p>
-      </div>
+    <div className="page-stage space-y-7">
+      <PageHeader
+        eyebrow="Aventas / Preferences"
+        title="Settings"
+        description="Make Aventas Companion look and feel the way you want. Changes apply instantly and are remembered on this device."
+      />
 
       <AccountPrivacy />
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">

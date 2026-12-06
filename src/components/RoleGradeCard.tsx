@@ -1,5 +1,7 @@
+import { useValorantAssets } from '../hooks/useValorantAssets';
 import type { RoleGrade } from '../services/analysisStats';
 import { formatMetricValue } from '../services/analysisStats';
+import { RoleMark } from './ValorantGrind';
 
 function gradeColor(score: number): string {
   if (score >= 80) return 'text-emerald-300';
@@ -16,17 +18,20 @@ interface RoleGradeCardProps {
 
 /** Role-specific grade: judges each role by what that role is supposed to do. */
 export function RoleGradeCard({ grade, primary = false }: RoleGradeCardProps) {
+  const art = useValorantAssets();
+
   return (
     <div
       className={[
-        'flex flex-col rounded-lg border p-5',
-        primary ? 'border-accent/40 bg-accent/[0.06]' : 'border-line bg-panel',
+        'workspace-panel flex flex-col p-5',
+        primary ? 'border-accent/45 bg-accent/[0.06]' : '',
       ].join(' ')}
     >
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <h4 className="text-base font-semibold text-ink">{grade.role}</h4>
+            <RoleMark role={grade.role} art={art} size={18} />
+            <h4 className="font-display text-base font-semibold text-ink">{grade.role}</h4>
             {primary && (
               <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-ink">
                 Your role
@@ -38,10 +43,10 @@ export function RoleGradeCard({ grade, primary = false }: RoleGradeCardProps) {
           </p>
         </div>
         <div className="text-right">
-          <p className={`text-3xl font-bold leading-none ${gradeColor(grade.score)}`}>
+          <p className={`a-number text-3xl leading-none ${gradeColor(grade.score)}`}>
             {grade.grade}
           </p>
-          <p className="mt-1 text-[10px] uppercase tracking-wider text-ink-muted">
+          <p className="a-number mt-1 text-[10px] uppercase tracking-wider text-ink-muted">
             {Math.round(grade.score)}/100
           </p>
         </div>
@@ -56,7 +61,7 @@ export function RoleGradeCard({ grade, primary = false }: RoleGradeCardProps) {
             <div key={metric.label}>
               <div className="flex items-baseline justify-between text-[11px]">
                 <span className="text-ink-muted">{metric.label}</span>
-                <span className="text-ink">
+                <span className="a-number text-ink">
                   {formatMetricValue(metric.value, metric.unit)}
                   <span className="text-ink-muted">
                     {' / '}
@@ -75,8 +80,8 @@ export function RoleGradeCard({ grade, primary = false }: RoleGradeCardProps) {
         })}
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3 text-[10px]">
-        <span className="rounded bg-line px-2 py-1 text-ink-muted">
+      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line/70 pt-3 text-[10px]">
+        <span className="rounded bg-line/70 px-2 py-1 text-ink-muted">
           Focus: <span className="text-ink">{grade.focus}</span>
         </span>
         {grade.strengths.length > 0 && (

@@ -3,10 +3,16 @@ import { BenchmarkLegend, BenchmarkTrack } from '../components/BenchmarkTrack';
 import { DemoDataNotice } from '../components/DemoDataNotice';
 import { RoleGradeCard } from '../components/RoleGradeCard';
 import { SectionCard } from '../components/SectionCard';
+import { AgentFace, RankBadge, RoleMark } from '../components/ValorantGrind';
+import { PageHeader } from '../components/WorkspaceUI';
 import { useAnalysis } from '../hooks/useAnalysis';
+import { useValorantAssets } from '../hooks/useValorantAssets';
+
+const LADDER_MILESTONES = ['Platinum 1', 'Diamond 1', 'Diamond 2', 'Diamond 3', 'Ascendant 1'] as const;
 
 export function BenchmarkPage() {
   const { session, history } = useAnalysis();
+  const art = useValorantAssets();
   const { comparisons, roleGrades } = history;
 
   const ranked = useMemo(
@@ -31,14 +37,12 @@ export function BenchmarkPage() {
   const gapCount = comparisons.filter((entry) => !entry.meetsCurrent).length;
 
   return (
-    <div className="flex flex-1 flex-col gap-6 p-6">
-      <div>
-        <h2 className="text-2xl font-semibold tracking-tight text-ink">Rank Benchmark</h2>
-        <p className="mt-1 text-sm text-ink-muted">
-          See exactly how your numbers stack up against the rank you are chasing — and which part of
-          your game is holding you back.
-        </p>
-      </div>
+    <div className="page-stage space-y-6">
+      <PageHeader
+        eyebrow="Rank Calibration"
+        title="Rank Benchmark"
+        description="See exactly how your numbers stack up against the rank you are chasing — and which part of your game is holding you back."
+      />
 
       <DemoDataNotice />
 
@@ -48,28 +52,59 @@ export function BenchmarkPage() {
       >
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="rounded-lg border border-line bg-panel px-3 py-2">
-              <span className="block text-[10px] uppercase tracking-wider text-ink-muted">
-                Current rank
-              </span>
-              <span className="text-sm font-semibold text-ink">{session.player.currentRank}</span>
-            </span>
-            <span className="text-ink-muted" aria-hidden="true">
+            <div className="flex flex-col gap-1.5 rounded-lg border border-line bg-app/60 px-3.5 py-2.5">
+              <span className="av-eyebrow">Current rank</span>
+              <RankBadge rank={session.player.currentRank} art={art} size="md" />
+            </div>
+
+            <span className="text-lg text-ink-muted" aria-hidden="true">
               →
             </span>
-            <span className="rounded-lg border border-accent/40 bg-accent/[0.06] px-3 py-2">
-              <span className="block text-[10px] uppercase tracking-wider text-ink-muted">
-                Target rank
-              </span>
-              <span className="text-sm font-semibold text-ink">{session.player.targetRank}</span>
-            </span>
-            <span className="text-xs text-ink-muted">
-              Main: {session.player.mainAgent} · {session.player.mainRole}
-            </span>
+
+            <div className="flex flex-col gap-1.5 rounded-lg border border-accent/40 bg-accent/[0.06] px-3.5 py-2.5">
+              <span className="av-eyebrow">Target rank</span>
+              <RankBadge rank={session.player.targetRank} art={art} size="md" />
+            </div>
+
+            <div className="ml-auto flex items-center gap-2.5 rounded-lg border border-line/70 bg-app/45 px-3 py-2">
+              <AgentFace agent={session.player.mainAgent} art={art} size={32} />
+              <div className="min-w-0">
+                <p className="font-display text-xs font-semibold text-ink">
+                  {session.player.mainAgent}
+                </p>
+                <p className="flex items-center gap-1 text-[11px] text-ink-muted">
+                  <RoleMark role={session.player.mainRole} art={art} size={12} />
+                  {session.player.mainRole}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="av-eyebrow mr-1">Climb path</span>
+            {LADDER_MILESTONES.map((milestone) => {
+              const isCurrent = milestone.toLowerCase() === session.player.currentRank.toLowerCase();
+              const isTarget = milestone.toLowerCase() === session.player.targetRank.toLowerCase();
+              return (
+                <div
+                  key={milestone}
+                  className={[
+                    'rounded-md border px-2 py-1',
+                    isTarget
+                      ? 'border-accent/50 bg-accent/10'
+                      : isCurrent
+                        ? 'border-ink-muted/50 bg-panel'
+                        : 'border-line/70 bg-app/40 opacity-85',
+                  ].join(' ')}
+                >
+                  <RankBadge rank={milestone} art={art} size="sm" />
+                </div>
+              );
+            })}
           </div>
 
           {best && worst && (
-            <p className="rounded-lg border border-line bg-panel p-4 text-sm leading-relaxed text-ink">
+            <p className="rounded-lg border border-line bg-app/50 p-4 text-sm leading-relaxed text-ink">
               Your <span className="font-semibold text-ink">{best.metric.shortLabel}</span> grades{' '}
               <span className="font-semibold text-ink">{best.playerTier}</span>, but your{' '}
               <span className="font-semibold text-amber-300">{worst.metric.shortLabel}</span> is{' '}

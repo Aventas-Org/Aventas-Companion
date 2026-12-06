@@ -1,21 +1,34 @@
 import type { TrendPoint } from '../services/matchStats';
 
-interface TrendChartProps {
+export interface TrendChartProps {
   points: TrendPoint[];
   /** Chart height in pixels. */
   height?: number;
   /** Chart width. Use 100% for responsive container. */
   width?: string | number;
+  /** Optional unit suffix appended to formatted values (e.g. " ACS", " RR"). */
+  unit?: string;
+  /** Optional custom value formatter for y-axis labels and point tooltips. */
+  formatValue?: (v: number) => string;
+  /** Optional horizontal reference baseline (e.g. 0 for RR delta). */
+  baseline?: number;
 }
 
 const CHART_HEIGHT = 200;
-const PADDING = { top: 16, right: 16, bottom: 28, left: 8 };
+const PADDING = { top: 16, right: 16, bottom: 28, left: 38 };
 
 /**
  * Lightweight SVG line/bar chart for performance trends.
  * No external charting dependency is used.
  */
-export function TrendChart({ points, height = CHART_HEIGHT, width = '100%' }: TrendChartProps) {
+export function TrendChart({
+  points,
+  height = CHART_HEIGHT,
+  width = '100%',
+  unit = '',
+  formatValue,
+  baseline,
+}: TrendChartProps) {
   if (points.length === 0) {
     return (
       <div className="flex items-center justify-center text-xs text-ink-muted" style={{ height }}>
@@ -24,12 +37,16 @@ export function TrendChart({ points, height = CHART_HEIGHT, width = '100%' }: Tr
     );
   }
 
-  // Determine value range for scaling.
+  // Determine value range for scaling, including optional baseline.
   let min = Infinity;
   let max = -Infinity;
   for (const p of points) {
     if (p.value < min) min = p.value;
     if (p.value > max) max = p.value;
+  }
+  if (typeof baseline === 'number' && Number.isFinite(baseline)) {
+    if (baseline < min) min = baseline;
+    if (baseline > max) max = baseline;
   }
 
   // Avoid flat-line division by zero.
@@ -37,6 +54,13 @@ export function TrendChart({ points, height = CHART_HEIGHT, width = '100%' }: Tr
     min = min - 1;
     max = max + 1;
   }
+
+  const span = max - min;
+  const formatDisplay = (value: number): string => {
+    if (formatValue) return formatValue(value);
+    const formatted = span < 5 ? value.toFixed(2) : String(Math.round(value));
+    return unit ? `${formatted}${unit}` : formatted;
+  };
 
   const innerWidth = 480; // viewBox width for scaling
   const innerHeight = height;
@@ -48,7 +72,7 @@ export function TrendChart({ points, height = CHART_HEIGHT, width = '100%' }: Tr
     PADDING.top + plotHeight - ((value - min) / (max - min)) * plotHeight;
 
   const coords = points.map((p, i) => ({
-    x: PADDING.left + i * xStep,
+    x: points.length > 1 ? PADDING.left + i * xStep : PADDING.left + plotWidth / 2,
     y: yScale(p.value),
   }));
 
@@ -57,8 +81,13 @@ export function TrendChart({ points, height = CHART_HEIGHT, width = '100%' }: Tr
     .map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`)
     .join(' ');
 
-  // Build an area path under the line.
-  const areaPath = `${linePath} L ${coords[coords.length - 1].x.toFixed(1)} ${(innerHeight - PADDING.bottom).toFixed(1)} L ${coords[0].x.toFixed(1)} ${(innerHeight - PADDING.bottom).toFixed(1)} Z`;
+  const areaBottomY =
+    typeof baseline === 'number' && Number.isFinite(baseline)
+      ? yScale(baseline)
+      : innerHeight - PADDING.bottom;
+
+  // Build an area path between the line and the baseline/bottom.
+  const areaPath = `${linePath} L ${coords[coords.length - 1].x.toFixed(1)} ${areaBottomY.toFixed(1)} L ${coords[0].x.toFixed(1)} ${areaBottomY.toFixed(1)} Z`;
 
   // Y-axis guide lines (3 lines).
   const yGuides = [0, 0.5, 1].map((t) => {
@@ -66,6 +95,9 @@ export function TrendChart({ points, height = CHART_HEIGHT, width = '100%' }: Tr
     const value = max - (max - min) * t;
     return { y, value };
   });
+
+  const baselineY =
+    typeof baseline === 'number' && Number.isFinite(baseline) ? yScale(baseline) : null;
 
   return (
     <svg
@@ -88,17 +120,30 @@ export function TrendChart({ points, height = CHART_HEIGHT, width = '100%' }: Tr
             strokeWidth="1"
           />
           <text
-            x={PADDING.left - 4}
+            x={PADDING.left - 6}
             y={g.y + 3}
             textAnchor="end"
             style={{ fill: 'rgb(var(--color-ink-muted))' }}
             fontSize="10"
             fontFamily="ui-sans-serif, system-ui"
           >
-            {Math.round(g.value)}
+            {formatDisplay(g.value)}
           </text>
         </g>
       ))}
+
+      {/* Optional reference baseline */}
+      {baselineY !== null && (
+        <line
+          x1={PADDING.left}
+          y1={baselineY}
+          x2={innerWidth - PADDING.right}
+          y2={baselineY}
+          style={{ stroke: 'rgb(var(--color-ink-muted) / 0.55)' }}
+          strokeWidth="1"
+          strokeDasharray="4 4"
+        />
+      )}
 
       {/* Area fill */}
       <path d={areaPath} fill="url(#trendGrad)" opacity="0.25" />
@@ -135,7 +180,7 @@ export function TrendChart({ points, height = CHART_HEIGHT, width = '100%' }: Tr
               style={{ stroke: 'rgb(var(--color-panel))' }}
               strokeWidth="1.5"
             >
-              <title>{`${point.label}: ${point.value} (${point.result ?? 'n/a'})`}</title>
+              <title>{`${point.label}: ${formatDisplay(point.value)} (${point.result ?? 'n/a'})`}</title>
             </circle>
           </g>
         );
