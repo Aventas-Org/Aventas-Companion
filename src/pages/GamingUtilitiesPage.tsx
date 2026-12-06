@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { useValorantStatus } from '../hooks/useValorantStatus';
 import { OverlayControl } from '../components/OverlayControl';
+import { PerformanceLab } from '../components/PerformanceLab';
 import { PageHeader, SectionHeading, Signal } from '../components/WorkspaceUI';
 
 interface Metrics { cpuPercent:number|null;memoryPercent:number;totalMemoryBytes:number;usedMemoryBytes:number }
@@ -148,6 +149,7 @@ export function GamingUtilitiesPage() {
         </div>
       </div>
     </section>
+    <PerformanceLab/>
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,.85fr)]">
       <section className="workspace-panel p-6">
         <SectionHeading title="Desktop overlay" detail="Historical personal data only; no real-time enemy intel."/>
@@ -159,7 +161,7 @@ export function GamingUtilitiesPage() {
           {[
             ['Read-only','No process memory reading, DLL injection, or input automation.'],
             ['Privacy','No telemetry upload to Aventas; hardware metrics remain on-device.'],
-            ['Not supported','GPU temperatures and true in-game FPS need a separate, approved provider.'],
+            ['Not supported','GPU temperatures and live FPS capture require a separate provider. Performance Lab analyzes imported frame captures.'],
           ].map(([title,detail],i)=><div key={title} className="flex gap-3 border-b border-line/70 pb-4 last:border-0 last:pb-0">
             <span className="a-number w-6 text-[12px] text-accent">{String(i+1).padStart(2,'0')}</span>
             <div><p className="text-[12px] font-semibold text-ink">{title}</p><p className="mt-1 text-[11px] leading-5 text-ink-muted">{detail}</p></div>
