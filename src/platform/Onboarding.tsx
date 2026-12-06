@@ -117,7 +117,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                     ? 'font-semibold text-ink'
                     : index < step
                       ? 'text-ink-muted'
-                      : 'text-ink-muted/60'
+                      : 'text-ink-muted'
                 }
               >
                 {index + 1}. {label}
