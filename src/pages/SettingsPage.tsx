@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react';
 import { getVersion } from '@tauri-apps/api/app';
 import { SectionCard } from '../components/SectionCard';
+import {
+  applyCloseToTray,
+  applyLaunchOnStartup,
+  readLaunchOnStartup,
+} from '../platform/desktopPrefs';
 import { AccountPrivacy } from '../components/AccountPrivacy';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { ThemePreview } from '../components/ThemePreview';
@@ -185,13 +190,33 @@ export function SettingsPage() {
     };
   }, []);
 
-  const updatePref = (key: keyof CompanionPrefs, value: boolean) => {
+  const savePref = (key: keyof CompanionPrefs, value: boolean) => {
     setPrefs((prev) => {
       const next = { ...prev, [key]: value };
       writePrefs(next);
       return next;
     });
   };
+  const updatePref = (key: keyof CompanionPrefs, value: boolean) => {
+    savePref(key, value);
+    if (key === 'minimizeToTray') void applyCloseToTray(value);
+    if (key === 'launchOnStartup') {
+      // Show what Windows actually accepted.
+      void applyLaunchOnStartup(value).then((actual) => {
+        if (actual !== null && actual !== value) savePref(key, actual);
+      });
+    }
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    void readLaunchOnStartup().then((actual) => {
+      if (!cancelled && actual !== null) savePref('launchOnStartup', actual);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleExportData = () => {
     try {

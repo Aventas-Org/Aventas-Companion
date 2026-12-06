@@ -4,6 +4,12 @@
     "description": "Default capabilities for Aventas Companion",
     "local": true,
     "windows": ["main"],
-    "permissions": ["core:default", "opener:default"]
+    "permissions": [
+      "core:default",
+      "autostart:allow-enable",
+      "autostart:allow-disable",
+      "autostart:allow-is-enabled",
+      "notification:default"
+    ]
   }
 }

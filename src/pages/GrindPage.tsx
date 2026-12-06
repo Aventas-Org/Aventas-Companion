@@ -1,3 +1,4 @@
+import { useOnMatchesUpdated } from '../platform/LiveGame';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { useAventasAccount } from '../platform/AccountContext';
@@ -18,6 +19,7 @@ import {
   TopAgents,
 } from '../components/GrindTracker';
 import { listModes, filterByMode, readPeak, checkIn } from '../services/daily.mjs';
+import { offlineLabel, offlineSince } from '../platform/offline';
 import {
   EmptyWorkspace,
   ErrorWorkspace,
@@ -30,7 +32,14 @@ import type { NavId } from '../components/nav';
 type Source =
   | { phase: 'loading' }
   | { phase: 'error'; message: string }
-  | { phase: 'ready'; rows: unknown[]; rank: unknown; sample: boolean; pro: ProState };
+  | {
+      phase: 'ready';
+      rows: unknown[];
+      rank: unknown;
+      sample: boolean;
+      pro: ProState;
+      offline?: number | null;
+    };
 
 type ProState = {
   active: boolean;
@@ -140,6 +149,7 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
   const { phase, account } = useAventasAccount();
   const [source, setSource] = useState<Source>({ phase: 'loading' });
   const [revision, setRevision] = useState(0);
+  useOnMatchesUpdated(() => setRevision((v) => v + 1));
   const [levelUp, setLevelUp] = useState<number | null>(null);
   const now = useRef(Date.now()).current;
   const art = useValorantAssets();
@@ -174,6 +184,7 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
             rank: profile,
             sample: false,
             pro: pro?.prefs ? pro : FREE,
+            offline: offlineSince(data),
           });
       })
       .catch(() => {
@@ -251,6 +262,8 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
       action={
         source.phase === 'ready' && source.sample ? (
           <Signal tone="warning">Sample record · sign in for yours</Signal>
+        ) : source.phase === 'ready' && source.offline ? (
+          <Signal tone="warning">{offlineLabel(source.offline)}</Signal>
         ) : (
           <Signal tone="live">Synced with website</Signal>
         )

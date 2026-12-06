@@ -1,3 +1,4 @@
+import { useOnMatchesUpdated } from '../platform/LiveGame';
 import { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { useAventasAccount } from '../platform/AccountContext';
@@ -171,6 +172,7 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
   const [events, setEvents] = useState<Tournament[]>([]);
   const [eventStatus, setEventStatus] = useState<EventStatus>('loading');
   const [revision, setRevision] = useState(0);
+  useOnMatchesUpdated(() => setRevision((v) => v + 1));
 
   const accountId = account?.id;
   useEffect(() => {

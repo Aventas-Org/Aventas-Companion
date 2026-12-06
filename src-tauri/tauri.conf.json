@@ -60,5 +60,12 @@
     "shortDescription": "Tactical Valorant desktop companion",
     "longDescription": "Aventas Companion is a read-only tactical Valorant desktop companion for rank progression, match analytics, and tournament tracking.",
     "icon": ["icons/icon.ico", "icons/icon.icns", "icons/icon.png"]
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": ["aventas"]
+      }
+    }
   }
 }
