@@ -9,10 +9,11 @@ import { MatchReviewPanel } from '../components/MatchReviewPanel';
 import { SessionCoach } from '../components/SessionCoach';
 import { RoleList, FormStrip, MapList, MatchHistory, MissionList, PlayerBanner, Rail, TopAgents } from '../components/GrindTracker';
 import { listModes, filterByMode, readPeak, checkIn } from '../services/daily.mjs';
+import { offlineLabel, offlineSince } from '../platform/offline';
 import { EmptyWorkspace, ErrorWorkspace, LoadingWorkspace, PageHeader, Signal } from '../components/WorkspaceUI';
 import type { NavId } from '../components/nav';
 
-type Source = { phase: 'loading' } | { phase: 'error'; message: string } | { phase: 'ready'; rows: unknown[]; rank: unknown; sample: boolean; pro: ProState };
+type Source = { phase: 'loading' } | { phase: 'error'; message: string } | { phase: 'ready'; rows: unknown[]; rank: unknown; sample: boolean; pro: ProState; offline?: number | null };
 
 type ProState = { active: boolean; prefs: { accent: string | null; title: string | null; showcaseBadge: string | null } };
 const FREE: ProState = { active: false, prefs: { accent: null, title: null, showcaseBadge: null } };
@@ -82,7 +83,7 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
       invoke<Record<string, unknown>>('desktop_companion_data', { endpoint: 'profile' }).catch(() => null),
       invoke<ProState>('desktop_companion_data', { endpoint: 'pro' }).catch(() => FREE),
     ])
-      .then(([data, profile, pro]) => { if (!cancelled) setSource({ phase: 'ready', rows: Array.isArray(data.matches) ? data.matches : [], rank: profile, sample: false, pro: pro?.prefs ? pro : FREE }); })
+      .then(([data, profile, pro]) => { if (!cancelled) setSource({ phase: 'ready', rows: Array.isArray(data.matches) ? data.matches : [], rank: profile, sample: false, pro: pro?.prefs ? pro : FREE, offline: offlineSince(data) }); })
       .catch(() => { if (!cancelled) setSource({ phase: 'error', message: 'We could not load your Grind record right now. Check your connection and try again.' }); });
     return () => { cancelled = true; };
   }, [phase, account, revision, now]);
@@ -118,7 +119,9 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
   const header = <PageHeader eyebrow="Progression" title="The Grind"
     action={source.phase === 'ready' && source.sample
       ? <Signal tone="warning">Sample record · sign in for yours</Signal>
-      : <Signal tone="live">Synced with website</Signal>}/>;
+      : source.phase === 'ready' && source.offline
+        ? <Signal tone="warning">{offlineLabel(source.offline)}</Signal>
+        : <Signal tone="live">Synced with website</Signal>}/>;
 
   if (source.phase === 'loading' || !grind) return <div className="page-stage space-y-8">{header}
     {source.phase === 'error' ? <ErrorWorkspace detail={source.message} onRetry={() => setRevision(v => v + 1)}/> : <LoadingWorkspace label="Loading your match record…"/>}</div>;

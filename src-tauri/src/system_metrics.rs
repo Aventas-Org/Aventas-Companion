@@ -59,8 +59,10 @@ pub fn read_system_metrics(
 ) -> Result<SystemMetrics, String> {
     crate::platform_api::require_main_window(&window)?;
 
-    let mut memory = MEMORYSTATUSEX::default();
-    memory.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;
+    let mut memory = MEMORYSTATUSEX {
+        dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
+        ..Default::default()
+    };
     unsafe {
         GlobalMemoryStatusEx(&mut memory)
             .map_err(|_| "Physical memory telemetry unavailable.".to_string())?;

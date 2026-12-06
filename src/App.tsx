@@ -19,6 +19,7 @@ import { BenchmarkPage } from './pages/BenchmarkPage';
 import { InsightsPage } from './pages/InsightsPage';
 import { GrindPage } from './pages/GrindPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { applyCloseToTray, storedPref } from './platform/desktopPrefs';
 import { NAV_ITEMS, type NavId } from './components/nav';
 import './App.css';
 
@@ -39,6 +40,7 @@ function Workbench() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const { phase } = useAventasAccount();
+  useEffect(() => { void applyCloseToTray(storedPref('minimizeToTray', true)); }, []);
   const valorantStatus = useValorantStatus();
   const gameRunning = valorantStatus.phase === 'ready' && valorantStatus.response.status === 'running';
   const [sessionStart, setSessionStart] = useState<number | null>(null);
