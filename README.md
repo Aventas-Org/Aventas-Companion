@@ -11,15 +11,15 @@ alongside [the website](https://github.com/Aventas-Org/Aventas-website) and
 
 ## Try the Windows preview
 
-1. Open [Companion Windows builds](https://github.com/Aventas-Org/Aventas-Companion/actions/workflows/build-windows.yml).
-2. Choose the **latest successful** build for `main`, or the verified PR head
-   indicated in release notes.
-3. Download the `aventas-companion-windows-x64` artifact from that run.
-   Extract the ZIP and launch the NSIS `.exe` installer (or MSI).
+1. Open [Companion Releases](https://github.com/Aventas-Org/Aventas-Companion/releases) and choose the newest Windows preview.
+2. Under **Assets**, download the Windows x64 file ending in `-setup.exe`. The `.msi` is an alternative installer.
+3. Run one installer. To try a newer build later, download its installer from the same page.
 4. Open Companion on Windows, browse Tournaments / Device / Practice lab,
    and connect a website test account in Live Tracker.
 5. Note any UI or runtime issues using the checklists in
    [docs/companion-design-system.md](docs/companion-design-system.md).
+
+Every successful push to `main` publishes a GitHub prerelease after the frontend and native tests and Windows build pass. The preview tag and installer share a numeric version. Pull request builds are available as [Actions artifacts](https://github.com/Aventas-Org/Aventas-Companion/actions/workflows/build-windows.yml).
 
 **Preview builds are unsigned.** Windows may show a SmartScreen warning.
 Do not bypass workplace security policies; the public release will need

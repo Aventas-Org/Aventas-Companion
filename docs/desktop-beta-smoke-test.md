@@ -4,9 +4,9 @@
 
 ## Get the correct build
 
-1. Open the [GitHub Actions Windows installer workflow](https://github.com/Aventas-Org/Aventas-Companion/actions/workflows/build-windows.yml).
-2. Select the newest **successful** run for the desired branch / PR head, preferably the latest tested `main` head after merges.
-3. Under **Artifacts**, download `aventas-companion-windows-x64`. Extract the ZIP and choose the NSIS or MSI installer. Do not treat an unverified mirror or unknown downloaded binary as safe.
+1. Open [Aventas Companion Releases](https://github.com/Aventas-Org/Aventas-Companion/releases) and select the preview for the commit you want to test.
+2. Under **Assets**, download the x64 NSIS setup `.exe` or the `.msi`. Install one of them.
+3. For an unmerged pull request, use its successful [Windows workflow run](https://github.com/Aventas-Org/Aventas-Companion/actions/workflows/build-windows.yml) and download the `aventas-companion-windows-x64` artifact.
 4. This is an **unsigned development build**. Windows may warn about an unknown publisher. Inspect the GitHub Actions source and only install software you trust; public code signing is tracked separately.
 
 ## First boot (offline and connected)
