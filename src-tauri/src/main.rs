@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod cache;
+mod live;
 mod overlay;
 mod process;
 mod platform_api;
@@ -10,7 +11,8 @@ mod tray;
 
 use overlay::{set_overlay_click_through, set_overlay_visible};
 use process::ValorantProcessResponse;
-use tauri::Manager;
+use tauri::{Emitter, Manager};
+use tauri_plugin_deep_link::DeepLinkExt;
 
 #[tauri::command]
 fn greet(name: &str) -> String {
@@ -22,6 +24,21 @@ fn greet(name: &str) -> String {
 fn check_valorant_process(window: tauri::WebviewWindow) -> Result<ValorantProcessResponse, String> {
     platform_api::require_main_window(&window)?;
     Ok(process::check_valorant_process())
+}
+
+/// aventas://auth links finish browser sign-in; the window is told either way.
+fn handle_link(app: &tauri::AppHandle, link: String) {
+    if platform_api::parse_auth_link(&link).is_none() { return; }
+    tray::show_main(app);
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let state = app.state::<platform_api::ApiState>();
+        let payload = match platform_api::complete_browser_login(&state, &link).await {
+            Ok(account) => serde_json::json!({ "ok": true, "account": account }),
+            Err(error) => serde_json::json!({ "ok": false, "error": error }),
+        };
+        let _ = app.emit_to("main", "browser-login", payload);
+    });
 }
 
 fn main() {
@@ -40,6 +57,8 @@ fn main() {
             platform_api::fetch_public_tournament_detail,
             platform_api::open_official_tournament,
             platform_api::desktop_login,
+            platform_api::desktop_browser_login_start,
+            live::live_game_state,
             platform_api::desktop_account,
             platform_api::desktop_companion_data,
             platform_api::desktop_logout,
@@ -52,11 +71,22 @@ fn main() {
             set_overlay_click_through
         ])
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_deep_link::init())
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             if let Ok(dir) = app.path().app_cache_dir() {
                 app.state::<platform_api::ApiState>().set_cache_root(dir.join("companion"));
             }
             tray::build(app.handle())?;
+            #[cfg(debug_assertions)]
+            let _ = app.deep_link().register_all();
+            let handle = app.handle().clone();
+            app.deep_link().on_open_url(move |event| {
+                for url in event.urls() { handle_link(&handle, url.to_string()); }
+            });
+            if let Ok(Some(urls)) = app.deep_link().get_current() {
+                for url in urls { handle_link(app.handle(), url.to_string()); }
+            }
             let args: Vec<String> = std::env::args().collect();
             if tray::launched_at_startup(&args) {
                 if let Some(window) = app.get_webview_window("main") { let _ = window.hide(); }

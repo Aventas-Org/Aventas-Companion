@@ -16,6 +16,7 @@ import { BenchmarkPage } from './pages/BenchmarkPage';
 import { InsightsPage } from './pages/InsightsPage';
 import { GrindPage } from './pages/GrindPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { LiveStrip, useLiveGame } from './platform/LiveGame';
 import { NAV_ITEMS, type NavId } from './components/nav';
 import './App.css';
 
@@ -31,6 +32,7 @@ function Workbench() {
   const [active, setActive] = useState<NavId>('overview');
   const [searchOpen, setSearchOpen] = useState(false);
   const { phase } = useAventasAccount();
+  const game = useLiveGame(phase === 'signed-in');
   const Page = PAGES[active];
   const item = NAV_ITEMS.find(entry => entry.id === active)!;
   const isDemo = item.label.startsWith('Demo:');
@@ -61,6 +63,7 @@ function Workbench() {
           {isDemo && <span className="a-chip hidden border-amber-500/25 text-amber-300 md:inline-flex">Sample data</span>}
         </div>
         <div className="flex shrink-0 items-center gap-3 xl:gap-5">
+          <LiveStrip game={game}/>
           <span className="hidden items-center gap-2 text-[11px] text-ink-muted sm:flex">
             <span className={'a-status-dot ' + (phase === 'signed-in' ? 'text-emerald-400' : 'text-ink-muted')}/>
             {phase === 'signed-in' ? 'Account connected' : phase === 'checking' ? 'Connecting…' : 'Guest session'}

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 
 export interface AventasAccount {
   id: string;
@@ -14,6 +15,9 @@ interface AccountContextValue {
   account: AventasAccount | null;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  /** Opens the website to approve this app; finishes via the aventas:// link. */
+  loginWithBrowser: () => Promise<void>;
+  browserError: string;
   refresh: () => Promise<void>;
 }
 
@@ -53,6 +57,29 @@ export function AccountProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => { void refresh(); }, [refresh]);
 
+  const [browserError, setBrowserError] = useState('');
+  useEffect(() => {
+    let stop: (() => void) | undefined;
+    let cancelled = false;
+    listen<{ ok: boolean; account?: unknown; error?: string }>('browser-login', ({ payload }) => {
+      if (payload.ok && validAccount(payload.account)) {
+        ++revision.current;
+        setBrowserError('');
+        setAccount(payload.account);
+        setPhase('signed-in');
+      } else {
+        setBrowserError(payload.error || 'Browser sign-in did not finish. Try again.');
+      }
+    }).then(unlisten => { if (cancelled) unlisten(); else stop = unlisten; }).catch(() => {});
+    return () => { cancelled = true; stop?.(); };
+  }, []);
+
+  const loginWithBrowser = useCallback(async () => {
+    setBrowserError('');
+    try { await invoke('desktop_browser_login_start'); }
+    catch (error) { setBrowserError(String(error)); }
+  }, []);
+
   const login = useCallback(async (email: string, password: string) => {
     const operation = ++revision.current;
     const response = await invoke<unknown>('desktop_login', { email, password });
@@ -72,8 +99,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AccountContextValue>(() => ({
-    phase, account, login, logout, refresh,
-  }), [phase, account, login, logout, refresh]);
+    phase, account, login, logout, refresh, loginWithBrowser, browserError,
+  }), [phase, account, login, logout, refresh, loginWithBrowser, browserError]);
 
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
