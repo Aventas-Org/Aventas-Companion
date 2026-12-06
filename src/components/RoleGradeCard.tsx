@@ -4,10 +4,10 @@ import { formatMetricValue } from '../services/analysisStats';
 import { RoleMark } from './ValorantGrind';
 
 function gradeColor(score: number): string {
-  if (score >= 80) return 'text-emerald-300';
+  if (score >= 80) return 'text-win';
   if (score >= 65) return 'text-accent';
-  if (score >= 50) return 'text-amber-300';
-  return 'text-red-300';
+  if (score >= 50) return 'text-warn';
+  return 'text-loss';
 }
 
 interface RoleGradeCardProps {
@@ -71,7 +71,7 @@ export function RoleGradeCard({ grade, primary = false }: RoleGradeCardProps) {
               </div>
               <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-line">
                 <div
-                  className={`h-full rounded-full ${ahead ? 'bg-accent' : 'bg-amber-400'}`}
+                  className={`h-full rounded-full ${ahead ? 'bg-accent' : 'bg-warn'}`}
                   style={{ width: `${pct}%` }}
                 />
               </div>
@@ -85,7 +85,7 @@ export function RoleGradeCard({ grade, primary = false }: RoleGradeCardProps) {
           Focus: <span className="text-ink">{grade.focus}</span>
         </span>
         {grade.strengths.length > 0 && (
-          <span className="rounded bg-emerald-500/10 px-2 py-1 text-emerald-300">
+          <span className="rounded bg-win/10 px-2 py-1 text-win">
             Strengths: {grade.strengths.join(', ')}
           </span>
         )}

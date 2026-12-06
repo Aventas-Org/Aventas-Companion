@@ -38,7 +38,7 @@ function MatchCard({ match, active, onSelect }: { match: Match; active: boolean;
       <span className={'min-w-0 truncate text-[12px] ' + (winA ? 'font-bold text-ink' : 'font-medium text-ink-muted')}>
         {match.teamA || 'To be decided'}
       </span>
-      <span className={'a-number text-[16px] ' + (winA ? 'text-emerald-400' : 'text-ink')}>
+      <span className={'a-number text-[16px] ' + (winA ? 'text-win' : 'text-ink')}>
         {scoreA ?? '—'}
       </span>
     </div>
@@ -46,12 +46,12 @@ function MatchCard({ match, active, onSelect }: { match: Match; active: boolean;
       <span className={'min-w-0 truncate text-[12px] ' + (winB ? 'font-bold text-ink' : 'font-medium text-ink-muted')}>
         {match.teamB || 'To be decided'}
       </span>
-      <span className={'a-number text-[16px] ' + (winB ? 'text-emerald-400' : 'text-ink')}>
+      <span className={'a-number text-[16px] ' + (winB ? 'text-win' : 'text-ink')}>
         {scoreB ?? '—'}
       </span>
     </div>
     <div className="flex h-[26px] items-center justify-between px-3 text-[10px]">
-      <span className={'font-semibold ' + (match.status === 'live' ? 'text-emerald-400' : 'text-ink-muted')}>
+      <span className={'font-semibold ' + (match.status === 'live' ? 'text-win' : 'text-ink-muted')}>
         {match.status === 'live' ? '● Live' : match.status === 'completed' ? 'Final' : 'Awaiting play'}
       </span>
       <span className="text-ink-muted">Match {match.slot + 1}</span>
@@ -166,7 +166,7 @@ function EventRow({ event, selected, onSelect }: { event:Tournament;selected:boo
       <span className="text-[10px] text-ink-muted">Teams</span>
     </span>
     <span className={'rounded-[5px] border px-2 py-1 text-[10px] font-semibold uppercase tracking-[.03em] '+
-      (event.status==='live'?'border-emerald-400/30 bg-emerald-400/5 text-emerald-400':
+      (event.status==='live'?'border-win/30 bg-win/5 text-win':
         event.status==='completed'?'border-line text-ink-muted':'border-accent/25 bg-accent/5 text-accent')}>
       {event.status}
     </span>
@@ -189,11 +189,15 @@ export function TournamentsPage() {
       .toLowerCase().includes(search.trim().toLowerCase()))
   ),[listing.rows,filter,search]);
   const current=detail.data?.tournament;
+  const [opening,setOpening]=useState(false);
   const [openError,setOpenError]=useState(false);
   async function openOfficial(slug:string){
+    if(opening)return;
+    setOpening(true);
     setOpenError(false);
     try { await invoke('open_official_tournament',{slug}); }
     catch { setOpenError(true); }
+    finally { setOpening(false); }
   }
 
   const refreshList=useCallback(async()=>{
@@ -240,7 +244,7 @@ export function TournamentsPage() {
   return <div className="page-stage space-y-7">
     <PageHeader eyebrow="Aventas / Competition" title="Tournament control."
       description="Explore the official event calendar, inspect full brackets, and follow results published by Aventas."
-      action={<button type="button" onClick={()=>setRevision(v=>v+1)} className="a-button">↻ Refresh events</button>}/>
+      action={<button type="button" disabled={listing.phase==='loading'} onClick={()=>setRevision(v=>v+1)} className="a-button">{listing.phase==='loading'?'Refreshing…':'↻ Refresh events'}</button>}/>
     <div className="flex flex-wrap items-center justify-between gap-3">
       <WorkspaceTabs items={FILTERS} value={filter}
         onChange={next=>{setFilter(next);setSelected(null);}} label="Tournament event status"/>
@@ -290,10 +294,10 @@ export function TournamentsPage() {
               <div><p className="text-ink-muted">Matchups</p>
                 <p className="a-number mt-2 text-[24px] text-ink">{detail.data?.matches.length??0}</p></div>
             </div>
-            {current?.champion&&<p className="text-[12px] font-semibold text-emerald-400">Champion · {current.champion}</p>}
-            <button type="button" className="a-button a-button-primary w-fit"
-              onClick={()=>void openOfficial(selected)}>Registration & event details ↗</button>
-            {openError&&<p role="alert" className="text-[11px] text-amber-300">
+            {current?.champion&&<p className="text-[12px] font-semibold text-win">Champion · {current.champion}</p>}
+            <button type="button" disabled={opening} className="a-button a-button-primary w-fit"
+              onClick={()=>void openOfficial(selected)}>{opening?'Opening…':'Registration & event details ↗'}</button>
+            {openError&&<p role="alert" className="text-[11px] text-warn">
               The system browser could not be opened. Visit aventasgaming.com to register.
             </p>}
           </div>}

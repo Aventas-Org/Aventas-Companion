@@ -12,6 +12,8 @@ type AccountPhase = 'checking' | 'signed-out' | 'signed-in';
 interface AccountContextValue {
   phase: AccountPhase;
   account: AventasAccount | null;
+  offline: boolean;
+  error: string | null;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -26,6 +28,25 @@ function validAccount(value: unknown): value is AventasAccount {
     typeof data.email === 'string';
 }
 
+function errorMessage(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  if (typeof err === 'string') return err;
+  return 'Could not verify your Aventas session.';
+}
+
+function isUnauthenticatedError(message: string): boolean {
+  return /sign in to your aventas account first|session expired|credentials were rejected|unauthorized|\b401\b/i.test(
+    message,
+  );
+}
+
+function isOfflineError(message: string): boolean {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
+  return /could not connect|network|offline|timed out|timeout|temporarily unavailable|could not read the website response|econn|enotfound/i.test(
+    message,
+  );
+}
+
 /** The website bearer token never leaves the native Rust process.
  * Reloads require reauthentication: we deliberately do not write tokens to
  * localStorage, cookies, config files or a plaintext disk cache.
@@ -33,6 +54,8 @@ function validAccount(value: unknown): value is AventasAccount {
 export function AccountProvider({ children }: { children: ReactNode }) {
   const [phase, setPhase] = useState<AccountPhase>('checking');
   const [account, setAccount] = useState<AventasAccount | null>(null);
+  const [offline, setOffline] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   // A boot-time /api/me response must never overwrite a later login/logout.
   const revision = useRef(0);
 
@@ -43,9 +66,15 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       if (!validAccount(response)) throw new Error('Account response invalid');
       if (revision.current !== operation) return;
       setAccount(response);
+      setOffline(false);
+      setError(null);
       setPhase('signed-in');
-    } catch {
+    } catch (err) {
       if (revision.current !== operation) return;
+      const message = errorMessage(err);
+      const unauthenticated = isUnauthenticatedError(message);
+      setOffline(!unauthenticated && isOfflineError(message));
+      setError(message === 'Sign in to your Aventas account first.' ? null : message);
       setAccount(null);
       setPhase('signed-out');
     }
@@ -59,6 +88,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     if (!validAccount(response)) throw new Error('The website did not confirm the account.');
     if (revision.current !== operation) return;
     setAccount(response);
+    setOffline(false);
+    setError(null);
     setPhase('signed-in');
   }, []);
 
@@ -67,13 +98,15 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     // Hide private profile data immediately. Server revocation is attempted
     // even when the website is offline; Rust clears the native token first.
     setAccount(null);
+    setOffline(false);
+    setError(null);
     setPhase('signed-out');
     try { await invoke('desktop_logout'); } catch { /* local sign-out still wins */ }
   }, []);
 
   const value = useMemo<AccountContextValue>(() => ({
-    phase, account, login, logout, refresh,
-  }), [phase, account, login, logout, refresh]);
+    phase, account, offline, error, login, logout, refresh,
+  }), [phase, account, offline, error, login, logout, refresh]);
 
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { OverlayPage } from './pages/OverlayPage';
 import { detectAppView } from './services/overlayWindow';
 import { initTheme } from './services/theme';
@@ -15,5 +16,15 @@ initTheme();
 const view = detectAppView();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>{view === 'overlay' ? <OverlayPage /> : <App />}</React.StrictMode>,
+  <React.StrictMode>
+    {view === 'overlay' ? (
+      <ErrorBoundary fallbackTitle="Overlay encountered an error">
+        <OverlayPage />
+      </ErrorBoundary>
+    ) : (
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>
+    )}
+  </React.StrictMode>,
 );

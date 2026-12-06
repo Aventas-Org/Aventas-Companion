@@ -3,16 +3,16 @@ import type { EconomyAnalysis } from '../services/analysisStats';
 
 const BAR_COLORS: Record<BuyType, string> = {
   eco: 'bg-ink-muted',
-  force: 'bg-amber-400',
-  half: 'bg-sky-400',
+  force: 'bg-warn',
+  half: 'bg-info',
   full: 'bg-accent',
 };
 
 function winRateColor(winRate: number | null): string {
   if (winRate === null) return 'text-ink-muted';
-  if (winRate >= 60) return 'text-emerald-300';
-  if (winRate >= 45) return 'text-amber-300';
-  return 'text-red-300';
+  if (winRate >= 60) return 'text-win';
+  if (winRate >= 45) return 'text-warn';
+  return 'text-loss';
 }
 
 interface EconomyImpactChartProps {
@@ -60,7 +60,7 @@ export function EconomyImpactChart({ economy }: EconomyImpactChartProps) {
           <p className="text-[10px] font-medium uppercase tracking-wider text-ink-muted">
             Over-buys on eco
           </p>
-          <p className="a-number mt-1.5 text-2xl leading-none text-amber-300">
+          <p className="a-number mt-1.5 text-2xl leading-none text-warn">
             {economy.overbuyCount}
           </p>
         </div>
@@ -68,7 +68,7 @@ export function EconomyImpactChart({ economy }: EconomyImpactChartProps) {
           <p className="text-[10px] font-medium uppercase tracking-wider text-ink-muted">
             Under-buys on full
           </p>
-          <p className="a-number mt-1.5 text-2xl leading-none text-red-300">
+          <p className="a-number mt-1.5 text-2xl leading-none text-loss">
             {economy.underbuyCount}
           </p>
         </div>
@@ -97,8 +97,8 @@ export function EconomyImpactChart({ economy }: EconomyImpactChartProps) {
                   className={[
                     'mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider',
                     flag.kind === 'overbuy'
-                      ? 'bg-amber-500/15 text-amber-300'
-                      : 'bg-red-500/15 text-red-300',
+                      ? 'bg-warn/15 text-warn'
+                      : 'bg-loss/15 text-loss',
                   ].join(' ')}
                 >
                   {flag.kind === 'overbuy' ? 'Over-buy' : 'Under-buy'}

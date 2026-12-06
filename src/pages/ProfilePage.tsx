@@ -41,15 +41,49 @@ const PREVIEW_RANKS = [
   { label: 'Radiant', tier: 'Radiant', division: 1, rr: 450 },
 ] as const;
 
+const PROFILE_SESSION_KEY = 'aventas.profile.v1';
+
+function readSavedProfile(): ProfileData | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(PROFILE_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<ProfileData>;
+    if (
+      typeof parsed.riotIdName === 'string' &&
+      typeof parsed.riotIdTagline === 'string' &&
+      typeof parsed.region === 'string'
+    ) {
+      return {
+        riotIdName: parsed.riotIdName,
+        riotIdTagline: parsed.riotIdTagline,
+        region: parsed.region,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSavedProfile(profile: ProfileData): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(PROFILE_SESSION_KEY, JSON.stringify(profile));
+  } catch {
+    // Session storage may be unavailable in restricted contexts.
+  }
+}
+
 function validateProfile(data: ProfileData): ProfileErrors {
   const errors: ProfileErrors = {};
 
   const name = data.riotIdName.trim();
   if (!name) {
     errors.riotIdName = 'Riot ID name is required.';
-  } else if (!/^[A-Za-z0-9_]{3,16}$/.test(name)) {
+  } else if (!/^[\p{L}\p{N} _.-]{3,16}$/u.test(name)) {
     errors.riotIdName =
-      'Riot ID name must be 3–16 characters and can only contain letters, numbers, and underscores.';
+      'Riot ID name must be 3–16 characters (letters, numbers, spaces, _, ., -).';
   }
 
   const tagline = data.riotIdTagline.trim();
@@ -73,13 +107,16 @@ function getRegionLabel(value: string): string {
 
 export function ProfilePage() {
   const art = useValorantAssets();
-  const [form, setForm] = useState<ProfileData>({
-    riotIdName: '',
-    riotIdTagline: '',
-    region: '',
-  });
+  const [form, setForm] = useState<ProfileData>(
+    () =>
+      readSavedProfile() ?? {
+        riotIdName: '',
+        riotIdTagline: '',
+        region: '',
+      },
+  );
   const [errors, setErrors] = useState<ProfileErrors>({});
-  const [saved, setSaved] = useState<ProfileData | null>(null);
+  const [saved, setSaved] = useState<ProfileData | null>(() => readSavedProfile());
   const [hasAttempted, setHasAttempted] = useState(false);
 
   const [previewAgent, setPreviewAgent] = useState<string>('Jett');
@@ -91,25 +128,45 @@ export function ProfilePage() {
   const regionRef = useRef<HTMLSelectElement>(null);
 
   const handleChange = (field: keyof ProfileData, value: string) => {
-    setForm((p) => ({ ...p, [field]: value }));
-    if (hasAttempted) {
-      const u = { ...form, [field]: value };
-      setErrors((e) => ({ ...e, [field]: validateProfile(u)[field] }));
-    }
+    setForm((p) => {
+      const next = { ...p, [field]: value };
+      if (hasAttempted) {
+        setErrors((e) => ({ ...e, [field]: validateProfile(next)[field] }));
+      }
+      return next;
+    });
+  };
+
+  const handleBlur = (field: keyof ProfileData) => {
+    setHasAttempted(true);
+    const fieldError = validateProfile(form)[field];
+    setErrors((e) => ({ ...e, [field]: fieldError }));
   };
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const errs = validateProfile(form);
+    const trimmed: ProfileData = {
+      riotIdName: form.riotIdName.trim(),
+      riotIdTagline: form.riotIdTagline.trim(),
+      region: form.region,
+    };
+    const errs = validateProfile(trimmed);
     setErrors(errs);
     setHasAttempted(true);
-    if (Object.keys(errs).length === 0) setSaved(form);
+    if (Object.keys(errs).length > 0) {
+      if (errs.riotIdName) nameRef.current?.focus();
+      else if (errs.riotIdTagline) taglineRef.current?.focus();
+      else if (errs.region) regionRef.current?.focus();
+      return;
+    }
+    setSaved(trimmed);
+    writeSavedProfile(trimmed);
   };
 
   const inputClass = (hasError: boolean) =>
     [
       'a-input w-full',
-      hasError ? '!border-red-500/60' : '',
+      hasError ? '!border-loss/60' : '',
     ].join(' ');
 
   const displayName = form.riotIdName.trim() || 'PhoenixMain';
@@ -128,11 +185,11 @@ export function ProfilePage() {
         description="Preview how a Riot ID and Valorant player card could appear locally. This form does not claim or verify an official Riot identity; use the website account for real data."
       />
 
-      <div className="flex items-start gap-3 rounded-[10px] border border-amber-500/20 bg-amber-500/5 p-4">
-        <UserIcon className="mt-0.5 shrink-0 text-amber-300" />
-        <p className="text-[12px] leading-relaxed text-amber-200/85">
-          Local prototype: this form only stores your details in memory for this session. It does
-          not connect to, verify, or store any Riot account credentials.
+      <div className="flex items-start gap-3 rounded-[10px] border border-warn/25 bg-warn/5 p-4">
+        <UserIcon className="mt-0.5 shrink-0 text-warn" />
+        <p className="text-[12px] leading-relaxed text-ink-muted">
+          Local prototype: this form only stores your details in browser session storage for this
+          session. It does not connect to, verify, or store any Riot account credentials.
         </p>
       </div>
 
@@ -143,7 +200,7 @@ export function ProfilePage() {
               <UserIcon className="text-accent" />
               <h2 className="font-display text-[15px] font-semibold text-accent">Profile saved locally</h2>
             </div>
-            <Signal tone="accent">Session memory only</Signal>
+            <Signal tone="accent">Session storage only</Signal>
           </div>
           <dl className="mt-4 grid gap-3 border-t border-line/70 pt-4 sm:grid-cols-3">
             <div>
@@ -180,7 +237,7 @@ export function ProfilePage() {
                 Riot ID name
               </label>
               <p className="mt-1 text-[11px] text-ink-muted">
-                3–16 characters. Letters, numbers, underscores.
+                3–16 characters. Letters, numbers, spaces, and _ . - allowed.
               </p>
               <input
                 ref={nameRef}
@@ -188,14 +245,14 @@ export function ProfilePage() {
                 type="text"
                 value={form.riotIdName}
                 onChange={(e) => handleChange('riotIdName', e.target.value)}
-                onBlur={() => setHasAttempted(true)}
+                onBlur={() => handleBlur('riotIdName')}
                 className={`mt-2 ${inputClass(!!errors.riotIdName)}`}
                 placeholder="e.g., PhoenixMain"
                 aria-invalid={errors.riotIdName ? 'true' : 'false'}
                 aria-describedby={errors.riotIdName ? 'riot-id-name-error' : undefined}
               />
               {errors.riotIdName && (
-                <p id="riot-id-name-error" role="alert" className="mt-1.5 text-xs text-red-400">
+                <p id="riot-id-name-error" role="alert" className="mt-1.5 text-xs text-loss">
                   {errors.riotIdName}
                 </p>
               )}
@@ -214,7 +271,7 @@ export function ProfilePage() {
                 type="text"
                 value={form.riotIdTagline}
                 onChange={(e) => handleChange('riotIdTagline', e.target.value)}
-                onBlur={() => setHasAttempted(true)}
+                onBlur={() => handleBlur('riotIdTagline')}
                 className={`mt-2 ${inputClass(!!errors.riotIdTagline)}`}
                 placeholder="e.g., NA1"
                 maxLength={5}
@@ -222,7 +279,7 @@ export function ProfilePage() {
                 aria-describedby={errors.riotIdTagline ? 'riot-id-tagline-error' : undefined}
               />
               {errors.riotIdTagline && (
-                <p id="riot-id-tagline-error" role="alert" className="mt-1.5 text-xs text-red-400">
+                <p id="riot-id-tagline-error" role="alert" className="mt-1.5 text-xs text-loss">
                   {errors.riotIdTagline}
                 </p>
               )}
@@ -237,7 +294,7 @@ export function ProfilePage() {
                 id="region"
                 value={form.region}
                 onChange={(e) => handleChange('region', e.target.value)}
-                onBlur={() => setHasAttempted(true)}
+                onBlur={() => handleBlur('region')}
                 className={`mt-2 ${inputClass(!!errors.region)}`}
                 aria-invalid={errors.region ? 'true' : 'false'}
                 aria-describedby={errors.region ? 'region-error' : undefined}
@@ -250,7 +307,7 @@ export function ProfilePage() {
                 ))}
               </select>
               {errors.region && (
-                <p id="region-error" role="alert" className="mt-1.5 text-xs text-red-400">
+                <p id="region-error" role="alert" className="mt-1.5 text-xs text-loss">
                   {errors.region}
                 </p>
               )}

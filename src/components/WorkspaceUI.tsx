@@ -2,13 +2,13 @@ import type { ReactNode } from 'react';
 
 /** The same visual vocabulary across Tracker, Events, Directory and Device. */
 export function PageHeader({ eyebrow, title, description, action }: {
-  eyebrow: string; title: string; description: string; action?: ReactNode;
+  eyebrow: string; title: string; description?: string; action?: ReactNode;
 }) {
   return <header className="flex flex-wrap items-end justify-between gap-4">
     <div className="min-w-0">
       <p className="page-kicker">{eyebrow}</p>
       <h1 className="page-heading mt-2">{title}</h1>
-      <p className="page-description mt-3">{description}</p>
+      {description && <p className="page-description mt-3">{description}</p>}
     </div>
     {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
   </header>;
@@ -59,7 +59,7 @@ export function LoadingWorkspace({ label = 'Checking website records…' }: { la
 }
 
 export function ErrorWorkspace({ detail, onRetry }: { detail: string; onRetry?: () => void }) {
-  return <div className="a-panel flex flex-wrap items-center justify-between gap-4 border-amber-500/25 p-5" role="alert">
+  return <div className="a-panel flex flex-wrap items-center justify-between gap-4 border-warn/25 p-5" role="alert">
     <div>
       <p className="font-display text-[15px] font-semibold text-ink">Unable to sync this view</p>
       <p className="mt-1 max-w-[540px] text-[12px] leading-6 text-ink-muted">{detail}</p>
@@ -75,7 +75,7 @@ export function MetricGrid({ values }: {
     {values.map(item=><div key={item.label} className="workspace-metric">
       <p className="a-eyebrow">{item.label}</p>
       <p className={'a-number mt-2 text-[28px] leading-none sm:text-[34px] ' +
-        (item.tone === 'positive' ? 'text-emerald-400' : item.tone === 'accent' ? 'text-accent' : 'text-ink')}>
+        (item.tone === 'positive' ? 'text-win' : item.tone === 'accent' ? 'text-accent' : 'text-ink')}>
         {item.value}
       </p>
       <p className="mt-2 min-h-[16px] text-[11px] text-ink-muted">{item.hint ?? '\u00a0'}</p>
