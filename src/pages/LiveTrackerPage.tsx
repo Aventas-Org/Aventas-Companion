@@ -1,3 +1,4 @@
+import { offlineLabel, offlineSince } from '../platform/offline';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { useAventasAccount } from '../platform/AccountContext';
@@ -310,6 +311,7 @@ export function LiveTrackerPage() {
     <PageHeader eyebrow="Aventas / Intelligence" title="Player intelligence."
       description="A private view of your competitive history, connected to the same account as Aventas tournaments."
       action={phase==='signed-in'?<div className="flex items-center gap-2">
+        {offlineSince(view.data)!==null&&<Signal tone="warning">{offlineLabel(offlineSince(view.data)!)}</Signal>}
         <button className="a-button" type="button" onClick={()=>setRevision(n=>n+1)}>↻ Refresh</button>
         <button className="a-button" type="button" onClick={()=>void logout()}>Sign out</button>
       </div>:undefined}/>

@@ -1,13 +1,16 @@
 // Prevents an extra console window on Windows in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod cache;
 mod overlay;
 mod process;
 mod platform_api;
 mod system_metrics;
+mod tray;
 
 use overlay::{set_overlay_click_through, set_overlay_visible};
 use process::ValorantProcessResponse;
+use tauri::Manager;
 
 #[tauri::command]
 fn greet(name: &str) -> String {
@@ -23,6 +26,12 @@ fn check_valorant_process(window: tauri::WebviewWindow) -> Result<ValorantProces
 
 fn main() {
     tauri::Builder::default()
+        // Must be first: a second launch focuses the running app instead.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| tray::show_main(app)))
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec![tray::STARTUP_ARG]),
+        ))
         .manage(platform_api::ApiState::new())
         .manage(system_metrics::MetricSamples::default())
         .invoke_handler(tauri::generate_handler![
@@ -43,6 +52,18 @@ fn main() {
             set_overlay_click_through
         ])
         .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            if let Ok(dir) = app.path().app_cache_dir() {
+                app.state::<platform_api::ApiState>().set_cache_root(dir.join("companion"));
+            }
+            tray::build(app.handle())?;
+            let args: Vec<String> = std::env::args().collect();
+            if tray::launched_at_startup(&args) {
+                if let Some(window) = app.get_webview_window("main") { let _ = window.hide(); }
+            }
+            Ok(())
+        })
+        .on_window_event(tray::hide_on_close)
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { SectionCard } from '../components/SectionCard';
+import { StartupSetting } from '../components/StartupSetting';
 import { AccountPrivacy } from '../components/AccountPrivacy';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { ThemePreview } from '../components/ThemePreview';
@@ -94,6 +95,7 @@ export function SettingsPage() {
         </nav>
 
         <div className="flex min-w-0 flex-1 flex-col gap-6">
+          <StartupSetting />
           <SectionCard
             title="Style"
             subtitle="How much depth panels get on top of the palette."
