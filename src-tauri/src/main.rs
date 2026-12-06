@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod cache;
+mod network_probe;
 mod overlay;
 mod process;
 mod platform_api;
@@ -29,6 +30,7 @@ fn main() {
         ))
         .manage(platform_api::ApiState::new())
         .manage(system_metrics::MetricSamples::default())
+        .manage(network_probe::ProbeState::new())
         .invoke_handler(tauri::generate_handler![
             platform_api::fetch_public_tournaments,
             platform_api::fetch_public_tournament_detail,
@@ -43,6 +45,7 @@ fn main() {
             check_valorant_process,
             tray::set_close_to_tray,
             system_metrics::read_system_metrics,
+            network_probe::probe_aventas_connection,
             set_overlay_visible,
             set_overlay_click_through
         ])
