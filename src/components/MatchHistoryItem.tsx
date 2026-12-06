@@ -35,7 +35,7 @@ function ResultBadge({ result }: { result: MatchResult }) {
     <span
       className={[
         'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide',
-        isVictory ? 'bg-emerald-500/15 text-emerald-300' : 'bg-red-500/15 text-red-300',
+        isVictory ? 'bg-win/15 text-win' : 'bg-loss/15 text-loss',
       ].join(' ')}
     >
       {isVictory ? 'Victory' : 'Defeat'}
@@ -108,16 +108,16 @@ export function MatchHistoryItem({ matches, selectedId, onSelect, art = null }: 
 
               <div className="hidden text-right sm:block">
                 <p className="a-number text-sm text-ink">
-                  <span className="text-emerald-400">{match.kills}</span>
+                  <span className="text-win">{match.kills}</span>
                   <span className="text-ink-muted"> / </span>
-                  <span className="text-red-400">{match.deaths}</span>
+                  <span className="text-loss">{match.deaths}</span>
                   <span className="text-ink-muted"> / </span>
                   <span className="text-ink-muted">{match.assists}</span>
                 </p>
                 <p className="text-[11px] text-ink-muted">K / D / A</p>
               </div>
 
-              {match.acs !== undefined && (
+              {typeof match.acs === 'number' && Number.isFinite(match.acs) && (
                 <div className="hidden text-right md:block">
                   <p className="a-number text-sm text-ink">{match.acs}</p>
                   <p className="text-[11px] text-ink-muted">ACS</p>

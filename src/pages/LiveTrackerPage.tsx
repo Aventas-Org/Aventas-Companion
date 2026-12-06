@@ -73,13 +73,13 @@ function AccountLogin() {
           <input className="a-input mt-2" required type="password" autoComplete="current-password" placeholder="Your account password"
             value={password} onChange={event=>setPassword(event.target.value)}/>
         </label>
-        {error && <p role="alert" className="rounded-[7px] border border-amber-500/30 bg-amber-500/5 p-3 text-[12px] leading-5 text-amber-300">{error}</p>}
+        {error && <p role="alert" className="rounded-[7px] border border-warn/30 bg-warn/5 p-3 text-[12px] leading-5 text-warn">{error}</p>}
         <button className="a-button a-button-primary w-full !py-3" type="submit" disabled={busy}>
           {busy ? 'Checking account…' : 'Connect Aventas account'}
         </button>
       </form>
       <div className="mt-7 flex gap-3 border-t border-line pt-5">
-        <span className="a-status-dot mt-1 text-emerald-400"/>
+        <span className="a-status-dot mt-1 text-win"/>
         <p className="text-[11px] leading-6 text-ink-muted">Session token stays in native app memory and is cleared on sign-out. No game credentials are stored here.</p>
       </div>
     </div>
@@ -117,7 +117,7 @@ function MatchList({ matches, art }: { matches: Game[]; art: AssetIndex | null }
           const result=String(m.result||'').toLowerCase();
           const mArt = mapArt(art, m.map);
           return <tr key={m.id||i}>
-            <td><span className={'a-chip '+(result==='win'?'!text-emerald-400':result==='loss'?'!text-accent':'')}>{result==='win'?'VICTORY':result==='loss'?'DEFEAT':'UNRECORDED'}</span></td>
+            <td><span className={'a-chip '+(result==='win'?'!text-win':result==='loss'?'!text-loss':'')}>{result==='win'?'VICTORY':result==='loss'?'DEFEAT':'UNRECORDED'}</span></td>
             <td>
               <div className="flex items-center gap-3">
                 <AgentFace agent={m.agent || null} art={art} size={36}/>
@@ -148,34 +148,36 @@ function Breakdown({ data, type, art }: { data: Ranked[]; type:'agent'|'map'; ar
   const sorted=[...data].sort((a,b)=>(b.games||0)-(a.games||0));
   if(!sorted.length)return <EmptyWorkspace kicker="Performance breakdown" title={'No '+type+' records yet.'}
     detail="These performance breakdowns are computed by the Aventas website from verified match history. There is no local substitute for missing data."/>;
-  return <div className="workspace-panel">
-    <div className="grid grid-cols-[1fr_80px_110px_80px] gap-3 border-b border-line px-5 py-3 text-[10px] font-semibold text-ink-muted sm:grid-cols-[1fr_100px_150px_90px_90px]">
-      <span>{type==='agent'?'AGENT':'MAP'}</span><span>GAMES</span><span>WIN RATE</span><span>ACS</span><span className="hidden sm:inline">K/D</span>
+  return <div className="workspace-panel overflow-x-auto">
+    <div className="min-w-[360px]">
+      <div className="grid grid-cols-[1fr_80px_110px_80px] gap-3 border-b border-line px-5 py-3 text-[10px] font-semibold text-ink-muted sm:grid-cols-[1fr_100px_150px_90px_90px]">
+        <span>{type==='agent'?'AGENT':'MAP'}</span><span>GAMES</span><span>WIN RATE</span><span>ACS</span><span className="hidden sm:inline">K/D</span>
+      </div>
+      {sorted.map((entry,i)=> {
+        const mArt = type === 'map' ? mapArt(art, entry.map) : null;
+        return <div className="grid grid-cols-[1fr_80px_110px_80px] items-center gap-3 border-b border-line/60 px-5 py-4 last:border-0 sm:grid-cols-[1fr_100px_150px_90px_90px]" key={String(entry[type]||i)}>
+          <div className="flex min-w-0 items-center gap-3">
+            {type === 'agent' ? (
+              <AgentFace agent={entry.agent ?? null} art={art} size={36}/>
+            ) : mArt?.banner || mArt?.splash ? (
+              <span className="inline-flex h-9 w-14 shrink-0 overflow-hidden rounded-[7px] border border-line bg-app">
+                <img src={mArt.banner ?? mArt.splash ?? ''} alt="" className="h-full w-full object-cover" draggable={false} loading="lazy"/>
+              </span>
+            ) : (
+              <span className="workspace-avatar !size-9">{String(entry[type]||'?').slice(0,1).toUpperCase()}</span>
+            )}
+            <div className="min-w-0"><p className="truncate text-[12px] font-semibold text-ink">{entry[type]||'Unknown'}</p>
+              <p className="text-[10px] text-ink-muted">Recorded history</p></div>
+          </div>
+          <span className="a-number text-[15px]">{formatMetric(entry.games)}</span>
+          <div className="min-w-0"><p className="a-number text-[13px]">{formatMetric(entry.winRate,1,'%')}</p>
+            <div className="workspace-progress mt-2"><span style={{width:Math.max(0,Math.min(100,entry.winRate||0))+'%'}}/></div>
+          </div>
+          <span className="a-number text-[15px]">{formatMetric(entry.acs)}</span>
+          <span className="a-number hidden text-[15px] sm:inline">{formatMetric(entry.kd,2)}</span>
+        </div>;
+      })}
     </div>
-    {sorted.map((entry,i)=> {
-      const mArt = type === 'map' ? mapArt(art, entry.map) : null;
-      return <div className="grid grid-cols-[1fr_80px_110px_80px] items-center gap-3 border-b border-line/60 px-5 py-4 last:border-0 sm:grid-cols-[1fr_100px_150px_90px_90px]" key={String(entry[type]||i)}>
-        <div className="flex min-w-0 items-center gap-3">
-          {type === 'agent' ? (
-            <AgentFace agent={entry.agent ?? null} art={art} size={36}/>
-          ) : mArt?.banner || mArt?.splash ? (
-            <span className="inline-flex h-9 w-14 shrink-0 overflow-hidden rounded-[7px] border border-line bg-app">
-              <img src={mArt.banner ?? mArt.splash ?? ''} alt="" className="h-full w-full object-cover" draggable={false} loading="lazy"/>
-            </span>
-          ) : (
-            <span className="workspace-avatar !size-9">{String(entry[type]||'?').slice(0,1).toUpperCase()}</span>
-          )}
-          <div className="min-w-0"><p className="truncate text-[12px] font-semibold text-ink">{entry[type]||'Unknown'}</p>
-            <p className="text-[10px] text-ink-muted">Recorded history</p></div>
-        </div>
-        <span className="a-number text-[15px]">{formatMetric(entry.games)}</span>
-        <div className="min-w-0"><p className="a-number text-[13px]">{formatMetric(entry.winRate,1,'%')}</p>
-          <div className="workspace-progress mt-2"><span style={{width:Math.max(0,Math.min(100,entry.winRate||0))+'%'}}/></div>
-        </div>
-        <span className="a-number text-[15px]">{formatMetric(entry.acs)}</span>
-        <span className="a-number hidden text-[15px] sm:inline">{formatMetric(entry.kd,2)}</span>
-      </div>;
-    })}
   </div>;
 }
 
@@ -307,12 +309,17 @@ export function LiveTrackerPage() {
   const meta=asRecord(profile?.meta),player=asRecord(profile?.player);
   const verified=meta.hasRiotLink===true && meta.isDemo!==true;
   const profileRank = verified ? readRank(profile) : null;
+  const tagline = typeof player.tagline === 'string' ? player.tagline.trim() : '';
+  const refreshing = view.phase === 'loading';
   return <div className="page-stage space-y-7">
     <PageHeader eyebrow="Aventas / Intelligence" title="Player intelligence."
       description="A private view of your competitive history, connected to the same account as Aventas tournaments."
       action={phase==='signed-in'?<div className="flex items-center gap-2">
         {offlineSince(view.data)!==null&&<Signal tone="warning">{offlineLabel(offlineSince(view.data)!)}</Signal>}
-        <button className="a-button" type="button" onClick={()=>setRevision(n=>n+1)}>↻ Refresh</button>
+        <button className="a-button disabled:cursor-not-allowed disabled:opacity-60" type="button"
+          disabled={refreshing} aria-busy={refreshing} onClick={()=>setRevision(n=>n+1)}>
+          {refreshing ? '↻ Refreshing…' : '↻ Refresh'}
+        </button>
         <button className="a-button" type="button" onClick={()=>void logout()}>Sign out</button>
       </div>:undefined}/>
     {phase==='checking'&&<LoadingWorkspace label="Verifying the Aventas account session…"/>}
@@ -325,7 +332,7 @@ export function LiveTrackerPage() {
             <p className="page-kicker uppercase">Your Aventas profile</p>
             <h2 className="mt-1 font-display text-[25px] font-semibold tracking-[-.035em] text-ink">
               {String(player.riotId||account?.name||'Player')}
-              {meta.hasRiotLink===true&&<span className="text-ink-muted">#{String(player.tagline||'')}</span>}
+              {meta.hasRiotLink===true && tagline && <span className="text-ink-muted">#{tagline}</span>}
             </h2>
             <p className="mt-2 text-[12px] text-ink-muted">{account?.email||'Account connected'}
               {lastSync&&' · Checked '+new Date(lastSync).toLocaleTimeString()}</p>

@@ -38,6 +38,11 @@ export const DEFAULT_SETTINGS: ThemeSettings = {
 };
 
 const DARK_QUERY = '(prefers-color-scheme: dark)';
+const HEX_COLOR_RE = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
+
+function sanitizeAccentOverride(value: unknown): string | null {
+  return typeof value === 'string' && HEX_COLOR_RE.test(value) ? value : null;
+}
 
 function systemPrefersDark(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return true;
@@ -56,7 +61,7 @@ function readSettings(): ThemeSettings {
         parsed.style === '3d' || parsed.style === 'shine' || parsed.style === 'flat'
           ? parsed.style
           : DEFAULT_SETTINGS.style,
-      accentOverride: typeof parsed.accentOverride === 'string' ? parsed.accentOverride : null,
+      accentOverride: sanitizeAccentOverride(parsed.accentOverride),
     };
   } catch {
     // Corrupt or unavailable storage must never stop the app from booting.
@@ -170,6 +175,7 @@ export function setStyle(style: ThemeStyle): void {
 }
 
 export function setAccentOverride(accentOverride: string | null): void {
+  if (accentOverride !== null && !HEX_COLOR_RE.test(accentOverride)) return;
   commit({ ...currentSettings(), accentOverride });
 }
 

@@ -84,11 +84,13 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
       invoke<ProState>('desktop_companion_data', { endpoint: 'pro' }).catch(() => FREE),
     ])
       .then(([data, profile, pro]) => { if (!cancelled) setSource({ phase: 'ready', rows: Array.isArray(data.matches) ? data.matches : [], rank: profile, sample: false, pro: pro?.prefs ? pro : FREE, offline: offlineSince(data) }); })
-      .catch(error => { if (!cancelled) setSource({ phase: 'error', message: String(error) }); });
+      .catch(() => { if (!cancelled) setSource({ phase: 'error', message: 'We could not load your Grind record right now. Check your connection and try again.' }); });
     return () => { cancelled = true; };
   }, [phase, account, revision, now]);
 
-  const [mode, setMode] = useState<string>(() => localStorage.getItem('aventas.grind.mode') ?? 'all');
+  const [mode, setMode] = useState<string>(() => {
+    try { return localStorage.getItem('aventas.grind.mode') ?? 'all'; } catch { return 'all'; }
+  });
   const modes = useMemo(() => source.phase === 'ready' ? listModes(source.rows) : [], [source]);
   const activeMode = mode === 'all' || modes.some(m => m.id === mode) ? mode : 'all';
   const rows = useMemo(() => source.phase === 'ready' ? filterByMode(source.rows, activeMode) : [], [source, activeMode]);
@@ -107,13 +109,14 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
   // Level-up moment: compare with the level seen on the last visit (real data only).
   useEffect(() => {
     if (!grind || source.phase !== 'ready' || source.sample || !grind.matches) return;
-    const seen = Number(localStorage.getItem(SEEN_KEY) ?? 0);
-    if (seen && grind.level.level > seen) setLevelUp(grind.level.level);
-    localStorage.setItem(SEEN_KEY, String(grind.level.level));
+    try {
+      const seen = Number(localStorage.getItem(SEEN_KEY) ?? 0);
+      if (seen && grind.level.level > seen) setLevelUp(grind.level.level);
+      localStorage.setItem(SEEN_KEY, String(grind.level.level));
+    } catch { /* storage full or blocked */ }
   }, [grind, source]);
 
   const header = <PageHeader eyebrow="Progression" title="The Grind"
-    description=""
     action={source.phase === 'ready' && source.sample
       ? <Signal tone="warning">Sample record · sign in for yours</Signal>
       : source.phase === 'ready' && source.offline
@@ -141,13 +144,13 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
 
     <PlayerBanner name={source.phase === 'ready' && source.sample ? 'Sample player' : account?.name ?? 'You'} tag={null}
       rank={grind.rank} level={grind.level} accent={proOn && source.phase === 'ready' && source.pro.prefs.accent ? ACCENTS[source.pro.prefs.accent] : undefined} history={grind.history} topAgent={grind.agents[0]?.agent ?? null} art={art}
-      badge={proOn ? <span className="ml-1.5 rounded bg-accent px-1.5 py-px align-middle text-[9px] font-bold text-[#141a20]">{source.phase === 'ready' && source.pro.prefs.title ? source.pro.prefs.title.toUpperCase() : 'PRO'}</span> : null}/>
+      badge={proOn ? <span className="ml-1.5 rounded bg-accent px-1.5 py-px align-middle text-[9px] font-bold text-accent-ink">{source.phase === 'ready' && source.pro.prefs.title ? source.pro.prefs.title.toUpperCase() : 'PRO'}</span> : null}/>
 
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-[10px] border border-line/70 bg-panel/50 px-4 py-3">
       <div className="flex flex-wrap items-center gap-4">
         {modes.length > 1 && <div className="flex rounded-lg bg-app/70 p-1" role="radiogroup" aria-label="Match type">
           {[{ id: 'all', label: 'All modes', games: 0 }, ...modes].map(m => <button key={m.id} type="button" role="radio" aria-checked={activeMode === m.id} onClick={() => pickMode(m.id)}
-            className={'a-press rounded-md px-3 py-1.5 text-[12px] ' + (activeMode === m.id ? 'bg-white/10 text-ink' : 'text-ink-muted hover:text-ink')}>{m.label}</button>)}
+            className={'a-press rounded-md px-3 py-1.5 text-[12px] ' + (activeMode === m.id ? 'bg-line/60 text-ink' : 'text-ink-muted hover:text-ink')}>{m.label}</button>)}
         </div>}
         <FormStrip list={grind.history}/>
       </div>

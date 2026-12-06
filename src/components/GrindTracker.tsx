@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { AgentMastery, MapPool, Mission, RankProgress, RoleSplit, ScoredMatch, LevelState } from '../services/grind.d.mts';
 import { RANK_TIERS } from '../services/grind.mjs';
 import type { AssetIndex } from '../services/valorant-assets.d.mts';
@@ -52,16 +52,21 @@ export function PlayerBanner({ name, tag, rank, level, history, topAgent, art, b
   const cur = coreStats(history.slice(0, 20)), prev = coreStats(history.slice(20, 40));
   const splash = agentArt(art, topAgent)?.portrait ?? null;
   const tier = rank ? rankArt(art, rank) : null;
+  const [rankImgFailed, setRankImgFailed] = useState(false);
+  useEffect(() => {
+    setRankImgFailed(false);
+  }, [tier?.icon]);
   const ladder = rank ? rankLadderSteps(rank) : [];
   const stats: Array<[string, number | null, number | null, number, string]> = [
     ['Win rate', cur.winRate, prev.winRate, 0, '%'], ['K/D', cur.kd, prev.kd, 2, ''], ['ACS', cur.acs, prev.acs, 0, ''],
     ['Headshot', cur.hs, prev.hs, 0, '%'], ['ADR', cur.adr, prev.adr, 0, ''],
   ];
   return <section className="tr-banner av-notch" style={rank ? { ['--rank-color' as string]: rank.color } : undefined}>
-    {splash && <img className="tr-banner-splash" src={splash} alt="" draggable={false}/>}
+    {splash && <img className="tr-banner-splash" src={splash} alt="" draggable={false} onError={(e) => { e.currentTarget.style.display = 'none'; }}/>}
     <div className="relative flex flex-wrap items-center gap-x-10 gap-y-6">
       <div className="flex items-center gap-5">
-        {tier?.icon ? <img src={tier.icon} alt={rank?.label ?? ''} width={84} height={84} className="shrink-0 object-contain drop-shadow-[0_6px_16px_rgba(0,0,0,0.45)]" draggable={false}/>
+        {tier?.icon && !rankImgFailed
+          ? <img src={tier.icon} alt={rank?.label ?? ''} width={84} height={84} className="shrink-0 object-contain drop-shadow-[0_6px_16px_rgba(0,0,0,0.45)]" draggable={false} onError={() => setRankImgFailed(true)}/>
           : rank ? <RankEmblem index={rank.index} division={rank.division} radiant={rank.radiant} size={84}/> : <div className="size-[84px] rounded-full border border-line"/>}
         <div>
           <p className="av-eyebrow">Current rank</p>
@@ -77,7 +82,7 @@ export function PlayerBanner({ name, tag, rank, level, history, topAgent, art, b
           {rank && (
             <div className="mt-2.5 space-y-2">
               <div className="flex items-center gap-3">
-                <div className="h-1.5 w-[188px] overflow-hidden rounded-full bg-white/10">
+                <div className="h-1.5 w-[188px] overflow-hidden rounded-full bg-line/60">
                   <div className="a-meter-fill h-full rounded-full" style={{ width: `${rank.radiant ? 100 : rank.rr}%`, background: rank.color, boxShadow: `0 0 10px ${rank.color}` }}/>
                 </div>
                 <span className="tr-num text-[12px] text-ink">{rank.rr} RR</span>
@@ -110,9 +115,9 @@ export function PlayerBanner({ name, tag, rank, level, history, topAgent, art, b
         </div>)}
       </dl>
     </div>
-    <div className="relative mt-6 flex flex-wrap items-center gap-3 border-t border-white/[.07] pt-4 text-[12px] text-ink-muted">
+    <div className="relative mt-6 flex flex-wrap items-center gap-3 border-t border-line/70 pt-4 text-[12px] text-ink-muted">
       <span className="text-ink">Level {level.level}</span>
-      <div className="h-1 w-[140px] overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-accent" style={{ width: `${level.progress * 100}%`, background: accent }}/></div>
+      <div className="h-1 w-[140px] overflow-hidden rounded-full bg-line/60"><div className="h-full rounded-full bg-accent" style={{ width: `${level.progress * 100}%`, background: accent }}/></div>
       <span className="tr-num">{level.into}/{level.needed} XP</span>
       {cur.games > 0 && <span className="tr-num text-ink-muted">· <span className="text-win">{cur.wins}W</span> <span className="text-loss">{cur.losses}L</span></span>}
       <span className="ml-auto">Last {cur.games} games{prev.games ? `, compared with the ${prev.games} before` : ''}</span>
@@ -126,7 +131,7 @@ export function FormStrip({ list }: { list: ScoredMatch[] }) {
   const w = last.filter(m => m.result === 'victory').length;
   return <div className="flex items-center gap-3" aria-label={`Last ${last.length}: ${w} wins, ${last.length - w} losses`}>
     <div className="flex gap-[3px]">{last.map(m => <span key={m.id} title={`${m.result === 'victory' ? 'Win' : m.result === 'draw' ? 'Draw' : 'Loss'} · ${m.agent ?? ''} ${m.map ?? ''}`}
-      className={'h-5 w-2 rounded-[2px] ' + (m.result === 'victory' ? 'bg-win' : m.result === 'draw' ? 'bg-white/30' : 'bg-loss/80')}/>)}</div>
+      className={'h-5 w-2 rounded-[2px] ' + (m.result === 'victory' ? 'bg-win' : m.result === 'draw' ? 'bg-ink-muted/40' : 'bg-loss/80')}/>)}</div>
     <span className="tr-num text-[12px] text-ink">{w}W {last.length - w}L</span>
   </div>;
 }
@@ -150,7 +155,7 @@ export function MatchHistory({ list, art, onOpen }: { list: ScoredMatch[]; art: 
         const win = m.result === 'victory';
         return <li key={m.id}><button type="button" onClick={() => onOpen(m.id)} aria-label={`Review ${m.agent ?? 'match'} on ${m.map ?? 'unknown map'}`}
           className={'tr-match a-press ' + (win ? 'is-win' : m.result === 'draw' ? 'is-draw' : 'is-loss')}>
-          {mapArt(art, m.map)?.banner && <img className="tr-match-map" src={mapArt(art, m.map)!.banner!} alt="" draggable={false} loading="lazy"/>}
+          {mapArt(art, m.map)?.banner && <img className="tr-match-map" src={mapArt(art, m.map)!.banner!} alt="" draggable={false} loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }}/>}
           <AgentFace agent={m.agent} art={art} size={40}/>
           <div className="min-w-0">
             <p className={'text-[13px] font-semibold ' + (win ? 'text-win' : m.result === 'draw' ? 'text-ink-muted' : 'text-loss')}>{win ? 'Victory' : m.result === 'draw' ? 'Draw' : 'Defeat'}</p>
@@ -196,9 +201,9 @@ export function MapList({ maps }: { maps: MapPool[] }) {
 
 export function MissionList({ missions }: { missions: Mission[] }) {
   return <ul className="space-y-3">{missions.map(m => <li key={m.id}>
-    <div className="flex items-baseline justify-between gap-3 text-[13px]"><span className={m.done ? 'text-ink-muted line-through decoration-white/30' : 'text-ink'}>{m.title}</span>
+    <div className="flex items-baseline justify-between gap-3 text-[13px]"><span className={m.done ? 'text-ink-muted line-through decoration-ink-muted/50' : 'text-ink'}>{m.title}</span>
       <span className="tr-num shrink-0 text-[11px] text-ink-muted">{Math.min(m.value, m.target)}/{m.target}</span></div>
-    <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/[.07]"><div className={'h-full rounded-full ' + (m.done ? 'bg-win/70' : 'bg-accent')} style={{ width: `${Math.min(100, (m.value / m.target) * 100)}%` }}/></div>
+    <div className="mt-1 h-1 overflow-hidden rounded-full bg-line/60"><div className={'h-full rounded-full ' + (m.done ? 'bg-win/70' : 'bg-accent')} style={{ width: `${Math.min(100, (m.value / m.target) * 100)}%` }}/></div>
   </li>)}</ul>;
 }
 
@@ -206,6 +211,6 @@ export function RoleList({ roles, art }: { roles: RoleSplit[]; art: AssetIndex |
   return <ul className="space-y-2.5">{roles.filter(r => r.games).map(r => <li key={r.role}>
     <div className="flex items-center justify-between text-[13px]"><span className="flex items-center gap-2 text-ink"><RoleMark role={r.role} art={art} size={14}/>{r.role}</span>
       <span className="tr-num text-ink-muted">{r.games} games · <span className={(r.winRate ?? 0) >= 50 ? 'text-win' : 'text-loss'}>{fmt(r.winRate)}%</span></span></div>
-    <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/[.07]"><div className="h-full rounded-full bg-white/40" style={{ width: `${Math.max(3, r.share * 100)}%` }}/></div>
+    <div className="mt-1 h-1 overflow-hidden rounded-full bg-line/60"><div className="h-full rounded-full bg-ink-muted/40" style={{ width: `${Math.max(3, r.share * 100)}%` }}/></div>
   </li>)}</ul>;
 }

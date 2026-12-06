@@ -12,11 +12,6 @@ use overlay::{set_overlay_click_through, set_overlay_visible};
 use process::ValorantProcessResponse;
 use tauri::Manager;
 
-#[tauri::command]
-fn greet(name: &str) -> String {
-    format!("Hello, {name}! Welcome to Aventas Desktop Companion.")
-}
-
 /// Checks whether the VALORANT game process is running.
 #[tauri::command]
 fn check_valorant_process(window: tauri::WebviewWindow) -> Result<ValorantProcessResponse, String> {
@@ -35,7 +30,6 @@ fn main() {
         .manage(platform_api::ApiState::new())
         .manage(system_metrics::MetricSamples::default())
         .invoke_handler(tauri::generate_handler![
-            greet,
             platform_api::fetch_public_tournaments,
             platform_api::fetch_public_tournament_detail,
             platform_api::open_official_tournament,
@@ -47,6 +41,7 @@ fn main() {
             platform_api::search_public_players,
             platform_api::fetch_public_player,
             check_valorant_process,
+            tray::set_close_to_tray,
             system_metrics::read_system_metrics,
             set_overlay_visible,
             set_overlay_click_through

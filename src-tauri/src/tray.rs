@@ -1,7 +1,18 @@
 //! System tray icon, close-to-tray and launch-on-startup behaviour.
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Manager, WindowEvent};
+
+/// Settings → "Minimize to system tray". On by default.
+static CLOSE_TO_TRAY: AtomicBool = AtomicBool::new(true);
+
+#[tauri::command]
+pub fn set_close_to_tray(window: tauri::WebviewWindow, enabled: bool) -> Result<(), String> {
+    crate::platform_api::require_main_window(&window)?;
+    CLOSE_TO_TRAY.store(enabled, Ordering::Relaxed);
+    Ok(())
+}
 
 /// Passed by the Windows startup entry so a login launch stays in the tray.
 pub const STARTUP_ARG: &str = "--minimized";
@@ -43,12 +54,18 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Closing the main window hides it to the tray; Quit in the tray exits.
+/// Closing the main window hides it to the tray (when enabled); Quit in the
+/// tray always exits.
 pub fn hide_on_close(window: &tauri::Window, event: &WindowEvent) {
     if window.label() != "main" { return; }
     if let WindowEvent::CloseRequested { api, .. } = event {
-        api.prevent_close();
-        let _ = window.hide();
+        if CLOSE_TO_TRAY.load(Ordering::Relaxed) {
+            api.prevent_close();
+            let _ = window.hide();
+        } else {
+            // The overlay window would otherwise keep the process alive.
+            window.app_handle().exit(0);
+        }
     }
 }
 

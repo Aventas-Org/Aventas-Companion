@@ -107,8 +107,8 @@ export function BenchmarkPage() {
             <p className="rounded-lg border border-line bg-app/50 p-4 text-sm leading-relaxed text-ink">
               Your <span className="font-semibold text-ink">{best.metric.shortLabel}</span> grades{' '}
               <span className="font-semibold text-ink">{best.playerTier}</span>, but your{' '}
-              <span className="font-semibold text-amber-300">{worst.metric.shortLabel}</span> is{' '}
-              <span className="font-semibold text-amber-300">{worst.playerTier}</span>.
+              <span className="font-semibold text-warn">{worst.metric.shortLabel}</span> is{' '}
+              <span className="font-semibold text-warn">{worst.playerTier}</span>.
               {gapCount > 0
                 ? ` ${gapCount} of your ${comparisons.length} metrics are still below ${session.player.currentRank} — that is the climb.`
                 : ` Every metric already meets your current rank, so ${session.player.targetRank} is a realistic next step.`}
