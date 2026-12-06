@@ -67,7 +67,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Path signed-candidate
           node scripts/signed-update-manifest.mjs src-tauri/target/release/bundle/nsis signed-candidate $env:CANDIDATE_VERSION
-      - name: Upload private-to-workflow candidate for review (no release)
+      - name: Upload candidate for review (no release)
         uses: actions/upload-artifact@v4
         with:
           name: signed-update-rehearsal-${{ steps.configure.outputs.version }}
