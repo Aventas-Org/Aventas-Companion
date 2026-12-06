@@ -4,22 +4,22 @@ export type NotificationTone = 'neutral' | 'success' | 'warning' | 'danger';
 
 const LEFT_BORDERS: Record<NotificationTone, string> = {
   neutral: 'border-l-line',
-  success: 'border-l-emerald-500',
-  warning: 'border-l-amber-500',
+  success: 'border-l-win',
+  warning: 'border-l-warn',
   danger: 'border-l-accent',
 };
 
 const ICON_TONES: Record<NotificationTone, string> = {
   neutral: 'text-ink-muted',
-  success: 'text-emerald-400',
-  warning: 'text-amber-400',
+  success: 'text-win',
+  warning: 'text-warn',
   danger: 'text-accent',
 };
 
 const PILL_TONES: Record<NotificationTone, string> = {
   neutral: 'bg-line text-ink-muted',
-  success: 'bg-emerald-500/10 text-emerald-300',
-  warning: 'bg-amber-500/10 text-amber-300',
+  success: 'bg-win/10 text-win',
+  warning: 'bg-warn/10 text-warn',
   danger: 'bg-accent/10 text-accent',
 };
 

@@ -6,7 +6,7 @@ const VERDICT_STYLES: Record<
 > = {
   clutch: {
     label: 'Clutch player',
-    className: 'bg-emerald-500/15 text-emerald-300',
+    className: 'bg-win/15 text-win',
     blurb: 'You win more than your share of outnumbered rounds.',
   },
   steady: {
@@ -16,7 +16,7 @@ const VERDICT_STYLES: Record<
   },
   choking: {
     label: 'Losing the clutch',
-    className: 'bg-red-500/15 text-red-300',
+    className: 'bg-loss/15 text-loss',
     blurb: 'You convert fewer clutches than the rank average.',
   },
 };
@@ -69,13 +69,13 @@ export function ClutchBreakdown({ clutch }: ClutchBreakdownProps) {
                   </span>
                 </div>
                 <p
-                  className={`a-number mt-1.5 text-xl leading-none ${ahead ? 'text-emerald-300' : 'text-red-300'}`}
+                  className={`a-number mt-1.5 text-xl leading-none ${ahead ? 'text-win' : 'text-loss'}`}
                 >
                   {Math.round(winRate)}%
                 </p>
                 <div className="relative mt-2.5 h-1.5 w-full rounded-full bg-line/80">
                   <div
-                    className={`h-full rounded-full ${ahead ? 'bg-emerald-400' : 'bg-red-400'}`}
+                    className={`h-full rounded-full ${ahead ? 'bg-win' : 'bg-loss'}`}
                     style={{ width: `${Math.min(100, Math.max(0, winRate))}%` }}
                   />
                   {/* Rank-average benchmark tick */}
@@ -87,7 +87,7 @@ export function ClutchBreakdown({ clutch }: ClutchBreakdownProps) {
                 </div>
                 <p className="mt-2 text-[10px] text-ink-muted">
                   Avg <span className="a-number">{entry.benchmark}%</span> ·{' '}
-                  <span className={`a-number ${ahead ? 'text-emerald-400' : 'text-red-400'}`}>
+                  <span className={`a-number ${ahead ? 'text-win' : 'text-loss'}`}>
                     {entry.delta >= 0 ? '+' : ''}
                     {Math.round(entry.delta)} pts
                   </span>

@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Default capabilities for Aventas Companion",
   "windows": ["main"],
-  "permissions": ["core:default", "opener:default", "autostart:allow-enable", "autostart:allow-disable", "autostart:allow-is-enabled", "notification:default", "deep-link:default"]
+  "permissions": ["core:default", "autostart:allow-enable", "autostart:allow-disable", "autostart:allow-is-enabled", "notification:default"]
 }

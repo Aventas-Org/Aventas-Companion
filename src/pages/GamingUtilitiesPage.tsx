@@ -20,12 +20,12 @@ function LiveSparkline({samples,kind}: {samples:Sample[];kind:'cpu'|'memory'}) {
   }));
   const stroke=points.map((p,i)=>(i?'L':'M')+p.x.toFixed(1)+' '+p.y.toFixed(1)).join(' ');
   const fill=stroke+' L '+points[points.length-1].x.toFixed(1)+' 64 L '+points[0].x.toFixed(1)+' 64 Z';
-  const color=kind==='cpu'?'rgb(var(--color-accent))':'#64bea9';
+  const color=kind==='cpu'?'rgb(var(--color-accent))':'rgb(var(--color-info))';
   return <svg role="img" aria-label={kind==='cpu'?'Recent Windows CPU utilization':'Recent Windows RAM utilization'}
     className="h-[58px] w-full" viewBox="0 0 220 64" preserveAspectRatio="none">
     <title>{kind==='cpu'?'CPU':'RAM'} usage sampled every five seconds</title>
     <path d="M0 16H220M0 32H220M0 48H220" stroke="rgb(var(--color-line))" strokeWidth=".5" strokeDasharray="3 5"/>
-    <path d={fill} fill={kind==='cpu'?'rgb(var(--color-accent) / .1)':'rgba(100,190,169,.1)'}/>
+    <path d={fill} fill={kind==='cpu'?'rgb(var(--color-accent) / .1)':'rgb(var(--color-info) / .1)'}/>
     <path d={stroke} stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none"/>
   </svg>;
 }
@@ -115,9 +115,9 @@ export function GamingUtilitiesPage() {
       </div>
       <div className="flex items-center justify-center border-t border-line p-6 lg:border-l lg:border-t-0">
         <div className="relative flex size-[205px] items-center justify-center" aria-hidden="true">
-          <div className={'absolute inset-0 rounded-full border border-dashed '+(running?'border-emerald-400/50':'border-accent/30')}/>
-          <div className={'absolute inset-[21px] rounded-full border '+(running?'border-emerald-400/35 bg-emerald-400/5':'border-line bg-app/50')}/>
-          <svg className={running?'relative text-emerald-400':'relative text-accent'} width="78" height="78" fill="none" viewBox="0 0 80 80" stroke="currentColor" strokeWidth="1.6">
+          <div className={'absolute inset-0 rounded-full border border-dashed '+(running?'border-win/50':'border-accent/30')}/>
+          <div className={'absolute inset-[21px] rounded-full border '+(running?'border-win/35 bg-win/5':'border-line bg-app/50')}/>
+          <svg className={running?'relative text-win':'relative text-accent'} width="78" height="78" fill="none" viewBox="0 0 80 80" stroke="currentColor" strokeWidth="1.6">
             <circle cx="40" cy="40" r="23"/><circle cx="40" cy="40" r="9"/>
             <path d="M40 2v15M40 63v15M2 40h15M63 40h15M17 17l9 9M54 54l9 9M17 63l9-9M54 26l9-9"/>
           </svg>

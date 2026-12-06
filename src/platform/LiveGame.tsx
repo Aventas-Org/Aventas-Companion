@@ -1,19 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification';
+import { storedPref } from './desktopPrefs';
 import { mapLabel, matchJustEnded, matchToast, newestMatch, queueLabel, type LiveGame } from '../services/live-sync.mjs';
 
 /** Pages listen for this to reload after a new match is synced. */
 export const MATCHES_UPDATED = 'aventas:matches-updated';
-const NOTIFY_KEY = 'aventas.notify.matches';
 /** The website needs a moment to ingest a finished match; check a few times. */
 const SYNC_DELAYS_MS = [45_000, 120_000, 300_000];
 
-export function matchNotificationsEnabled(): boolean {
-  return localStorage.getItem(NOTIFY_KEY) !== 'off';
-}
-export function setMatchNotifications(on: boolean) {
-  localStorage.setItem(NOTIFY_KEY, on ? 'on' : 'off');
+/** Settings → Notifications → "Post-match summary alerts". */
+function matchNotificationsEnabled(): boolean {
+  return storedPref('notifyMatchSummary', true);
 }
 
 async function notify(title: string, body: string) {

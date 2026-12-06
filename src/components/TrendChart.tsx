@@ -29,7 +29,11 @@ export function TrendChart({
   formatValue,
   baseline,
 }: TrendChartProps) {
-  if (points.length === 0) {
+  const validPoints = points.filter(
+    (p) => typeof p.value === 'number' && Number.isFinite(p.value),
+  );
+
+  if (validPoints.length === 0) {
     return (
       <div className="flex items-center justify-center text-xs text-ink-muted" style={{ height }}>
         No data to chart.
@@ -40,11 +44,12 @@ export function TrendChart({
   // Determine value range for scaling, including optional baseline.
   let min = Infinity;
   let max = -Infinity;
-  for (const p of points) {
+  for (const p of validPoints) {
     if (p.value < min) min = p.value;
     if (p.value > max) max = p.value;
   }
-  if (typeof baseline === 'number' && Number.isFinite(baseline)) {
+  const hasBaseline = typeof baseline === 'number' && Number.isFinite(baseline);
+  if (hasBaseline) {
     if (baseline < min) min = baseline;
     if (baseline > max) max = baseline;
   }
@@ -57,6 +62,7 @@ export function TrendChart({
 
   const span = max - min;
   const formatDisplay = (value: number): string => {
+    if (!Number.isFinite(value)) return 'N/A';
     if (formatValue) return formatValue(value);
     const formatted = span < 5 ? value.toFixed(2) : String(Math.round(value));
     return unit ? `${formatted}${unit}` : formatted;
@@ -67,12 +73,12 @@ export function TrendChart({
   const plotWidth = innerWidth - PADDING.left - PADDING.right;
   const plotHeight = innerHeight - PADDING.top - PADDING.bottom;
 
-  const xStep = points.length > 1 ? plotWidth / (points.length - 1) : 0;
+  const xStep = validPoints.length > 1 ? plotWidth / (validPoints.length - 1) : 0;
   const yScale = (value: number) =>
     PADDING.top + plotHeight - ((value - min) / (max - min)) * plotHeight;
 
-  const coords = points.map((p, i) => ({
-    x: points.length > 1 ? PADDING.left + i * xStep : PADDING.left + plotWidth / 2,
+  const coords = validPoints.map((p, i) => ({
+    x: validPoints.length > 1 ? PADDING.left + i * xStep : PADDING.left + plotWidth / 2,
     y: yScale(p.value),
   }));
 
@@ -81,10 +87,7 @@ export function TrendChart({
     .map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`)
     .join(' ');
 
-  const areaBottomY =
-    typeof baseline === 'number' && Number.isFinite(baseline)
-      ? yScale(baseline)
-      : innerHeight - PADDING.bottom;
+  const areaBottomY = hasBaseline ? yScale(baseline) : innerHeight - PADDING.bottom;
 
   // Build an area path between the line and the baseline/bottom.
   const areaPath = `${linePath} L ${coords[coords.length - 1].x.toFixed(1)} ${areaBottomY.toFixed(1)} L ${coords[0].x.toFixed(1)} ${areaBottomY.toFixed(1)} Z`;
@@ -96,8 +99,7 @@ export function TrendChart({
     return { y, value };
   });
 
-  const baselineY =
-    typeof baseline === 'number' && Number.isFinite(baseline) ? yScale(baseline) : null;
+  const baselineY = hasBaseline ? yScale(baseline) : null;
 
   return (
     <svg
@@ -168,7 +170,7 @@ export function TrendChart({
 
       {/* Data points */}
       {coords.map((c, i) => {
-        const point = points[i];
+        const point = validPoints[i];
         const color = point.result === 'victory' ? '#34d399' : '#f87171';
         return (
           <g key={i}>
@@ -187,9 +189,9 @@ export function TrendChart({
       })}
 
       {/* X-axis labels (show up to 10 labels to avoid crowding) */}
-      {points.map((p, i) => {
+      {validPoints.map((p, i) => {
         const c = coords[i];
-        const showLabel = points.length <= 10 || i % Math.ceil(points.length / 10) === 0;
+        const showLabel = validPoints.length <= 10 || i % Math.ceil(validPoints.length / 10) === 0;
         if (!showLabel) return null;
         return (
           <text

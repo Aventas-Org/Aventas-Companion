@@ -16,12 +16,28 @@ interface PublicPlayer {
   topAgents?:Array<{agent:string;games:number;winRate:number}>;
   topMaps?:Array<{map:string;games:number;winRate:number}>;
 }
-type Status='idle'|'loading'|'ready'|'error';
+type Status='idle'|'invalid'|'loading'|'ready'|'error';
+function isRank(value:unknown):value is Rank{
+  if(!value||typeof value!=='object')return false;
+  const r=value as Record<string,unknown>;
+  return typeof r.tier==='string'&&r.tier.length>0&&
+    typeof r.division==='number'&&Number.isFinite(r.division)&&
+    typeof r.rr==='number'&&Number.isFinite(r.rr);
+}
 function isPlayer(value:unknown):value is PublicPlayer{
   if(!value||typeof value!=='object')return false;
   const p=value as Record<string,unknown>;
-  return typeof p.handle==='string'&&/^[0-9a-f]{18}$/.test(p.handle) &&
-    typeof p.riotId==='string'&&typeof p.tagline==='string';
+  if(typeof p.handle!=='string'||!/^[0-9a-f]{18}$/.test(p.handle))return false;
+  if(typeof p.riotId!=='string'||p.riotId.trim().length===0)return false;
+  if(typeof p.tagline!=='string'||p.tagline.trim().length===0)return false;
+  if(typeof p.region!=='string')return false;
+  if(typeof p.accountLevel!=='number'||!Number.isFinite(p.accountLevel))return false;
+  if(p.currentRank!==undefined&&!isRank(p.currentRank))return false;
+  if(p.peakRank!==undefined&&!isRank(p.peakRank))return false;
+  if(p.lastUpdated!==undefined&&(typeof p.lastUpdated!=='number'||!Number.isFinite(p.lastUpdated)))return false;
+  if(p.topAgents!==undefined&&!Array.isArray(p.topAgents))return false;
+  if(p.topMaps!==undefined&&!Array.isArray(p.topMaps))return false;
+  return true;
 }
 
 export function PlayerDirectoryPage(){
@@ -36,7 +52,7 @@ export function PlayerDirectoryPage(){
   async function submit(event:FormEvent<HTMLFormElement>){
     event.preventDefault();
     const term=query.trim();
-    if(term.length<2||term.length>32){setStatus('error');return;}
+    if(term.length<2||term.length>32){setStatus('invalid');return;}
     const epoch=++searchEpoch.current;
     ++profileEpoch.current;setActive(null);setProfileStatus('idle');setStatus('loading');
     try{
@@ -72,7 +88,7 @@ export function PlayerDirectoryPage(){
           private match lists and anyone who has not enabled visibility.
         </p>
       </div>
-      <form onSubmit={event=>void submit(event)} className="flex w-full max-w-[510px] flex-wrap gap-2">
+      <form onSubmit={event=>void submit(event)} noValidate className="flex w-full max-w-[510px] flex-wrap gap-2">
         <label className="sr-only" htmlFor="directory-search">Search public Riot name</label>
         <input id="directory-search" className="a-input min-w-[180px] flex-1"
           type="search" placeholder="Search Riot ID, e.g. PlayerName"
@@ -94,6 +110,7 @@ export function PlayerDirectoryPage(){
         </div>
         {status==='idle'&&<div className="p-6"><EmptyWorkspace title="Ready when you are."
           detail="Enter at least two characters of a player’s Riot name to search the opted-in directory."/></div>}
+        {status==='invalid'&&<p role="status" className="px-6 py-9 text-[12px] leading-6 text-warn">Enter 2–32 characters to search.</p>}
         {status==='loading'&&<div className="p-4"><LoadingWorkspace label="Searching the website directory…"/></div>}
         {status==='error'&&<div className="p-4"><ErrorWorkspace detail="This search could not be completed. Try a shorter Riot name or check your connection."/></div>}
         {status==='ready'&&players.length===0&&

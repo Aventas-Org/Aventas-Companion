@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import type { ComponentType } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { CommandPalette } from './components/CommandPalette';
+import { OfflineBanner } from './components/OfflineBanner';
+import { ShortcutsModal } from './components/ShortcutsModal';
+import { useValorantStatus } from './hooks/useValorantStatus';
 import { OverviewPage } from './pages/OverviewPage';
 import { LiveTrackerPage } from './pages/LiveTrackerPage';
 import { PlayerDirectoryPage } from './pages/PlayerDirectoryPage';
@@ -17,10 +20,15 @@ import { InsightsPage } from './pages/InsightsPage';
 import { GrindPage } from './pages/GrindPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { LiveStrip, useLiveGame } from './platform/LiveGame';
+import { applyCloseToTray, storedPref } from './platform/desktopPrefs';
 import { NAV_ITEMS, type NavId } from './components/nav';
 import './App.css';
 
-type PageProps = { onNavigate?: (id: NavId) => void };
+type PageProps = {
+  onNavigate?: (id: NavId) => void;
+  valorantStatus?: ReturnType<typeof useValorantStatus>;
+  sessionSeconds?: number;
+};
 const PAGES: Record<NavId, ComponentType<PageProps>> = {
   overview: OverviewPage, live: LiveTrackerPage, grind: GrindPage, directory: PlayerDirectoryPage,
   performance: PerformancePage, benchmark: BenchmarkPage, insights: InsightsPage,
@@ -31,19 +39,60 @@ const PAGES: Record<NavId, ComponentType<PageProps>> = {
 function Workbench() {
   const [active, setActive] = useState<NavId>('overview');
   const [searchOpen, setSearchOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const { phase } = useAventasAccount();
   const game = useLiveGame(phase === 'signed-in');
+  useEffect(() => { void applyCloseToTray(storedPref('minimizeToTray', true)); }, []);
+  const valorantStatus = useValorantStatus();
+  const gameRunning = valorantStatus.phase === 'ready' && valorantStatus.response.status === 'running';
+  const [sessionStart, setSessionStart] = useState<number | null>(null);
+  const [sessionSeconds, setSessionSeconds] = useState(0);
+
+  useEffect(() => {
+    if (!gameRunning) {
+      setSessionStart(null);
+      setSessionSeconds(0);
+    } else {
+      setSessionStart(t => t ?? Date.now());
+    }
+  }, [gameRunning]);
+
+  useEffect(() => {
+    if (!sessionStart || !gameRunning) return;
+    const timer = window.setInterval(() => {
+      setSessionSeconds(Math.floor((Date.now() - sessionStart) / 1000));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [sessionStart, gameRunning]);
+
   const Page = PAGES[active];
   const item = NAV_ITEMS.find(entry => entry.id === active)!;
   const isDemo = item.label.startsWith('Demo:');
 
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const isEditable =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        Boolean(target?.isContentEditable);
+
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
+        setShortcutsOpen(false);
         setSearchOpen(value => !value);
+      } else if ((event.ctrlKey || event.metaKey) && event.key === '/') {
+        event.preventDefault();
+        setSearchOpen(false);
+        setShortcutsOpen(value => !value);
+      } else if (!isEditable && event.key === '?' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        event.preventDefault();
+        setSearchOpen(false);
+        setShortcutsOpen(value => !value);
       } else if (event.key === 'Escape') {
         setSearchOpen(false);
+        setShortcutsOpen(false);
       }
     };
     window.addEventListener('keydown', keydown);
@@ -65,25 +114,28 @@ function Workbench() {
         <div className="flex shrink-0 items-center gap-3 xl:gap-5">
           <LiveStrip game={game}/>
           <span className="hidden items-center gap-2 text-[11px] text-ink-muted sm:flex">
-            <span className={'a-status-dot ' + (phase === 'signed-in' ? 'text-emerald-400' : 'text-ink-muted')}/>
+            <span className={'a-status-dot ' + (phase === 'signed-in' ? 'text-win' : 'text-ink-muted')}/>
             {phase === 'signed-in' ? 'Account connected' : phase === 'checking' ? 'Connecting…' : 'Guest session'}
           </span>
           <span className="hidden h-5 w-px bg-line md:block"/>
-          <button type="button" onClick={() => setSearchOpen(true)} className="a-button !px-3 !py-2" title="Find a page (Ctrl+K)">
+          <button type="button" onClick={() => setSearchOpen(true)} className="a-button !px-3 !py-2" title="Find a page (Ctrl+K)" aria-label="Find a page">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.5"/><path d="m16 16 5 5"/></svg>
             <span className="hidden sm:inline">Quick jump</span>
             <kbd className="ml-1 hidden font-mono text-[10px] text-ink-muted lg:inline">Ctrl K</kbd>
           </button>
         </div>
       </header>
+      <OfflineBanner />
       <main key={active} className="app-main min-w-0 flex-1 overflow-y-auto" aria-label={item.label}>
         <div className="app-main-inner a-view-in">
-          <Page onNavigate={setActive}/>
+          <Page onNavigate={setActive} valorantStatus={valorantStatus} sessionSeconds={sessionSeconds}/>
         </div>
       </main>
     </div>
     <CommandPalette open={searchOpen} active={active} onClose={() => setSearchOpen(false)}
+      onOpenShortcuts={() => setShortcutsOpen(true)}
       onNavigate={page => { setActive(page); setSearchOpen(false); }}/>
+    <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
   </div>;
 }
 

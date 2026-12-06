@@ -193,13 +193,13 @@ export function StatisticsPage() {
                 <h3 className="a-eyebrow">Kill / Death / Assist Totals</h3>
                 <div className="mt-5 grid grid-cols-3 gap-3">
                   <div className="text-center">
-                    <p className="a-number text-3xl text-emerald-400">{stats.totalKills}</p>
+                    <p className="a-number text-3xl text-win">{stats.totalKills}</p>
                     <p className="mt-1 text-[10px] font-medium uppercase tracking-wider text-ink-muted">
                       Kills
                     </p>
                   </div>
                   <div className="text-center">
-                    <p className="a-number text-3xl text-red-400">{stats.totalDeaths}</p>
+                    <p className="a-number text-3xl text-loss">{stats.totalDeaths}</p>
                     <p className="mt-1 text-[10px] font-medium uppercase tracking-wider text-ink-muted">
                       Deaths
                     </p>
@@ -222,58 +222,76 @@ export function StatisticsPage() {
                   </span>
                 </div>
 
-                {hitDist.sampleCount > 0 &&
-                hitDist.headshotPercent !== null &&
-                hitDist.bodyshotPercent !== null &&
-                hitDist.legshotPercent !== null ? (
-                  <>
-                    <div
-                      className="mt-3 flex h-2.5 w-full overflow-hidden rounded-full bg-line/60"
-                      role="img"
-                      aria-label={`Hit distribution: ${formatMetric(hitDist.headshotPercent, 1, '%')} headshot, ${formatMetric(hitDist.bodyshotPercent, 1, '%')} bodyshot, ${formatMetric(hitDist.legshotPercent, 1, '%')} legshot`}
-                    >
+                {(() => {
+                  const hs =
+                    typeof hitDist.headshotPercent === 'number' &&
+                    Number.isFinite(hitDist.headshotPercent)
+                      ? Math.max(0, hitDist.headshotPercent)
+                      : 0;
+                  const bs =
+                    typeof hitDist.bodyshotPercent === 'number' &&
+                    Number.isFinite(hitDist.bodyshotPercent)
+                      ? Math.max(0, hitDist.bodyshotPercent)
+                      : 0;
+                  const ls =
+                    typeof hitDist.legshotPercent === 'number' &&
+                    Number.isFinite(hitDist.legshotPercent)
+                      ? Math.max(0, hitDist.legshotPercent)
+                      : 0;
+                  const hasAnyHitZone =
+                    hitDist.sampleCount > 0 &&
+                    (hitDist.headshotPercent !== null ||
+                      hitDist.bodyshotPercent !== null ||
+                      hitDist.legshotPercent !== null);
+                  const total = hs + bs + ls || 1;
+                  const hsWidth = (hs / total) * 100;
+                  const bsWidth = (bs / total) * 100;
+                  const lsWidth = (ls / total) * 100;
+
+                  return hasAnyHitZone ? (
+                    <>
                       <div
-                        className="bg-emerald-400 transition-all"
-                        style={{ width: `${hitDist.headshotPercent}%` }}
-                      />
-                      <div
-                        className="bg-accent transition-all"
-                        style={{ width: `${hitDist.bodyshotPercent}%` }}
-                      />
-                      <div
-                        className="bg-ink-muted/60 transition-all"
-                        style={{ width: `${hitDist.legshotPercent}%` }}
-                      />
-                    </div>
-                    <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
-                      <div>
-                        <span className="inline-block size-2 rounded-full bg-emerald-400 align-middle" />{' '}
-                        <span className="text-ink-muted">HS</span>{' '}
-                        <span className="a-number text-ink">
-                          {formatMetric(hitDist.headshotPercent, 1, '%')}
-                        </span>
+                        className="mt-3 flex h-2.5 w-full overflow-hidden rounded-full bg-line/60"
+                        role="img"
+                        aria-label={`Hit distribution: ${formatMetric(hitDist.headshotPercent, 1, '%')} headshot, ${formatMetric(hitDist.bodyshotPercent, 1, '%')} bodyshot, ${formatMetric(hitDist.legshotPercent, 1, '%')} legshot`}
+                      >
+                        <div className="bg-win transition-all" style={{ width: `${hsWidth}%` }} />
+                        <div className="bg-accent transition-all" style={{ width: `${bsWidth}%` }} />
+                        <div
+                          className="bg-ink-muted/60 transition-all"
+                          style={{ width: `${lsWidth}%` }}
+                        />
                       </div>
-                      <div>
-                        <span className="inline-block size-2 rounded-full bg-accent align-middle" />{' '}
-                        <span className="text-ink-muted">BS</span>{' '}
-                        <span className="a-number text-ink">
-                          {formatMetric(hitDist.bodyshotPercent, 1, '%')}
-                        </span>
+                      <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
+                        <div>
+                          <span className="inline-block size-2 rounded-full bg-win align-middle" />{' '}
+                          <span className="text-ink-muted">HS</span>{' '}
+                          <span className="a-number text-ink">
+                            {formatMetric(hitDist.headshotPercent, 1, '%')}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="inline-block size-2 rounded-full bg-accent align-middle" />{' '}
+                          <span className="text-ink-muted">BS</span>{' '}
+                          <span className="a-number text-ink">
+                            {formatMetric(hitDist.bodyshotPercent, 1, '%')}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="inline-block size-2 rounded-full bg-ink-muted/60 align-middle" />{' '}
+                          <span className="text-ink-muted">LS</span>{' '}
+                          <span className="a-number text-ink">
+                            {formatMetric(hitDist.legshotPercent, 1, '%')}
+                          </span>
+                        </div>
                       </div>
-                      <div>
-                        <span className="inline-block size-2 rounded-full bg-ink-muted/60 align-middle" />{' '}
-                        <span className="text-ink-muted">LS</span>{' '}
-                        <span className="a-number text-ink">
-                          {formatMetric(hitDist.legshotPercent, 1, '%')}
-                        </span>
-                      </div>
-                    </div>
-                  </>
-                ) : (
-                  <p className="mt-3 text-xs text-ink-muted">
-                    Hit-zone telemetry unavailable for this selection.
-                  </p>
-                )}
+                    </>
+                  ) : (
+                    <p className="mt-3 text-xs text-ink-muted">
+                      Hit-zone telemetry unavailable for this selection.
+                    </p>
+                  );
+                })()}
               </div>
             </div>
 
@@ -371,7 +389,7 @@ export function StatisticsPage() {
                         <p
                           className={
                             'a-number text-[11px] ' +
-                            (row.netRr >= 0 ? 'text-emerald-400' : 'text-red-400')
+                            (row.netRr >= 0 ? 'text-win' : 'text-loss')
                           }
                         >
                           {row.netRr >= 0 ? '+' : ''}
@@ -425,16 +443,23 @@ export function StatisticsPage() {
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <div className="workspace-panel p-5">
               <h3 className="a-eyebrow">Victories</h3>
-              <p className="a-number mt-2 text-3xl text-emerald-300">{stats.wins}</p>
+              <p className="a-number mt-2 text-3xl text-win">{stats.wins}</p>
               <p className="mt-1 text-xs text-ink-muted">
                 {formatMetric(stats.winRate, 1, '%')} win rate across selection
               </p>
             </div>
             <div className="workspace-panel p-5">
               <h3 className="a-eyebrow">Defeats</h3>
-              <p className="a-number mt-2 text-3xl text-red-300">{stats.losses}</p>
+              <p className="a-number mt-2 text-3xl text-loss">{stats.losses}</p>
               <p className="mt-1 text-xs text-ink-muted">
-                {formatMetric(100 - (stats.winRate ?? 0), 1, '%')} loss rate across selection
+                {formatMetric(
+                  typeof stats.winRate === 'number' && Number.isFinite(stats.winRate)
+                    ? Math.max(0, 100 - stats.winRate)
+                    : null,
+                  1,
+                  '%',
+                )}{' '}
+                loss rate across selection
               </p>
             </div>
           </div>

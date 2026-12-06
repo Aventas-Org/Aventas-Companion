@@ -1,6 +1,5 @@
 import { useAnalysis } from '../hooks/useAnalysis';
 import { useValorantAssets } from '../hooks/useValorantAssets';
-import { useValorantStatus } from '../hooks/useValorantStatus';
 import { AgentFace, RankBadge } from '../components/ValorantGrind';
 
 /**
@@ -37,25 +36,8 @@ function StatRow({ label, value, hint }: { label: string; value: string; hint?: 
 export function OverlayPage() {
   const { session, recent } = useAnalysis();
   const art = useValorantAssets();
-  const game = useValorantStatus();
   const { record, openingDuels, clutch, economy, utility, insights } = recent;
   const focus = insights[0];
-
-  const running = game.phase === 'ready' && game.response.status === 'running';
-  const statusLabel =
-    game.phase === 'loading'
-      ? 'Scanning…'
-      : game.phase === 'error'
-        ? 'Detector N/A'
-        : running
-          ? 'VALORANT live'
-          : 'Standby';
-  const statusDotClass =
-    running
-      ? 'bg-emerald-400'
-      : game.phase === 'error'
-        ? 'bg-amber-400'
-        : 'bg-ink-muted/60';
 
   return (
     <div className="pointer-events-none fixed inset-0 select-none p-6">
@@ -65,16 +47,12 @@ export function OverlayPage() {
           <div className="flex items-center gap-1.5">
             <span
               className="inline-flex items-center gap-1.5 rounded border border-line bg-panel/80 px-1.5 py-0.5 text-[10px] font-medium text-ink-muted"
-              title={
-                game.phase === 'ready' && game.response.processName
-                  ? `Process: ${game.response.processName}`
-                  : 'Windows process monitor'
-              }
+              title="Click-through post-match HUD"
             >
-              <span className={`size-1.5 rounded-full ${statusDotClass}`} aria-hidden="true" />
-              {statusLabel}
+              <span className="size-1.5 rounded-full bg-info" aria-hidden="true" />
+              Post-match HUD
             </span>
-            <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
+            <span className="rounded bg-warn/15 px-1.5 py-0.5 text-[10px] font-medium text-warn">
               Demo data
             </span>
           </div>
@@ -120,7 +98,7 @@ export function OverlayPage() {
             <p className="text-[10px] uppercase tracking-wider text-ink-muted">
               Focus before next queue
             </p>
-            <p className="mt-1 text-xs font-medium leading-snug text-amber-200">{focus.title}</p>
+            <p className="mt-1 text-xs font-medium leading-snug text-warn">{focus.title}</p>
           </div>
         )}
 
