@@ -59,10 +59,7 @@ export function StatisticsPage() {
   const agentBreakdown = useMemo(() => computeAgentBreakdown(matches), [matches]);
   const mapBreakdown = useMemo(() => computeMapBreakdown(matches), [matches]);
   const weaponBreakdown = useMemo(() => computeWeaponBreakdown(matches), [matches]);
-  const trend = useMemo(
-    () => buildMetricTrendSeries(matches, trendMetric),
-    [matches, trendMetric],
-  );
+  const trend = useMemo(() => buildMetricTrendSeries(matches, trendMetric), [matches, trendMetric]);
 
   const hasData = matches.length > 0;
   const resetFilters = () => {
@@ -256,7 +253,10 @@ export function StatisticsPage() {
                         aria-label={`Hit distribution: ${formatMetric(hitDist.headshotPercent, 1, '%')} headshot, ${formatMetric(hitDist.bodyshotPercent, 1, '%')} bodyshot, ${formatMetric(hitDist.legshotPercent, 1, '%')} legshot`}
                       >
                         <div className="bg-win transition-all" style={{ width: `${hsWidth}%` }} />
-                        <div className="bg-accent transition-all" style={{ width: `${bsWidth}%` }} />
+                        <div
+                          className="bg-accent transition-all"
+                          style={{ width: `${bsWidth}%` }}
+                        />
                         <div
                           className="bg-ink-muted/60 transition-all"
                           style={{ width: `${lsWidth}%` }}
@@ -317,11 +317,7 @@ export function StatisticsPage() {
                 />
               )}
               {trendMetric === 'kd' && (
-                <TrendChart
-                  points={trend}
-                  unit="K/D"
-                  formatValue={(v) => v.toFixed(2)}
-                />
+                <TrendChart points={trend} unit="K/D" formatValue={(v) => v.toFixed(2)} />
               )}
               {trendMetric === 'rr' && (
                 <TrendChart
@@ -388,8 +384,7 @@ export function StatisticsPage() {
                       {row.netRr !== null && (
                         <p
                           className={
-                            'a-number text-[11px] ' +
-                            (row.netRr >= 0 ? 'text-win' : 'text-loss')
+                            'a-number text-[11px] ' + (row.netRr >= 0 ? 'text-win' : 'text-loss')
                           }
                         >
                           {row.netRr >= 0 ? '+' : ''}
@@ -469,13 +464,7 @@ export function StatisticsPage() {
   );
 }
 
-function EmptyState({
-  hasAnyMatches,
-  onReset,
-}: {
-  hasAnyMatches: boolean;
-  onReset?: () => void;
-}) {
+function EmptyState({ hasAnyMatches, onReset }: { hasAnyMatches: boolean; onReset?: () => void }) {
   return (
     <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-line bg-panel px-6 py-16 text-center">
       <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-accent/10 text-accent">

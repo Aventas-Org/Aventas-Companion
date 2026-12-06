@@ -1,6 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mapLabel, matchJustEnded, matchToast, newestMatch, queueLabel } from '../src/services/live-sync.mjs';
+import {
+  mapLabel,
+  matchJustEnded,
+  matchToast,
+  newestMatch,
+  queueLabel,
+} from '../src/services/live-sync.mjs';
 
 test('a match ends only when leaving a live game', () => {
   assert.equal(matchJustEnded('ingame', 'menus'), true);
@@ -29,7 +35,21 @@ test('labels maps and queues', () => {
 });
 
 test('builds the post-match notification', () => {
-  const toast = matchToast({ id: 'x', playedAt: 1, result: 'victory', kills: 21, deaths: 14, assists: 6, acs: 254.4, adr: null, headshotPercent: null, map: 'Ascent', agent: 'Jett', rrChange: 18, mode: 'competitive' });
+  const toast = matchToast({
+    id: 'x',
+    playedAt: 1,
+    result: 'victory',
+    kills: 21,
+    deaths: 14,
+    assists: 6,
+    acs: 254.4,
+    adr: null,
+    headshotPercent: null,
+    map: 'Ascent',
+    agent: 'Jett',
+    rrChange: 18,
+    mode: 'competitive',
+  });
   assert.equal(toast.title, 'Victory · Jett on Ascent');
   assert.equal(toast.body, '21/14/6 · 254 ACS · +18 RR. Open Aventas for the full review.');
 });

@@ -1,0 +1,49 @@
+name: Feature Request
+description: Suggest an improvement or new capability for Aventas Companion
+title: '[Feature]: '
+labels: ['enhancement']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Share an idea to improve Aventas Companion!
+        Note: Official tournament brackets are owned by `aventasgaming.com` and the Discord bot, and Companion remains strictly read-only with respect to VALORANT (no memory reading, injection, or live opponent scouting).
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Workspace / Area
+      options:
+        - Overview
+        - Live Tracker
+        - The Grind
+        - Tournaments
+        - Player Directory
+        - Gaming Utilities / Practice Overlay
+        - Settings
+        - Accessibility / Keyboard Shortcuts
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: Describe the workflow gap or friction you are experiencing.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How should this work in Aventas Companion?
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered (optional)
+      description: Any workarounds or alternative designs you considered.

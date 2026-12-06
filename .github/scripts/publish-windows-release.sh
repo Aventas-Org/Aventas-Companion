@@ -40,6 +40,18 @@ if (( ${#signatures[@]} == 1 )); then
   assets+=(release-assets/latest.json)
 fi
 
+checksum_file="release-assets/SHA256SUMS.txt"
+(
+  cd release-assets
+  basenames=()
+  for asset in "${assets[@]}"; do
+    basenames+=("${asset#release-assets/}")
+  done
+  sha256sum -- "${basenames[@]}" > SHA256SUMS.txt
+)
+[[ -s $checksum_file ]] || fail "Failed to generate $checksum_file"
+assets+=("$checksum_file")
+
 if ! release=$(gh release view "$RELEASE_TAG" --json isDraft,targetCommitish,assets,url 2>/dev/null); then
   options=(--title "Aventas Companion $RELEASE_TAG" --target "$GITHUB_SHA" --generate-notes)
   if [[ $PRERELEASE == true ]]; then

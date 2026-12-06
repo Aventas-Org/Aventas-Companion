@@ -1,8 +1,14 @@
 {
   "name": "aventascompanion",
   "version": "0.1.0",
+  "private": true,
   "description": "Aventas Desktop Companion - Windows desktop application",
   "author": "Flanxiyum001 <pourushnair6@gmail.com>",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Aventas-Org/Aventas-Companion.git"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",

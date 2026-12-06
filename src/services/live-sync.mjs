@@ -26,15 +26,31 @@ export function mapLabel(/** @type {string|null} */ path) {
 
 export function queueLabel(/** @type {string|null} */ queue) {
   if (!queue) return null;
-  const names = { competitive: 'Competitive', unrated: 'Unrated', swiftplay: 'Swiftplay', spikerush: 'Spike Rush', deathmatch: 'Deathmatch', ggteam: 'Escalation', hurm: 'Team Deathmatch', premier: 'Premier' };
-  return /** @type {Record<string,string>} */ (names)[queue] ?? queue.charAt(0).toUpperCase() + queue.slice(1);
+  const names = {
+    competitive: 'Competitive',
+    unrated: 'Unrated',
+    swiftplay: 'Swiftplay',
+    spikerush: 'Spike Rush',
+    deathmatch: 'Deathmatch',
+    ggteam: 'Escalation',
+    hurm: 'Team Deathmatch',
+    premier: 'Premier',
+  };
+  return (
+    /** @type {Record<string,string>} */ (names)[queue] ??
+    queue.charAt(0).toUpperCase() + queue.slice(1)
+  );
 }
 
 /** Windows notification text for a freshly synced match. */
 export function matchToast(/** @type {import('./grind.d.mts').GrindMatch} */ match) {
-  const result = match.result === 'victory' ? 'Victory' : match.result === 'defeat' ? 'Defeat' : 'Draw';
+  const result =
+    match.result === 'victory' ? 'Victory' : match.result === 'defeat' ? 'Defeat' : 'Draw';
   const where = [match.agent, match.map].filter(Boolean).join(' on ');
-  const rr = typeof match.rrChange === 'number' ? ` · ${match.rrChange > 0 ? '+' : ''}${match.rrChange} RR` : '';
+  const rr =
+    typeof match.rrChange === 'number'
+      ? ` · ${match.rrChange > 0 ? '+' : ''}${match.rrChange} RR`
+      : '';
   return {
     title: `${result}${where ? ` · ${where}` : ''}`,
     body: `${match.kills}/${match.deaths}/${match.assists}${match.acs != null ? ` · ${Math.round(match.acs)} ACS` : ''}${rr}. Open Aventas for the full review.`,

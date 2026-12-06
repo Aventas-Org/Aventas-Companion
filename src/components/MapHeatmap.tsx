@@ -56,12 +56,13 @@ export function MapHeatmap({ map, cells, mode, minimapUrl, className = '' }: Map
   const [minimapFailed, setMinimapFailed] = useState(false);
 
   const activeZoneId = selectedZoneId ?? hoveredZoneId;
-  const activeZone = activeZoneId ? layout.zones.find((z) => z.id === activeZoneId) ?? null : null;
+  const activeZone = activeZoneId
+    ? (layout.zones.find((z) => z.id === activeZoneId) ?? null)
+    : null;
 
   const modeCells = cells.filter((cell) => isVisible(cell, mode));
-  const visible = selectedZoneId && activeZone
-    ? modeCells.filter((cell) => inZone(cell, activeZone))
-    : modeCells;
+  const visible =
+    selectedZoneId && activeZone ? modeCells.filter((cell) => inZone(cell, activeZone)) : modeCells;
 
   const bloods = visible.filter((cell) => cell.kind === 'first-blood').length;
   const deaths = visible.length - bloods;
@@ -122,9 +123,8 @@ export function MapHeatmap({ map, cells, mode, minimapUrl, className = '' }: Map
                     : 'rgb(var(--color-panel) / 0.34)'
                   : baseStyle.fill;
 
-            const stroke = isSelected || isHovered
-              ? 'rgb(var(--color-accent) / 0.85)'
-              : baseStyle.stroke;
+            const stroke =
+              isSelected || isHovered ? 'rgb(var(--color-accent) / 0.85)' : baseStyle.stroke;
 
             return (
               <g
@@ -160,7 +160,10 @@ export function MapHeatmap({ map, cells, mode, minimapUrl, className = '' }: Map
                   textAnchor="middle"
                   dominantBaseline="middle"
                   style={{
-                    fill: isSelected || isHovered ? 'rgb(var(--color-ink))' : 'rgb(var(--color-ink-muted))',
+                    fill:
+                      isSelected || isHovered
+                        ? 'rgb(var(--color-ink))'
+                        : 'rgb(var(--color-ink-muted))',
                     letterSpacing: '0.02em',
                     fontWeight: isSelected || isHovered ? 600 : 400,
                   }}
@@ -253,7 +256,8 @@ export function MapHeatmap({ map, cells, mode, minimapUrl, className = '' }: Map
           </span>
         )}
         <span className="text-ink-muted">
-          {layout.zones.filter((zone) => zone.kind === 'site').length} sites · {hasMinimap ? 'minimap + schematic' : 'schematic layout'}
+          {layout.zones.filter((zone) => zone.kind === 'site').length} sites ·{' '}
+          {hasMinimap ? 'minimap + schematic' : 'schematic layout'}
         </span>
         {selectedZoneId && (
           <button
