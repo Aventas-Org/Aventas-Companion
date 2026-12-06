@@ -19,6 +19,27 @@ for source in release-assets/bundle/nsis/*.exe release-assets/bundle/msi/*.msi; 
   assets+=("$asset")
 done
 
+# The in-app updater reads latest.json from the newest non-prerelease, so
+# publish it whenever the installer carries an updater signature.
+shopt -u failglob
+signatures=(release-assets/bundle/nsis/*.exe.sig)
+shopt -s failglob
+if (( ${#signatures[@]} == 1 )); then
+  installer=${signatures[0]%.sig}
+  installer_name=${installer##*/}
+  version=${RELEASE_TAG#v}
+  version=${version%-preview}
+  jq -n \
+    --arg version "$version" \
+    --arg notes "Aventas Companion $RELEASE_TAG" \
+    --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    --arg signature "$(cat "${signatures[0]}")" \
+    --arg url "https://github.com/$GH_REPO/releases/download/$RELEASE_TAG/${installer_name// /-}" \
+    '{version: $version, notes: $notes, pub_date: $date,
+      platforms: {"windows-x86_64": {signature: $signature, url: $url}}}' > release-assets/latest.json
+  assets+=(release-assets/latest.json)
+fi
+
 checksum_file="release-assets/SHA256SUMS.txt"
 (
   cd release-assets

@@ -7,6 +7,8 @@ import {
   readLaunchOnStartup,
 } from '../platform/desktopPrefs';
 import { AccountPrivacy } from '../components/AccountPrivacy';
+import { UpdatesCard } from '../components/UpdatesCard';
+import { CrashReportsCard } from '../components/CrashReportsCard';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { ThemePreview } from '../components/ThemePreview';
 import { PageHeader } from '../components/WorkspaceUI';
@@ -466,6 +468,8 @@ export function SettingsPage() {
                 </dl>
               </SectionCard>
 
+              <UpdatesCard version={appVersion} />
+
               <SectionCard
                 title="Startup & overlay"
                 subtitle="Preferences are saved locally on this device."
@@ -575,81 +579,86 @@ export function SettingsPage() {
           )}
 
           {activeSection === 'advanced' && (
-            <SectionCard
-              title="Local data & cache"
-              subtitle="Export your local settings, clear cached VALORANT artwork, or reset this device."
-            >
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line/70 pb-4">
-                  <div className="min-w-0">
-                    <p className="text-[13px] font-medium text-ink">Export local Companion data</p>
-                    <p className="mt-1 text-[11px] text-ink-muted">
-                      Download a JSON snapshot of your local check-ins, theme, and preferences.
-                    </p>
-                  </div>
-                  <button type="button" onClick={handleExportData} className="a-button">
-                    Export JSON
-                  </button>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line/70 pb-4">
-                  <div className="min-w-0">
-                    <p className="text-[13px] font-medium text-ink">Clear VALORANT asset cache</p>
-                    <p className="mt-1 text-[11px] text-ink-muted">
-                      Removes the cached agent, map, and rank icon index so it refreshes on next
-                      load.
-                    </p>
-                  </div>
-                  <button type="button" onClick={handleClearAssetCache} className="a-button">
-                    Clear asset cache
-                  </button>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-[13px] font-medium text-loss">Reset all local data</p>
-                    <p className="mt-1 text-[11px] text-ink-muted">
-                      Clears all locally stored check-ins, theme presets, preferences, and caches.
-                    </p>
-                  </div>
-                  {!confirmReset ? (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmReset(true)}
-                      className="rounded-lg border border-loss/40 bg-loss/10 px-3 py-1.5 text-xs font-medium text-loss hover:bg-loss/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-loss/60"
-                    >
-                      Reset local data
-                    </button>
-                  ) : (
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={handleFullReset}
-                        className="rounded-lg border border-loss bg-loss/20 px-3 py-1.5 text-xs font-semibold text-loss hover:bg-loss/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-loss/60"
-                      >
-                        Confirm full reset
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmReset(false)}
-                        className="a-button"
-                      >
-                        Cancel
-                      </button>
+            <>
+              <CrashReportsCard />
+              <SectionCard
+                title="Local data & cache"
+                subtitle="Export your local settings, clear cached VALORANT artwork, or reset this device."
+              >
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line/70 pb-4">
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-medium text-ink">
+                        Export local Companion data
+                      </p>
+                      <p className="mt-1 text-[11px] text-ink-muted">
+                        Download a JSON snapshot of your local check-ins, theme, and preferences.
+                      </p>
                     </div>
+                    <button type="button" onClick={handleExportData} className="a-button">
+                      Export JSON
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line/70 pb-4">
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-medium text-ink">Clear VALORANT asset cache</p>
+                      <p className="mt-1 text-[11px] text-ink-muted">
+                        Removes the cached agent, map, and rank icon index so it refreshes on next
+                        load.
+                      </p>
+                    </div>
+                    <button type="button" onClick={handleClearAssetCache} className="a-button">
+                      Clear asset cache
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-medium text-loss">Reset all local data</p>
+                      <p className="mt-1 text-[11px] text-ink-muted">
+                        Clears all locally stored check-ins, theme presets, preferences, and caches.
+                      </p>
+                    </div>
+                    {!confirmReset ? (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmReset(true)}
+                        className="rounded-lg border border-loss/40 bg-loss/10 px-3 py-1.5 text-xs font-medium text-loss hover:bg-loss/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-loss/60"
+                      >
+                        Reset local data
+                      </button>
+                    ) : (
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleFullReset}
+                          className="rounded-lg border border-loss bg-loss/20 px-3 py-1.5 text-xs font-semibold text-loss hover:bg-loss/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-loss/60"
+                        >
+                          Confirm full reset
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmReset(false)}
+                          className="a-button"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {advancedStatus && (
+                    <p
+                      role="status"
+                      className="rounded-md border border-info/30 bg-info/10 px-3 py-2 text-xs text-info"
+                    >
+                      {advancedStatus}
+                    </p>
                   )}
                 </div>
-
-                {advancedStatus && (
-                  <p
-                    role="status"
-                    className="rounded-md border border-info/30 bg-info/10 px-3 py-2 text-xs text-info"
-                  >
-                    {advancedStatus}
-                  </p>
-                )}
-              </div>
-            </SectionCard>
+              </SectionCard>
+            </>
           )}
         </div>
       </div>

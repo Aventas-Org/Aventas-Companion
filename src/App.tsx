@@ -22,6 +22,8 @@ import { SettingsPage } from './pages/SettingsPage';
 import { LiveStrip, useLiveGame } from './platform/LiveGame';
 import { applyCloseToTray, storedPref } from './platform/desktopPrefs';
 import { NAV_ITEMS, type NavId } from './components/nav';
+import { Onboarding, needsOnboarding } from './platform/Onboarding';
+import { UpdateBar, UpdaterProvider } from './platform/updates';
 import './App.css';
 
 type PageProps = {
@@ -49,6 +51,7 @@ function Workbench() {
   const [active, setActive] = useState<NavId>('overview');
   const [searchOpen, setSearchOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [onboarding, setOnboarding] = useState(needsOnboarding);
   const { phase } = useAventasAccount();
   const game = useLiveGame(phase === 'signed-in');
   useEffect(() => {
@@ -177,6 +180,7 @@ function Workbench() {
             </button>
           </div>
         </header>
+        <UpdateBar />
         <OfflineBanner />
         <main
           key={active}
@@ -203,6 +207,14 @@ function Workbench() {
         }}
       />
       <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+      {onboarding && (
+        <Onboarding
+          onDone={() => {
+            setOnboarding(false);
+            setActive('overview');
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -210,7 +222,9 @@ function Workbench() {
 function App() {
   return (
     <AccountProvider>
-      <Workbench />
+      <UpdaterProvider>
+        <Workbench />
+      </UpdaterProvider>
     </AccountProvider>
   );
 }
