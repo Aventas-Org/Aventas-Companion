@@ -2,7 +2,8 @@ export const ASSET_CDN: string;
 export function assetKey(name: string | null | undefined): string;
 export interface AgentArt { name: string; icon: string | null; small: string | null; portrait: string | null; background: string | null; gradient: string[]; role: string | null; roleIcon: string | null }
 export interface TierArt { name: string; icon: string | null; color: string | null }
-export interface MapArt { name: string; banner: string | null; splash: string | null }
+export interface MapCallout { regionName?: string; superRegionName?: string; location?: { x: number; y: number } }
+export interface MapArt { name: string; banner: string | null; splash: string | null; minimap: string; callouts: MapCallout[] }
 export interface AssetIndex { agents: Record<string, AgentArt>; tiers: Record<string, TierArt>; maps?: Record<string, MapArt>; fetchedAt: number }
 export function buildAssetIndex(agentsPayload: unknown, tiersPayload: unknown, mapsPayload?: unknown): AssetIndex;
 export function mapArt(index: AssetIndex | null, map: string | null | undefined): MapArt | null;

@@ -1,31 +1,161 @@
+import { useMemo, useState } from 'react';
 import { DemoDataNotice } from '../components/DemoDataNotice';
+import { SegmentedControl } from '../components/SegmentedControl';
 import { StatCard } from '../components/StatCard';
 import { TrendChart } from '../components/TrendChart';
+import { AgentFace } from '../components/ValorantGrind';
+import { PageHeader } from '../components/WorkspaceUI';
+import { useValorantAssets } from '../hooks/useValorantAssets';
 import { getDemoMatches } from '../services/matchData';
-import { computeMatchStats, buildTrendSeries, formatMetric } from '../services/matchStats';
+import {
+  buildMetricTrendSeries,
+  computeAgentBreakdown,
+  computeHitDistribution,
+  computeMapBreakdown,
+  computeMatchStats,
+  computeWeaponBreakdown,
+  filterMatches,
+  formatMetric,
+  getMatchFilterOptions,
+  type TrendMetric,
+} from '../services/matchStats';
+
+const TREND_METRIC_OPTIONS: ReadonlyArray<{ value: TrendMetric; label: string }> = [
+  { value: 'acs', label: 'ACS' },
+  { value: 'kd', label: 'K/D' },
+  { value: 'rr', label: 'RR' },
+];
+
+const TREND_SUBTITLES: Record<TrendMetric, string> = {
+  acs: 'Average combat score per match over recent games.',
+  kd: 'Kill/death ratio per match over recent games.',
+  rr: 'Ranked rating delta per match relative to 0 RR.',
+};
 
 export function StatisticsPage() {
-  const matches = getDemoMatches('all');
-  const stats = computeMatchStats(matches);
-  const trend = buildTrendSeries(matches);
+  const art = useValorantAssets();
+  const allMatches = useMemo(() => getDemoMatches('all'), []);
+  const choices = useMemo(() => getMatchFilterOptions(allMatches), [allMatches]);
+
+  const [agent, setAgent] = useState<string>('all');
+  const [map, setMap] = useState<string>('all');
+  const [mode, setMode] = useState<string>('all');
+  const [trendMetric, setTrendMetric] = useState<TrendMetric>('acs');
+
+  const isFiltered = agent !== 'all' || map !== 'all' || mode !== 'all';
+
+  const matches = useMemo(
+    () =>
+      filterMatches(allMatches, {
+        agent: agent === 'all' ? undefined : agent,
+        map: map === 'all' ? undefined : map,
+        mode: mode === 'all' ? undefined : mode,
+      }),
+    [allMatches, agent, map, mode],
+  );
+
+  const stats = useMemo(() => computeMatchStats(matches), [matches]);
+  const hitDist = useMemo(() => computeHitDistribution(matches), [matches]);
+  const agentBreakdown = useMemo(() => computeAgentBreakdown(matches), [matches]);
+  const mapBreakdown = useMemo(() => computeMapBreakdown(matches), [matches]);
+  const weaponBreakdown = useMemo(() => computeWeaponBreakdown(matches), [matches]);
+  const trend = useMemo(
+    () => buildMetricTrendSeries(matches, trendMetric),
+    [matches, trendMetric],
+  );
 
   const hasData = matches.length > 0;
+  const resetFilters = () => {
+    setAgent('all');
+    setMap('all');
+    setMode('all');
+  };
 
   return (
-    <div className="flex flex-1 flex-col gap-6 p-6">
-      {/* Header */}
-      <div>
-        <h2 className="text-2xl font-semibold tracking-tight text-ink">Statistics</h2>
-        <p className="mt-1 text-sm text-ink-muted">
-          Aggregated performance metrics derived from your match history.
-        </p>
-      </div>
+    <div className="page-stage space-y-7">
+      <PageHeader
+        eyebrow="Aventas / Analytics"
+        title="Statistics"
+        description="Aggregated performance metrics derived from your match history."
+      />
 
-      {/* Demo data notice */}
       <DemoDataNotice />
 
+      {/* Filter bar */}
+      <section
+        aria-label="Match filters"
+        className="workspace-panel flex flex-wrap items-center justify-between gap-3 p-4"
+      >
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-2 text-xs text-ink-muted">
+            <span className="a-eyebrow">Agent</span>
+            <select
+              aria-label="Filter by agent"
+              className="a-input !min-h-[35px] !w-auto !py-1.5"
+              value={agent}
+              onChange={(e) => setAgent(e.target.value)}
+            >
+              <option value="all">All agents</option>
+              {choices.agents.map((item) => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="flex items-center gap-2 text-xs text-ink-muted">
+            <span className="a-eyebrow">Map</span>
+            <select
+              aria-label="Filter by map"
+              className="a-input !min-h-[35px] !w-auto !py-1.5"
+              value={map}
+              onChange={(e) => setMap(e.target.value)}
+            >
+              <option value="all">All maps</option>
+              {choices.maps.map((item) => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="flex items-center gap-2 text-xs text-ink-muted">
+            <span className="a-eyebrow">Mode</span>
+            <select
+              aria-label="Filter by mode"
+              className="a-input !min-h-[35px] !w-auto !py-1.5"
+              value={mode}
+              onChange={(e) => setMode(e.target.value)}
+            >
+              <option value="all">All modes</option>
+              {choices.modes.map((item) => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {isFiltered && (
+            <button type="button" className="a-button" onClick={resetFilters}>
+              Reset filters
+            </button>
+          )}
+        </div>
+
+        <p className="text-xs text-ink-muted">
+          Showing <span className="a-number text-ink">{matches.length}</span> of{' '}
+          <span className="a-number text-ink">{allMatches.length}</span> matches
+        </p>
+      </section>
+
       {!hasData ? (
-        <EmptyState />
+        <EmptyState
+          hasAnyMatches={allMatches.length > 0}
+          onReset={isFiltered ? resetFilters : undefined}
+        />
       ) : (
         <>
           {/* Summary stat cards */}
@@ -33,7 +163,7 @@ export function StatisticsPage() {
             <StatCard
               label="Total Matches"
               value={String(stats.totalMatches)}
-              helper="Matches in dataset"
+              helper="Matches in selection"
               tone="default"
             />
             <StatCard
@@ -44,75 +174,267 @@ export function StatisticsPage() {
             />
             <StatCard
               label="K/D Ratio"
-              value={formatMetric(stats.overallKd)}
+              value={formatMetric(stats.overallKd, 2)}
               helper="Total kills ÷ total deaths"
               tone="default"
             />
             <StatCard
               label="Average ACS"
-              value={formatMetric(stats.averageAcs)}
+              value={formatMetric(stats.averageAcs, 0)}
               helper="Combat score average"
               tone="accent"
             />
           </div>
 
-          {/* KDA + ACS grid */}
+          {/* KDA + TrendChart with metric toggle */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-            <div className="rounded-lg border border-line bg-panel p-5">
-              <h3 className="text-sm font-semibold uppercase tracking-wider text-ink-muted">
-                Kill / Death / Assist Totals
-              </h3>
-              <div className="mt-4 grid grid-cols-3 gap-3">
-                <div className="text-center">
-                  <p className="text-2xl font-semibold text-emerald-400">{stats.totalKills}</p>
-                  <p className="mt-0.5 text-[10px] font-medium uppercase tracking-wider text-ink-muted">
-                    Kills
-                  </p>
+            <div className="workspace-panel flex flex-col justify-between p-5">
+              <div>
+                <h3 className="a-eyebrow">Kill / Death / Assist Totals</h3>
+                <div className="mt-5 grid grid-cols-3 gap-3">
+                  <div className="text-center">
+                    <p className="a-number text-3xl text-emerald-400">{stats.totalKills}</p>
+                    <p className="mt-1 text-[10px] font-medium uppercase tracking-wider text-ink-muted">
+                      Kills
+                    </p>
+                  </div>
+                  <div className="text-center">
+                    <p className="a-number text-3xl text-red-400">{stats.totalDeaths}</p>
+                    <p className="mt-1 text-[10px] font-medium uppercase tracking-wider text-ink-muted">
+                      Deaths
+                    </p>
+                  </div>
+                  <div className="text-center">
+                    <p className="a-number text-3xl text-ink">{stats.totalAssists}</p>
+                    <p className="mt-1 text-[10px] font-medium uppercase tracking-wider text-ink-muted">
+                      Assists
+                    </p>
+                  </div>
                 </div>
-                <div className="text-center">
-                  <p className="text-2xl font-semibold text-red-400">{stats.totalDeaths}</p>
-                  <p className="mt-0.5 text-[10px] font-medium uppercase tracking-wider text-ink-muted">
-                    Deaths
-                  </p>
+              </div>
+
+              {/* Hit Distribution bar */}
+              <div className="mt-6 border-t border-line pt-5">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="a-eyebrow">Hit Distribution</h4>
+                  <span className="text-[11px] text-ink-muted">
+                    {hitDist.sampleCount > 0 ? `${hitDist.sampleCount} matches` : 'No data'}
+                  </span>
                 </div>
-                <div className="text-center">
-                  <p className="text-2xl font-semibold text-ink">{stats.totalAssists}</p>
-                  <p className="mt-0.5 text-[10px] font-medium uppercase tracking-wider text-ink-muted">
-                    Assists
+
+                {hitDist.sampleCount > 0 &&
+                hitDist.headshotPercent !== null &&
+                hitDist.bodyshotPercent !== null &&
+                hitDist.legshotPercent !== null ? (
+                  <>
+                    <div
+                      className="mt-3 flex h-2.5 w-full overflow-hidden rounded-full bg-line/60"
+                      role="img"
+                      aria-label={`Hit distribution: ${formatMetric(hitDist.headshotPercent, 1, '%')} headshot, ${formatMetric(hitDist.bodyshotPercent, 1, '%')} bodyshot, ${formatMetric(hitDist.legshotPercent, 1, '%')} legshot`}
+                    >
+                      <div
+                        className="bg-emerald-400 transition-all"
+                        style={{ width: `${hitDist.headshotPercent}%` }}
+                      />
+                      <div
+                        className="bg-accent transition-all"
+                        style={{ width: `${hitDist.bodyshotPercent}%` }}
+                      />
+                      <div
+                        className="bg-ink-muted/60 transition-all"
+                        style={{ width: `${hitDist.legshotPercent}%` }}
+                      />
+                    </div>
+                    <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
+                      <div>
+                        <span className="inline-block size-2 rounded-full bg-emerald-400 align-middle" />{' '}
+                        <span className="text-ink-muted">HS</span>{' '}
+                        <span className="a-number text-ink">
+                          {formatMetric(hitDist.headshotPercent, 1, '%')}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="inline-block size-2 rounded-full bg-accent align-middle" />{' '}
+                        <span className="text-ink-muted">BS</span>{' '}
+                        <span className="a-number text-ink">
+                          {formatMetric(hitDist.bodyshotPercent, 1, '%')}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="inline-block size-2 rounded-full bg-ink-muted/60 align-middle" />{' '}
+                        <span className="text-ink-muted">LS</span>{' '}
+                        <span className="a-number text-ink">
+                          {formatMetric(hitDist.legshotPercent, 1, '%')}
+                        </span>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <p className="mt-3 text-xs text-ink-muted">
+                    Hit-zone telemetry unavailable for this selection.
                   </p>
-                </div>
+                )}
               </div>
             </div>
 
-            <div className="rounded-lg border border-line bg-panel p-5 lg:col-span-2">
-              <h3 className="text-sm font-semibold uppercase tracking-wider text-ink-muted">
-                Performance Trend
-              </h3>
-              <p className="mt-0.5 text-xs text-ink-muted">
-                ACS per match over the most recent {trend.length} games.
-              </p>
-              <TrendChart points={trend} />
+            <div className="workspace-panel p-5 lg:col-span-2">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3 className="a-eyebrow">Performance Trend</h3>
+                  <p className="mt-1 text-xs text-ink-muted">{TREND_SUBTITLES[trendMetric]}</p>
+                </div>
+                <SegmentedControl<TrendMetric>
+                  ariaLabel="Trend metric"
+                  value={trendMetric}
+                  options={TREND_METRIC_OPTIONS}
+                  onChange={setTrendMetric}
+                />
+              </div>
+
+              {trendMetric === 'acs' && (
+                <TrendChart
+                  points={trend}
+                  unit="ACS"
+                  formatValue={(v) => Math.round(v).toString()}
+                />
+              )}
+              {trendMetric === 'kd' && (
+                <TrendChart
+                  points={trend}
+                  unit="K/D"
+                  formatValue={(v) => v.toFixed(2)}
+                />
+              )}
+              {trendMetric === 'rr' && (
+                <TrendChart
+                  points={trend}
+                  baseline={0}
+                  formatValue={(v) => `${v >= 0 ? '+' : ''}${Math.round(v)} RR`}
+                />
+              )}
             </div>
+          </div>
+
+          {/* Agent / Map / Weapon breakdowns */}
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+            {/* Agent breakdown */}
+            <section className="workspace-panel p-5">
+              <h3 className="a-eyebrow">Agent Breakdown</h3>
+              <div className="mt-4 space-y-3">
+                {agentBreakdown.map((row) => (
+                  <div
+                    key={row.agent}
+                    className="flex items-center justify-between gap-3 rounded-lg border border-line/70 bg-app/30 px-3 py-2.5"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <AgentFace agent={row.agent} art={art} size={32} />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-ink">{row.agent}</p>
+                        <p className="text-[11px] text-ink-muted">
+                          {row.wins}W / {row.losses}L · {formatMetric(row.kd, 2)} K/D
+                        </p>
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="a-number text-sm text-ink">
+                        {formatMetric(row.winRate, 0, '%')}
+                      </p>
+                      <p className="text-[11px] text-ink-muted">
+                        {formatMetric(row.averageAcs, 0)} ACS
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Map breakdown */}
+            <section className="workspace-panel p-5">
+              <h3 className="a-eyebrow">Map Breakdown</h3>
+              <div className="mt-4 space-y-3">
+                {mapBreakdown.map((row) => (
+                  <div
+                    key={row.map}
+                    className="flex items-center justify-between gap-3 rounded-lg border border-line/70 bg-app/30 px-3 py-2.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-ink">{row.map}</p>
+                      <p className="text-[11px] text-ink-muted">
+                        {row.wins}W / {row.losses}L · {formatMetric(row.averageAcs, 0)} ACS
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="a-number text-sm text-ink">
+                        {formatMetric(row.winRate, 0, '%')}
+                      </p>
+                      {row.netRr !== null && (
+                        <p
+                          className={
+                            'a-number text-[11px] ' +
+                            (row.netRr >= 0 ? 'text-emerald-400' : 'text-red-400')
+                          }
+                        >
+                          {row.netRr >= 0 ? '+' : ''}
+                          {row.netRr} RR
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Weapon breakdown */}
+            <section className="workspace-panel p-5">
+              <h3 className="a-eyebrow">Top Weapons</h3>
+              {weaponBreakdown.length === 0 ? (
+                <p className="mt-4 text-xs text-ink-muted">
+                  No weapon telemetry recorded in this selection.
+                </p>
+              ) : (
+                <div className="mt-4 space-y-3">
+                  {weaponBreakdown.map((row) => (
+                    <div
+                      key={row.weapon}
+                      className="rounded-lg border border-line/70 bg-app/30 px-3 py-2.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="truncate text-sm font-semibold text-ink">{row.weapon}</p>
+                        <span className="a-number text-xs text-ink">
+                          {formatMetric(row.winRate, 0, '%')} WR
+                        </span>
+                      </div>
+                      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-line/60">
+                        <div
+                          className="h-full rounded-full bg-accent"
+                          style={{ width: `${Math.min(100, Math.max(4, row.sharePercent))}%` }}
+                        />
+                      </div>
+                      <p className="mt-1.5 text-[11px] text-ink-muted">
+                        {row.matches} {row.matches === 1 ? 'match' : 'matches'} ·{' '}
+                        {formatMetric(row.sharePercent, 0, '%')} pick share
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
           </div>
 
           {/* Wins / Losses breakdown */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <div className="rounded-lg border border-line bg-panel p-5">
-              <h3 className="text-sm font-semibold uppercase tracking-wider text-ink-muted">
-                Victories
-              </h3>
-              <p className="mt-1 text-3xl font-semibold text-emerald-300">{stats.wins}</p>
-              <p className="mt-0.5 text-xs text-ink-muted">
-                {formatMetric(stats.winRate, 1, '%')} win rate across all matches
+            <div className="workspace-panel p-5">
+              <h3 className="a-eyebrow">Victories</h3>
+              <p className="a-number mt-2 text-3xl text-emerald-300">{stats.wins}</p>
+              <p className="mt-1 text-xs text-ink-muted">
+                {formatMetric(stats.winRate, 1, '%')} win rate across selection
               </p>
             </div>
-            <div className="rounded-lg border border-line bg-panel p-5">
-              <h3 className="text-sm font-semibold uppercase tracking-wider text-ink-muted">
-                Defeats
-              </h3>
-              <p className="mt-1 text-3xl font-semibold text-red-300">{stats.losses}</p>
-              <p className="mt-0.5 text-xs text-ink-muted">
-                {formatMetric(100 - (stats.winRate ?? 0), 1, '%')} loss rate across all matches
+            <div className="workspace-panel p-5">
+              <h3 className="a-eyebrow">Defeats</h3>
+              <p className="a-number mt-2 text-3xl text-red-300">{stats.losses}</p>
+              <p className="mt-1 text-xs text-ink-muted">
+                {formatMetric(100 - (stats.winRate ?? 0), 1, '%')} loss rate across selection
               </p>
             </div>
           </div>
@@ -122,7 +444,13 @@ export function StatisticsPage() {
   );
 }
 
-function EmptyState() {
+function EmptyState({
+  hasAnyMatches,
+  onReset,
+}: {
+  hasAnyMatches: boolean;
+  onReset?: () => void;
+}) {
   return (
     <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-line bg-panel px-6 py-16 text-center">
       <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-accent/10 text-accent">
@@ -144,8 +472,15 @@ function EmptyState() {
         </svg>
       </div>
       <p className="text-sm text-ink-muted">
-        No match data available. Statistics will populate once matches are recorded.
+        {hasAnyMatches
+          ? 'No matches match the current Agent / Map / Mode filter.'
+          : 'No match data available. Statistics will populate once matches are recorded.'}
       </p>
+      {onReset && (
+        <button type="button" className="a-button mt-4" onClick={onReset}>
+          Reset filters
+        </button>
+      )}
     </div>
   );
 }

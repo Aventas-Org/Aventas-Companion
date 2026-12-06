@@ -3,7 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { useAventasAccount } from '../platform/AccountContext';
 import { buildGrind } from '../services/grind.mjs';
 import type { Badge } from '../services/grind.d.mts';
-import { AgentMasteryGrid } from '../components/ValorantGrind';
+import { AgentMasteryGrid, MapPoolTable, RankBadge, RankCard } from '../components/ValorantGrind';
 import { useValorantAssets } from '../hooks/useValorantAssets';
 import { MatchReviewPanel } from '../components/MatchReviewPanel';
 import { SessionCoach } from '../components/SessionCoach';
@@ -127,7 +127,7 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
 
 
   const proOn = source.phase === 'ready' && source.pro.active;
-  return <div className="page-stage space-y-6">
+  return <div className="page-stage space-y-7">
     {header}
 
     {levelUp && <div className="grind-levelup" role="status">
@@ -140,27 +140,39 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
       rank={grind.rank} level={grind.level} accent={proOn && source.phase === 'ready' && source.pro.prefs.accent ? ACCENTS[source.pro.prefs.accent] : undefined} history={grind.history} topAgent={grind.agents[0]?.agent ?? null} art={art}
       badge={proOn ? <span className="ml-1.5 rounded bg-accent px-1.5 py-px align-middle text-[9px] font-bold text-[#141a20]">{source.phase === 'ready' && source.pro.prefs.title ? source.pro.prefs.title.toUpperCase() : 'PRO'}</span> : null}/>
 
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-      {modes.length > 1 && <div className="flex rounded-lg bg-panel p-1" role="radiogroup" aria-label="Match type">
-        {[{ id: 'all', label: 'All modes', games: 0 }, ...modes].map(m => <button key={m.id} type="button" role="radio" aria-checked={activeMode === m.id} onClick={() => pickMode(m.id)}
-          className={'a-press rounded-md px-3 py-1.5 text-[12px] ' + (activeMode === m.id ? 'bg-white/10 text-ink' : 'text-ink-muted hover:text-ink')}>{m.label}</button>)}
-      </div>}
-      <FormStrip list={grind.history}/>
-      <p className="ml-auto text-[12px] text-ink-muted" role="status">
-        <span className="text-ink">{visit.streak}-day streak</span>{visit.best > visit.streak ? ` · best ${visit.best}` : ''}
-        {peak && <> · Peak <span className="text-ink">{peak.radiant ? 'Radiant' : `${peak.tier} ${peak.division}`}</span>{peak.when ? ` (${peak.when})` : ''}</>}
-      </p>
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-[10px] border border-line/70 bg-panel/50 px-4 py-3">
+      <div className="flex flex-wrap items-center gap-4">
+        {modes.length > 1 && <div className="flex rounded-lg bg-app/70 p-1" role="radiogroup" aria-label="Match type">
+          {[{ id: 'all', label: 'All modes', games: 0 }, ...modes].map(m => <button key={m.id} type="button" role="radio" aria-checked={activeMode === m.id} onClick={() => pickMode(m.id)}
+            className={'a-press rounded-md px-3 py-1.5 text-[12px] ' + (activeMode === m.id ? 'bg-white/10 text-ink' : 'text-ink-muted hover:text-ink')}>{m.label}</button>)}
+        </div>}
+        <FormStrip list={grind.history}/>
+      </div>
+      <div className="flex flex-wrap items-center gap-4 text-[12px] text-ink-muted" role="status">
+        <span><span className="font-semibold text-ink">{visit.streak}-day streak</span>{visit.best > visit.streak ? ` · best ${visit.best}` : ''}</span>
+        {peak && (
+          <span className="inline-flex items-center gap-2 border-l border-line/70 pl-4">
+            <span>Peak</span>
+            <RankBadge rank={{ tier: peak.tier, division: peak.division, radiant: peak.radiant }} art={art} size="sm"/>
+            {peak.when && <span className="text-[11px] text-ink-muted">({peak.when})</span>}
+          </span>
+        )}
+      </div>
     </div>
 
-    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_350px]">
       <div className="min-w-0 space-y-6">
         {source.phase === 'ready' && <SessionCoach rows={rows}/>}
         <section aria-label="Match history">
-          <h2 className="mb-3 text-[15px] font-semibold text-ink">Match history</h2>
+          <div className="mb-3 flex items-baseline justify-between">
+            <h2 className="font-display text-[16px] font-semibold text-ink">Match history</h2>
+            <span className="text-[11px] text-ink-muted">{grind.history.length} recorded games</span>
+          </div>
           <MatchHistory list={grind.history} art={art} onOpen={setReviewing}/>
         </section>
       </div>
       <aside className="space-y-4">
+        <RankCard rank={grind.rank} sample={source.phase === 'ready' && source.sample} art={art}/>
         <Rail title="Top agents" action={`${grind.agents.length} played`}><TopAgents agents={grind.agents} art={art}/></Rail>
         <Rail title="Maps"><MapList maps={grind.maps}/></Rail>
         <Rail title="This week" action={`resets in ${countdown}`}><MissionList missions={grind.missions}/></Rail>
@@ -168,8 +180,19 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
       </aside>
     </div>
 
-    <details className="tr-rail group">
-      <summary className="flex cursor-pointer list-none items-baseline justify-between text-[14px] font-semibold text-ink">Badges and agent mastery
+    <section className="tr-rail space-y-5" aria-label="Map pool breakdown">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <h2 className="font-display text-[15px] font-semibold text-ink">Map pool & best agents</h2>
+          <p className="mt-0.5 text-[11px] text-ink-muted">Win rate, score, and top-performing agent per map</p>
+        </div>
+        <span className="text-[11px] text-ink-muted">{grind.maps.length} maps played</span>
+      </div>
+      <MapPoolTable maps={grind.maps} art={art}/>
+    </section>
+
+    <details className="tr-rail group" open>
+      <summary className="flex cursor-pointer list-none items-baseline justify-between text-[15px] font-semibold text-ink">Badges and agent mastery
         <span className="text-[12px] font-normal text-ink-muted">{grind.badges.filter(b => b.tier).length} of {grind.badges.length} badges · <span className="group-open:hidden">show</span><span className="hidden group-open:inline">hide</span></span></summary>
       <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{grind.badges.map(b => <BadgeTile key={b.id} b={b}/>)}</div>
       <div className="mt-6"><AgentMasteryGrid agents={grind.agents} art={art}/></div>

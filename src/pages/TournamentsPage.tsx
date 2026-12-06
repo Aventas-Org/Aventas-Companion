@@ -212,9 +212,10 @@ export function TournamentsPage() {
   },[]);
 
   useEffect(()=>{
+    const request=listRequest;
     void refreshList();
     const timer=window.setInterval(()=>void refreshList(),60000);
-    return ()=>{++listRequest.current;window.clearInterval(timer);};
+    return ()=>{++request.current;window.clearInterval(timer);};
   },[refreshList,revision]);
 
   useEffect(()=>{

@@ -4,12 +4,15 @@ import { MatchFilter as MatchFilterTabs } from '../components/MatchFilter';
 import { MatchHistoryItem } from '../components/MatchHistoryItem';
 import { MatchDetailPanel } from '../components/MatchDetailPanel';
 import { DemoDataNotice } from '../components/DemoDataNotice';
+import { PageHeader, Signal } from '../components/WorkspaceUI';
+import { useValorantAssets } from '../hooks/useValorantAssets';
 import { getDemoMatches, getDemoMatchById } from '../services/matchData';
 import type { Match } from '../types/match';
 
 export function MatchHistoryPage() {
   const [filter, setFilter] = useState<MatchFilter>('all');
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
+  const art = useValorantAssets();
 
   const matches = getDemoMatches(filter);
   const selectedMatch: Match | undefined = selectedMatchId
@@ -31,22 +34,20 @@ export function MatchHistoryPage() {
   };
 
   return (
-    <div className="flex flex-1 flex-col gap-6 p-6">
-      {/* Header */}
-      <div>
-        <h2 className="text-2xl font-semibold tracking-tight text-ink">Match History</h2>
-        <p className="mt-1 text-sm text-ink-muted">
-          Explore a sample match history. Your actual website records are available under Live Tracker once authorized.
-        </p>
-      </div>
+    <div className="page-stage space-y-6">
+      <PageHeader
+        eyebrow="Match Archive"
+        title="Match History"
+        description="Explore a sample match history. Your actual website records are available under Live Tracker once authorized."
+        action={<Signal tone="warning">Sample data</Signal>}
+      />
 
-      {/* Demo data notice */}
       <DemoDataNotice />
 
       {/* Filters + count */}
-      <div className="flex flex-wrap items-center gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <MatchFilterTabs value={filter} onChange={handleFilterChange} />
-        <span className="text-sm text-ink-muted">
+        <span className="font-mono text-xs text-ink-muted">
           {matches.length} {matches.length === 1 ? 'match' : 'matches'}
         </span>
       </div>
@@ -62,15 +63,16 @@ export function MatchHistoryPage() {
               matches={matches}
               selectedId={selectedMatchId}
               onSelect={handleSelectMatch}
+              art={art}
             />
           </div>
 
           {/* Detail panel */}
           <div className="xl:col-span-1">
             {selectedMatch ? (
-              <MatchDetailPanel match={selectedMatch} onClose={handleClearSelection} />
+              <MatchDetailPanel match={selectedMatch} onClose={handleClearSelection} art={art} />
             ) : (
-              <div className="rounded-lg border border-line bg-panel p-6 text-center">
+              <div className="a-panel p-6 text-center">
                 <p className="text-sm text-ink-muted">Select a match to view details.</p>
               </div>
             )}

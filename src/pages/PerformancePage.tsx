@@ -6,8 +6,11 @@ import { MapHeatmap, type HeatMode } from '../components/MapHeatmap';
 import { SectionCard } from '../components/SectionCard';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { StatCard } from '../components/StatCard';
+import { PageHeader } from '../components/WorkspaceUI';
 import { useAnalysis } from '../hooks/useAnalysis';
+import { useValorantAssets } from '../hooks/useValorantAssets';
 import { collectFirstDuels, summarizeFirstDuels } from '../services/analysisStats';
+import { mapArt } from '../services/valorant-assets.mjs';
 
 type WindowId = 'history' | 'recent';
 
@@ -28,6 +31,7 @@ function pct(value: number | null): string {
 
 export function PerformancePage() {
   const { history, recent } = useAnalysis();
+  const art = useValorantAssets();
   const [windowId, setWindowId] = useState<WindowId>('history');
   const view = windowId === 'history' ? history : recent;
 
@@ -59,26 +63,25 @@ export function PerformancePage() {
     [allCells, activeMap],
   );
 
+  const activeMinimapUrl = mapArt(art, activeMap)?.minimap || null;
   const openingDuels = useMemo(() => summarizeFirstDuels(allCells), [allCells]);
   const eco = view.economy.breakdown.find((entry) => entry.buyType === 'eco') ?? null;
 
   return (
-    <div className="flex flex-1 flex-col gap-6 p-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-semibold tracking-tight text-ink">Round Analysis</h2>
-          <p className="mt-1 text-sm text-ink-muted">
-            Round-by-round context: where your opening duels happen, how your economy converts, and
-            how you hold up when you are outnumbered.
-          </p>
-        </div>
-        <SegmentedControl
-          ariaLabel="Analysis window"
-          value={windowId}
-          options={WINDOW_OPTIONS}
-          onChange={setWindowId}
-        />
-      </div>
+    <div className="page-stage space-y-6">
+      <PageHeader
+        eyebrow="Tactical Telemetry"
+        title="Round Analysis"
+        description="Round-by-round context: where your opening duels happen, how your economy converts, and how you hold up when you are outnumbered."
+        action={
+          <SegmentedControl
+            ariaLabel="Analysis window"
+            value={windowId}
+            options={WINDOW_OPTIONS}
+            onChange={setWindowId}
+          />
+        }
+      />
 
       <DemoDataNotice />
 
@@ -143,12 +146,17 @@ export function PerformancePage() {
                   ].join(' ')}
                 >
                   {entry.map}
-                  <span className="ml-2 text-ink-muted">{entry.cells.length}</span>
+                  <span className="ml-2 font-mono text-ink-muted">{entry.cells.length}</span>
                 </button>
               );
             })}
           </div>
-          <MapHeatmap map={activeMap} cells={activeCells} mode={heatMode} />
+          <MapHeatmap
+            map={activeMap}
+            cells={activeCells}
+            mode={heatMode}
+            minimapUrl={activeMinimapUrl}
+          />
         </SectionCard>
 
         <SectionCard
@@ -158,20 +166,45 @@ export function PerformancePage() {
           <div className="flex flex-col gap-2">
             {mapCells.map((entry) => {
               const rate = entry.summary.openingDuelWinRate ?? 0;
+              const isActive = entry.map === activeMap;
+              const banner = mapArt(art, entry.map)?.banner ?? null;
               return (
-                <div
+                <button
                   key={entry.map}
-                  className="flex items-center justify-between gap-3 rounded-md border border-line bg-panel px-3 py-2.5"
+                  type="button"
+                  onClick={() => setPinnedMap(entry.map)}
+                  aria-pressed={isActive}
+                  className={[
+                    'relative flex w-full items-center justify-between gap-3 overflow-hidden rounded-md border px-3 py-2.5 text-left transition-colors',
+                    'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60',
+                    isActive
+                      ? 'border-accent/50 bg-accent/10'
+                      : 'border-line bg-panel hover:border-ink-muted/40',
+                  ].join(' ')}
                 >
-                  <div>
-                    <p className="text-sm font-medium text-ink">{entry.map}</p>
+                  {banner && (
+                    <img
+                      src={banner}
+                      alt=""
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 right-0 h-full w-1/2 object-cover opacity-15"
+                      style={{
+                        WebkitMaskImage: 'linear-gradient(90deg, transparent 0, #000 75%)',
+                        maskImage: 'linear-gradient(90deg, transparent 0, #000 75%)',
+                      }}
+                      draggable={false}
+                      loading="lazy"
+                    />
+                  )}
+                  <div className="relative min-w-0">
+                    <p className="font-display text-sm font-semibold text-ink">{entry.map}</p>
                     <p className="text-[11px] text-ink-muted">
                       {entry.summary.firstBloods} bloods · {entry.summary.firstDeaths} deaths
                     </p>
                   </div>
-                  <div className="text-right">
+                  <div className="relative text-right">
                     <p
-                      className={`text-sm font-semibold ${
+                      className={`a-number text-sm ${
                         rate >= 55
                           ? 'text-emerald-300'
                           : rate >= 45
@@ -181,9 +214,9 @@ export function PerformancePage() {
                     >
                       {Math.round(rate)}%
                     </p>
-                    <p className="text-[11px] text-ink-muted">{entry.cells.length} duels</p>
+                    <p className="font-mono text-[11px] text-ink-muted">{entry.cells.length} duels</p>
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>

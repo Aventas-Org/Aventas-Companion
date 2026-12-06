@@ -5,6 +5,11 @@ import {
   PageHeader, SectionHeading, Signal, EmptyWorkspace, ErrorWorkspace,
   LoadingWorkspace, MetricGrid, WorkspaceTabs, formatMetric, formatStamp, asRecord, asArray,
 } from '../components/WorkspaceUI';
+import { useValorantAssets } from '../hooks/useValorantAssets';
+import { AgentFace, RankBadge } from '../components/ValorantGrind';
+import { mapArt } from '../services/valorant-assets.mjs';
+import type { AssetIndex } from '../services/valorant-assets.d.mts';
+import { readRank } from '../services/grind.mjs';
 
 type Tab = 'dashboard' | 'matches' | 'agents' | 'maps' | 'progress' | 'insights';
 type Outcome = 'all' | 'win' | 'loss';
@@ -80,7 +85,7 @@ function AccountLogin() {
   </div>;
 }
 
-function MatchList({ matches }: { matches: Game[] }) {
+function MatchList({ matches, art }: { matches: Game[]; art: AssetIndex | null }) {
   const [search,setSearch] = useState(''), [outcome,setOutcome] = useState<Outcome>('all');
   const filtered = useMemo(() => matches.filter(m=>{
     const term=search.trim().toLowerCase();
@@ -109,9 +114,23 @@ function MatchList({ matches }: { matches: Game[] }) {
         <thead><tr>{['RESULT','MAP / AGENT','QUEUE','PLAYED','K / D / A','ACS','HS%'].map(h=><th key={h}>{h}</th>)}</tr></thead>
         <tbody>{filtered.map((m,i)=>{
           const result=String(m.result||'').toLowerCase();
+          const mArt = mapArt(art, m.map);
           return <tr key={m.id||i}>
             <td><span className={'a-chip '+(result==='win'?'!text-emerald-400':result==='loss'?'!text-accent':'')}>{result==='win'?'VICTORY':result==='loss'?'DEFEAT':'UNRECORDED'}</span></td>
-            <td><p className="font-semibold text-ink">{m.map||'Unknown map'}</p><p className="mt-1 text-[11px] text-ink-muted">{m.agent||'Unknown agent'}</p></td>
+            <td>
+              <div className="flex items-center gap-3">
+                <AgentFace agent={m.agent || null} art={art} size={36}/>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <p className="truncate font-semibold text-ink">{m.map||'Unknown map'}</p>
+                    {mArt?.banner && (
+                      <img src={mArt.banner} alt="" className="hidden h-4 w-11 rounded-[3px] border border-line/70 object-cover opacity-80 sm:inline-block" draggable={false} loading="lazy"/>
+                    )}
+                  </div>
+                  <p className="mt-0.5 truncate text-[11px] text-ink-muted">{m.agent||'Unknown agent'}</p>
+                </div>
+              </div>
+            </td>
             <td className="text-ink-muted">{m.queue||'—'}</td>
             <td className="whitespace-nowrap text-ink-muted">{formatStamp(m.playedAt)}</td>
             <td className="whitespace-nowrap a-number text-[14px]">{[m.kills,m.deaths,m.assists].map(v=>formatMetric(v)).join(' / ')}</td>
@@ -124,7 +143,7 @@ function MatchList({ matches }: { matches: Game[] }) {
   </section>;
 }
 
-function Breakdown({ data, type }: { data: Ranked[]; type:'agent'|'map' }) {
+function Breakdown({ data, type, art }: { data: Ranked[]; type:'agent'|'map'; art: AssetIndex | null }) {
   const sorted=[...data].sort((a,b)=>(b.games||0)-(a.games||0));
   if(!sorted.length)return <EmptyWorkspace kicker="Performance breakdown" title={'No '+type+' records yet.'}
     detail="These performance breakdowns are computed by the Aventas website from verified match history. There is no local substitute for missing data."/>;
@@ -132,27 +151,38 @@ function Breakdown({ data, type }: { data: Ranked[]; type:'agent'|'map' }) {
     <div className="grid grid-cols-[1fr_80px_110px_80px] gap-3 border-b border-line px-5 py-3 text-[10px] font-semibold text-ink-muted sm:grid-cols-[1fr_100px_150px_90px_90px]">
       <span>{type==='agent'?'AGENT':'MAP'}</span><span>GAMES</span><span>WIN RATE</span><span>ACS</span><span className="hidden sm:inline">K/D</span>
     </div>
-    {sorted.map((entry,i)=> <div className="grid grid-cols-[1fr_80px_110px_80px] items-center gap-3 border-b border-line/60 px-5 py-4 last:border-0 sm:grid-cols-[1fr_100px_150px_90px_90px]" key={String(entry[type]||i)}>
-      <div className="flex min-w-0 items-center gap-3">
-        <span className="workspace-avatar !size-9">{String(entry[type]||'?').slice(0,1).toUpperCase()}</span>
-        <div className="min-w-0"><p className="truncate text-[12px] font-semibold text-ink">{entry[type]||'Unknown'}</p>
-          <p className="text-[10px] text-ink-muted">Recorded history</p></div>
-      </div>
-      <span className="a-number text-[15px]">{formatMetric(entry.games)}</span>
-      <div className="min-w-0"><p className="a-number text-[13px]">{formatMetric(entry.winRate,1,'%')}</p>
-        <div className="workspace-progress mt-2"><span style={{width:Math.max(0,Math.min(100,entry.winRate||0))+'%'}}/></div>
-      </div>
-      <span className="a-number text-[15px]">{formatMetric(entry.acs)}</span>
-      <span className="a-number hidden text-[15px] sm:inline">{formatMetric(entry.kd,2)}</span>
-    </div>)}
+    {sorted.map((entry,i)=> {
+      const mArt = type === 'map' ? mapArt(art, entry.map) : null;
+      return <div className="grid grid-cols-[1fr_80px_110px_80px] items-center gap-3 border-b border-line/60 px-5 py-4 last:border-0 sm:grid-cols-[1fr_100px_150px_90px_90px]" key={String(entry[type]||i)}>
+        <div className="flex min-w-0 items-center gap-3">
+          {type === 'agent' ? (
+            <AgentFace agent={entry.agent ?? null} art={art} size={36}/>
+          ) : mArt?.banner || mArt?.splash ? (
+            <span className="inline-flex h-9 w-14 shrink-0 overflow-hidden rounded-[7px] border border-line bg-app">
+              <img src={mArt.banner ?? mArt.splash ?? ''} alt="" className="h-full w-full object-cover" draggable={false} loading="lazy"/>
+            </span>
+          ) : (
+            <span className="workspace-avatar !size-9">{String(entry[type]||'?').slice(0,1).toUpperCase()}</span>
+          )}
+          <div className="min-w-0"><p className="truncate text-[12px] font-semibold text-ink">{entry[type]||'Unknown'}</p>
+            <p className="text-[10px] text-ink-muted">Recorded history</p></div>
+        </div>
+        <span className="a-number text-[15px]">{formatMetric(entry.games)}</span>
+        <div className="min-w-0"><p className="a-number text-[13px]">{formatMetric(entry.winRate,1,'%')}</p>
+          <div className="workspace-progress mt-2"><span style={{width:Math.max(0,Math.min(100,entry.winRate||0))+'%'}}/></div>
+        </div>
+        <span className="a-number text-[15px]">{formatMetric(entry.acs)}</span>
+        <span className="a-number hidden text-[15px] sm:inline">{formatMetric(entry.kd,2)}</span>
+      </div>;
+    })}
   </div>;
 }
 
-function TrackerContent({ tab, data, verified, onTab }: {
-  tab:Tab; data:Data; verified:boolean; onTab:(next:Tab)=>void;
+function TrackerContent({ tab, data, verified, art, onTab }: {
+  tab:Tab; data:Data; verified:boolean; art: AssetIndex | null; onTab:(next:Tab)=>void;
 }) {
-  if(tab==='matches')return <MatchList matches={asArray<Game>(data.matches)}/>;
-  if(tab==='agents'||tab==='maps')return <Breakdown data={asArray<Ranked>(data[tab])} type={tab==='agents'?'agent':'map'}/>;
+  if(tab==='matches')return <MatchList matches={asArray<Game>(data.matches)} art={art}/>;
+  if(tab==='agents'||tab==='maps')return <Breakdown data={asArray<Ranked>(data[tab])} type={tab==='agents'?'agent':'map'} art={art}/>;
   if(tab==='progress'){
     const compared=asRecord(data.comparison), current=asRecord(compared.current);
     const games=Number(current.games||0);
@@ -180,7 +210,44 @@ function TrackerContent({ tab, data, verified, onTab }: {
   }
   const stats=asRecord(data.statistics),rank=asRecord(asRecord(data.rank).current);
   const games=Number(stats.games||0);
+  const parsedRank = verified && games ? (readRank(data) ?? readRank(rank)) : null;
   return <div className="space-y-6">
+    <section className="workspace-panel relative overflow-hidden p-5 sm:p-6">
+      {parsedRank && <div className="pointer-events-none absolute -right-12 -top-12 size-44 rounded-full opacity-[.12]" style={{ background: `radial-gradient(circle, ${parsedRank.color}, transparent 70%)` }} aria-hidden="true"/>}
+      <div className="relative flex flex-wrap items-center justify-between gap-5">
+        <div>
+          <p className="a-eyebrow mb-2">COMPETITIVE RANK</p>
+          {parsedRank ? (
+            <RankBadge rank={parsedRank} art={art} size="lg" showRR/>
+          ) : (
+            <div className="flex items-center gap-3">
+              <RankBadge rank={null} art={art} size="md"/>
+              <div>
+                <p className="font-display text-[16px] font-semibold text-ink">
+                  {verified ? 'Unranked / awaiting calibration' : 'Riot link pending'}
+                </p>
+                <p className="text-[11px] text-ink-muted">
+                  {verified ? 'Play competitive matches to record your division and RR.' : 'Connect your Riot identity on the Aventas website.'}
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-6 text-[12px]">
+          <div>
+            <p className="a-eyebrow">SOURCE</p>
+            <p className="mt-1 font-medium text-ink">{verified ? 'Website-linked Riot data' : 'Riot link pending'}</p>
+          </div>
+          {parsedRank && (
+            <div>
+              <p className="a-eyebrow">RANK RATING</p>
+              <p className="a-number mt-1 text-[18px] text-ink">{parsedRank.radiant ? `${parsedRank.rr} RR` : `${parsedRank.rr} / 100 RR`}</p>
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+
     <MetricGrid values={[
       {label:'MATCHES RECORDED',value:formatMetric(stats.games),hint:'Website history'},
       {label:'WIN RATE',value:games?formatMetric(stats.winRate,1,'%'):'—',hint:'Recorded matches only',tone:'positive'},
@@ -188,19 +255,18 @@ function TrackerContent({ tab, data, verified, onTab }: {
       {label:'AVERAGE ACS',value:games?formatMetric(stats.acs):'—',hint:'Combat score'},
       {label:'HEADSHOT RATE',value:games?formatMetric(stats.headshotPercent,1,'%'):'—',hint:'Verified results'},
       {label:'AVERAGE ADR',value:games?formatMetric(stats.adr):'—',hint:'Damage per round'},
-      {label:'CURRENT RANK',value:verified&&games?String(rank.tier||'—'):'—',hint:verified?'Website-linked Riot data':'Riot link pending',tone:'accent'},
-      {label:'RANK RATING',value:verified&&games?formatMetric(rank.rr,0,' RR'):'—',hint:'Official server record'},
     ]}/>
     <div className="space-y-3">
       <SectionHeading title="Latest performances" detail="Recent match records returned by the authenticated website."
         trailing={<button type="button" onClick={()=>onTab('matches')} className="workspace-link">Open full archive ↗</button>}/>
-      <MatchList matches={asArray<Game>(data.recentMatches).slice(0,10)}/>
+      <MatchList matches={asArray<Game>(data.recentMatches).slice(0,10)} art={art}/>
     </div>
   </div>;
 }
 
 export function LiveTrackerPage() {
   const {phase, account, logout, refresh}=useAventasAccount();
+  const art = useValorantAssets();
   const [tab,setTab]=useState<Tab>('dashboard');
   const [revision,setRevision]=useState(0);
   const [view,setView]=useState<View>({phase:'loading',data:null,message:''});
@@ -213,8 +279,9 @@ export function LiveTrackerPage() {
     return ()=>window.clearInterval(timer);
   },[phase]);
 
+  const accountId=account?.id;
   useEffect(()=>{
-    if(phase!=='signed-in'||!account){
+    if(phase!=='signed-in'||!accountId){
       setView({phase:'loading',data:null,message:''});setProfile(null);setLastSync(null);return;
     }
     let cancelled=false;
@@ -234,10 +301,11 @@ export function LiveTrackerPage() {
       setView({phase:'error',data:null,message:'We could not retrieve this account view. Your records have not been replaced with sample data.'});
     });
     return ()=>{cancelled=true;};
-  },[phase,account?.id,tab,revision,refresh]);
+  },[phase,accountId,tab,revision,refresh]);
 
   const meta=asRecord(profile?.meta),player=asRecord(profile?.player);
   const verified=meta.hasRiotLink===true && meta.isDemo!==true;
+  const profileRank = verified ? readRank(profile) : null;
   return <div className="page-stage space-y-7">
     <PageHeader eyebrow="Aventas / Intelligence" title="Player intelligence."
       description="A private view of your competitive history, connected to the same account as Aventas tournaments."
@@ -261,8 +329,11 @@ export function LiveTrackerPage() {
               {lastSync&&' · Checked '+new Date(lastSync).toLocaleTimeString()}</p>
           </div>
         </div>
-        <div className="flex flex-col items-start gap-2 sm:items-end">
-          <Signal tone={verified?'live':'warning'}>{verified?'Riot identity linked':'Riot access pending'}</Signal>
+        <div className="flex flex-col items-start gap-2.5 sm:items-end">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {profileRank && <RankBadge rank={profileRank} art={art} size="sm" showRR/>}
+            <Signal tone={verified?'live':'warning'}>{verified?'Riot identity linked':'Riot access pending'}</Signal>
+          </div>
           <p className="max-w-[270px] text-[11px] leading-5 text-ink-muted sm:text-right">
             {verified?'Stats are loaded from your website account.':'Riot account approval is required for live match ingestion.'}
           </p>
@@ -275,7 +346,7 @@ export function LiveTrackerPage() {
       {view.phase==='loading'&&<LoadingWorkspace label="Fetching authenticated Aventas records…"/>}
       {view.phase==='error'&&<ErrorWorkspace detail={view.message} onRetry={()=>setRevision(n=>n+1)}/>}
       {view.phase==='ready'&&view.data&&
-        <TrackerContent tab={tab} data={view.data} verified={verified} onTab={setTab}/>}
+        <TrackerContent tab={tab} data={view.data} verified={verified} art={art} onTab={setTab}/>}
     </>}
   </div>;
 }

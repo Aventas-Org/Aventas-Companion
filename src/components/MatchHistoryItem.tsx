@@ -1,9 +1,13 @@
+import type { AssetIndex } from '../services/valorant-assets.d.mts';
+import { mapArt } from '../services/valorant-assets.mjs';
 import type { Match, MatchResult } from '../types/match';
+import { AgentFace } from './ValorantGrind';
 
 interface MatchHistoryItemProps {
   matches: Match[];
   selectedId: string | null;
   onSelect: (match: Match) => void;
+  art?: AssetIndex | null;
 }
 
 function formatDate(iso: string): string {
@@ -30,7 +34,7 @@ function ResultBadge({ result }: { result: MatchResult }) {
   return (
     <span
       className={[
-        'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold',
+        'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide',
         isVictory ? 'bg-emerald-500/15 text-emerald-300' : 'bg-red-500/15 text-red-300',
       ].join(' ')}
     >
@@ -39,15 +43,18 @@ function ResultBadge({ result }: { result: MatchResult }) {
   );
 }
 
-export function MatchHistoryItem({ matches, selectedId, onSelect }: MatchHistoryItemProps) {
+export function MatchHistoryItem({ matches, selectedId, onSelect, art = null }: MatchHistoryItemProps) {
   if (matches.length === 0) {
     return null;
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-2.5">
       {matches.map((match) => {
         const isSelected = match.id === selectedId;
+        const isVictory = match.result === 'victory';
+        const mapBanner = mapArt(art, match.map)?.banner ?? null;
+
         return (
           <button
             key={match.id}
@@ -55,35 +62,68 @@ export function MatchHistoryItem({ matches, selectedId, onSelect }: MatchHistory
             onClick={() => onSelect(match)}
             aria-pressed={isSelected}
             className={[
-              'flex w-full items-center justify-between gap-4 rounded-lg border p-4 text-left transition-colors',
+              'tr-match a-press relative flex w-full items-center justify-between gap-4 border p-3.5 text-left transition-colors',
               'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60',
+              isVictory ? 'is-win' : 'is-loss',
               isSelected
-                ? 'border-accent/50 bg-accent/[0.06]'
-                : 'border-line bg-panel hover:border-line hover:bg-panel',
+                ? 'border-accent/60 ring-1 ring-accent/40'
+                : 'border-line/80 hover:border-ink-muted/40',
             ].join(' ')}
           >
-            <div className="flex items-center gap-4">
-              <ResultBadge result={match.result} />
-              <div>
-                <p className="text-sm font-semibold text-ink">{match.map}</p>
-                <p className="text-xs text-ink-muted">{formatDate(match.date)}</p>
+            {mapBanner && (
+              <img
+                src={mapBanner}
+                alt=""
+                aria-hidden="true"
+                className="tr-match-map"
+                draggable={false}
+                loading="lazy"
+              />
+            )}
+
+            <div className="relative flex min-w-0 items-center gap-3.5">
+              <AgentFace agent={match.agent ?? null} art={art} size={40} />
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <ResultBadge result={match.result} />
+                  <p className="truncate font-display text-[15px] font-semibold text-ink">{match.map}</p>
+                  {match.agent && (
+                    <span className="hidden text-xs text-ink-muted sm:inline">· {match.agent}</span>
+                  )}
+                </div>
+                <p className="mt-0.5 truncate text-xs text-ink-muted">
+                  {match.mode ? `${match.mode} · ` : ''}
+                  {formatDate(match.date)}
+                </p>
               </div>
             </div>
-            <div className="flex items-center gap-6">
+
+            <div className="relative flex shrink-0 items-center gap-5 sm:gap-6">
               <div className="text-right">
-                <p className="text-sm font-semibold text-ink">{match.score}</p>
-                <p className="text-xs text-ink-muted">{kdRatio(match.kills, match.deaths)} K/D</p>
+                <p className="a-number text-sm text-ink">{match.score}</p>
+                <p className="font-mono text-[11px] text-ink-muted">
+                  {kdRatio(match.kills, match.deaths)} K/D
+                </p>
               </div>
+
               <div className="hidden text-right sm:block">
-                <p className="text-sm text-ink">
+                <p className="a-number text-sm text-ink">
                   <span className="text-emerald-400">{match.kills}</span>
-                  {' / '}
+                  <span className="text-ink-muted"> / </span>
                   <span className="text-red-400">{match.deaths}</span>
-                  {' / '}
+                  <span className="text-ink-muted"> / </span>
                   <span className="text-ink-muted">{match.assists}</span>
                 </p>
-                <p className="text-xs text-ink-muted">K / D / A</p>
+                <p className="text-[11px] text-ink-muted">K / D / A</p>
               </div>
+
+              {match.acs !== undefined && (
+                <div className="hidden text-right md:block">
+                  <p className="a-number text-sm text-ink">{match.acs}</p>
+                  <p className="text-[11px] text-ink-muted">ACS</p>
+                </div>
+              )}
+
               <svg
                 width="16"
                 height="16"

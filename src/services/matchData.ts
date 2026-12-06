@@ -1,4 +1,72 @@
-import type { Match, MatchFilter } from '../types/match';
+import type { Match, MatchFilter, MatchRoundBuyType, MatchRoundEvent } from '../types/match';
+
+/**
+ * Builds deterministic, realistic round-by-round events matching the final score
+ * and total kill count for a demo match.
+ */
+function buildRoundEvents(
+  wins: number,
+  losses: number,
+  totalKills: number,
+  clutchRounds: number[] = [],
+): MatchRoundEvent[] {
+  const totalRounds = wins + losses;
+  const events: MatchRoundEvent[] = [];
+  const clutchSet = new Set(clutchRounds);
+
+  let remainingWins = wins;
+  let remainingLosses = losses;
+  let remainingKills = totalKills;
+
+  for (let round = 1; round <= totalRounds; round += 1) {
+    const roundsLeft = totalRounds - round + 1;
+    // Alternate realistically while guaranteeing exact final win/loss counts
+    const shouldWin =
+      remainingWins > 0 &&
+      (remainingLosses === 0 || (round % 3 !== 0 && remainingWins / roundsLeft >= 0.4));
+
+    const outcome = shouldWin ? 'win' : 'loss';
+    if (outcome === 'win') {
+      remainingWins -= 1;
+    } else {
+      remainingLosses -= 1;
+    }
+
+    let buyType: MatchRoundBuyType = 'full';
+    if (round === 1 || round === 13) {
+      buyType = 'eco';
+    } else if (round === 2 || round === 14) {
+      buyType = events[round - 2]?.outcome === 'win' ? 'bonus' : 'force';
+    } else if (outcome === 'loss' && round % 4 === 0) {
+      buyType = 'eco';
+    } else if (round % 5 === 0) {
+      buyType = 'force';
+    }
+
+    const roundsAfterThis = totalRounds - round;
+    const avgNeeded = remainingKills / Math.max(1, roundsLeft);
+    let kills = 0;
+    if (remainingKills > 0) {
+      if (roundsAfterThis === 0) {
+        kills = Math.min(5, remainingKills);
+      } else if (outcome === 'win') {
+        kills = Math.min(4, Math.max(1, Math.round(avgNeeded + (round % 2 === 0 ? 1 : 0))));
+      } else {
+        kills = Math.min(2, Math.floor(avgNeeded));
+      }
+      kills = Math.min(kills, remainingKills);
+      remainingKills -= kills;
+    }
+
+    const event: MatchRoundEvent = { round, outcome, buyType, kills };
+    if (outcome === 'win' && clutchSet.has(round)) {
+      event.clutch = true;
+    }
+    events.push(event);
+  }
+
+  return events;
+}
 
 /**
  * Sample/demo match data used to demonstrate the Match History layout.
@@ -8,6 +76,27 @@ import type { Match, MatchFilter } from '../types/match';
  * later to replace this.
  */
 const DEMO_MATCHES: Match[] = [
+  {
+    id: 'demo-11',
+    result: 'victory',
+    score: '13 - 10',
+    map: 'Corrode',
+    date: '2026-10-10T21:00:00Z',
+    kills: 23,
+    deaths: 15,
+    assists: 8,
+    acs: 262,
+    agent: 'Clove',
+    mode: 'Competitive',
+    durationMinutes: 39,
+    headshotPercent: 29,
+    bodyshotPercent: 61,
+    legshotPercent: 10,
+    rrChange: 21,
+    topWeapon: 'Vandal',
+    multikills: { threeK: 3, fourK: 1, ace: 0 },
+    roundEvents: buildRoundEvents(13, 10, 23, [8, 19]),
+  },
   {
     id: 'demo-1',
     result: 'victory',
@@ -21,6 +110,13 @@ const DEMO_MATCHES: Match[] = [
     agent: 'Jett',
     mode: 'Competitive',
     durationMinutes: 38,
+    headshotPercent: 27,
+    bodyshotPercent: 63,
+    legshotPercent: 10,
+    rrChange: 19,
+    topWeapon: 'Operator',
+    multikills: { threeK: 2, fourK: 1, ace: 0 },
+    roundEvents: buildRoundEvents(13, 9, 24, [11]),
   },
   {
     id: 'demo-2',
@@ -35,6 +131,13 @@ const DEMO_MATCHES: Match[] = [
     agent: 'Killjoy',
     mode: 'Competitive',
     durationMinutes: 32,
+    headshotPercent: 19,
+    bodyshotPercent: 67,
+    legshotPercent: 14,
+    rrChange: -16,
+    topWeapon: 'Phantom',
+    multikills: { threeK: 1, fourK: 0, ace: 0 },
+    roundEvents: buildRoundEvents(9, 13, 11),
   },
   {
     id: 'demo-3',
@@ -49,6 +152,12 @@ const DEMO_MATCHES: Match[] = [
     agent: 'Omen',
     mode: 'Unrated',
     durationMinutes: 41,
+    headshotPercent: 24,
+    bodyshotPercent: 65,
+    legshotPercent: 11,
+    topWeapon: 'Phantom',
+    multikills: { threeK: 2, fourK: 0, ace: 0 },
+    roundEvents: buildRoundEvents(13, 11, 19, [16]),
   },
   {
     id: 'demo-4',
@@ -63,6 +172,13 @@ const DEMO_MATCHES: Match[] = [
     agent: 'Raze',
     mode: 'Competitive',
     durationMinutes: 28,
+    headshotPercent: 31,
+    bodyshotPercent: 60,
+    legshotPercent: 9,
+    rrChange: 25,
+    topWeapon: 'Vandal',
+    multikills: { threeK: 4, fourK: 1, ace: 1 },
+    roundEvents: buildRoundEvents(13, 6, 27, [7]),
   },
   {
     id: 'demo-5',
@@ -77,6 +193,13 @@ const DEMO_MATCHES: Match[] = [
     agent: 'Sage',
     mode: 'Competitive',
     durationMinutes: 35,
+    headshotPercent: 18,
+    bodyshotPercent: 66,
+    legshotPercent: 16,
+    rrChange: -19,
+    topWeapon: 'Spectre',
+    multikills: { threeK: 0, fourK: 0, ace: 0 },
+    roundEvents: buildRoundEvents(8, 13, 13),
   },
   {
     id: 'demo-6',
@@ -91,6 +214,12 @@ const DEMO_MATCHES: Match[] = [
     agent: 'Skye',
     mode: 'Unrated',
     durationMinutes: 40,
+    headshotPercent: 22,
+    bodyshotPercent: 64,
+    legshotPercent: 14,
+    topWeapon: 'Vandal',
+    multikills: { threeK: 1, fourK: 0, ace: 0 },
+    roundEvents: buildRoundEvents(11, 13, 15),
   },
   {
     id: 'demo-7',
@@ -105,6 +234,13 @@ const DEMO_MATCHES: Match[] = [
     agent: 'Reyna',
     mode: 'Competitive',
     durationMinutes: 36,
+    headshotPercent: 33,
+    bodyshotPercent: 59,
+    legshotPercent: 8,
+    rrChange: 20,
+    topWeapon: 'Vandal',
+    multikills: { threeK: 3, fourK: 1, ace: 0 },
+    roundEvents: buildRoundEvents(13, 10, 22, [21]),
   },
   {
     id: 'demo-8',
@@ -119,6 +255,12 @@ const DEMO_MATCHES: Match[] = [
     agent: 'Jett',
     mode: 'Unrated',
     durationMinutes: 33,
+    headshotPercent: 28,
+    bodyshotPercent: 62,
+    legshotPercent: 10,
+    topWeapon: 'Operator',
+    multikills: { threeK: 2, fourK: 0, ace: 0 },
+    roundEvents: buildRoundEvents(13, 8, 20),
   },
   {
     id: 'demo-9',
@@ -133,6 +275,13 @@ const DEMO_MATCHES: Match[] = [
     agent: 'Omen',
     mode: 'Competitive',
     durationMinutes: 37,
+    headshotPercent: 16,
+    bodyshotPercent: 68,
+    legshotPercent: 16,
+    rrChange: -18,
+    topWeapon: 'Phantom',
+    multikills: { threeK: 0, fourK: 0, ace: 0 },
+    roundEvents: buildRoundEvents(10, 13, 9),
   },
   {
     id: 'demo-10',
@@ -147,6 +296,13 @@ const DEMO_MATCHES: Match[] = [
     agent: 'Raze',
     mode: 'Competitive',
     durationMinutes: 44,
+    headshotPercent: 26,
+    bodyshotPercent: 64,
+    legshotPercent: 10,
+    rrChange: 17,
+    topWeapon: 'Vandal',
+    multikills: { threeK: 3, fourK: 0, ace: 0 },
+    roundEvents: buildRoundEvents(13, 12, 25, [25]),
   },
 ];
 

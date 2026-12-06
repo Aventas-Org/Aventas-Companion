@@ -86,4 +86,26 @@ describe('valorant layer', () => {
       assert.equal(new Set(ids).size, 4);
     }
   });
+
+  it('parses and progresses Diamond 1, 2, 3 and exposes rank helpers', async () => {
+    const { readRank, nextDivision, rankTierColor, formatRank } = await import('../src/services/grind.mjs');
+    const d1 = readRank({ tier: 'Diamond 1', rr: 42 });
+    const d2 = readRank({ player: { currentRank: 'Diamond 2' } });
+    const d3 = readRank({ tier: 'Diamond', division: 3, rr: 85 });
+    assert.equal(d1.tier, 'Diamond'); assert.equal(d1.division, 1); assert.equal(d1.rr, 42);
+    assert.equal(d2.tier, 'Diamond'); assert.equal(d2.division, 2);
+    assert.equal(d3.tier, 'Diamond'); assert.equal(d3.division, 3);
+    assert.equal(nextDivision(d1), 'Diamond 2');
+    assert.equal(nextDivision(d2), 'Diamond 3');
+    assert.equal(nextDivision(d3), 'Ascendant 1');
+    assert.equal(rankTierColor('Diamond 2'), '#C58CF0');
+    assert.equal(formatRank(d2), 'Diamond 2');
+    assert.equal(formatRank(null), 'Unranked');
+
+    const g = buildGrind([game(1, 'victory', { rrChange: 25 })], NOW, { tier: 'Diamond 2', rr: 70 });
+    assert.equal(g.rank.label, 'Diamond 2');
+    assert.equal(g.rank.next, 'Diamond 3');
+    assert.equal(g.rank.rrToNext, 30);
+    assert.equal(g.rank.winsToNext, 2);
+  });
 });

@@ -434,8 +434,52 @@ button { -webkit-tap-highlight-color: transparent; }
   .a-button-primary:hover:not(:disabled) { background: rgb(var(--color-ink) / .86); border-color: rgb(var(--color-ink) / .86); }
 }
 @layer components {
-  .tr-match { overflow: hidden; isolation: isolate; }
-  .tr-match-map { position: absolute; inset: 0 0 0 auto; width: 46%; height: 100%; object-fit: cover; z-index: -1; opacity: .16; pointer-events: none;
+  .tr-match { overflow: hidden; isolation: isolate; transition: transform 140ms var(--ease-out), border-color 160ms var(--ease-out), filter 160ms var(--ease-out); }
+  .tr-match-map { position: absolute; inset: 0 0 0 auto; width: 46%; height: 100%; object-fit: cover; z-index: -1; opacity: .16; pointer-events: none; transition: opacity 220ms var(--ease-out);
     -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 70%); mask-image: linear-gradient(90deg, transparent 0, #000 70%); }
   .tr-match:hover .tr-match-map { opacity: .26; }
+
+  /* Tactical rank badge, glow, and progression ladder */
+  .rank-badge {
+    border: 1px solid color-mix(in srgb, var(--rank-color, rgb(var(--color-line))) 30%, rgb(var(--color-line)));
+    background: linear-gradient(135deg, color-mix(in srgb, var(--rank-color, rgb(var(--color-panel))) 10%, rgb(var(--color-panel) / 0.85)), rgb(var(--color-panel) / 0.92));
+    transition: border-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
+  }
+  .rank-badge:hover {
+    border-color: color-mix(in srgb, var(--rank-color, rgb(var(--color-ink-muted))) 52%, rgb(var(--color-line)));
+    box-shadow: 0 4px 16px -8px color-mix(in srgb, var(--rank-color, transparent) 45%, transparent);
+  }
+  .rank-glow {
+    border-color: color-mix(in srgb, var(--rank-color, rgb(var(--color-line))) 35%, rgb(var(--color-line)));
+    box-shadow: 0 12px 32px -20px color-mix(in srgb, var(--rank-color, transparent) 50%, transparent);
+  }
+  .av-ladder-step {
+    display: inline-flex; align-items: center;
+    padding: 2px 7px; border-radius: 4px;
+    border: 1px solid rgb(var(--color-line) / 0.85);
+    background: rgb(var(--color-app) / 0.45);
+    color: rgb(var(--color-ink-muted));
+    font-family: var(--font-display); font-weight: 600; letter-spacing: -.01em;
+  }
+  .av-ladder-step.is-current {
+    background: color-mix(in srgb, var(--rank-color, rgb(var(--color-accent))) 14%, rgb(var(--color-panel)));
+  }
+
+  /* Consistent panel hover polish across all 12 theme presets */
+  .tr-rail { transition: border-color 160ms var(--ease-out); }
+  .tr-rail:hover { border-color: rgb(var(--color-ink-muted) / 0.28); }
+  .a-panel-interactive { transition: border-color 160ms var(--ease-out), transform 160ms var(--ease-out); }
+  .a-panel-interactive:hover { border-color: rgb(var(--color-ink-muted) / 0.42); }
 }
+
+/* Clean WebKit scrollbar styling matching theme variables */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--color-line) / 0.85);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover { background: rgb(var(--color-ink-muted) / 0.55); background-clip: content-box; }
+

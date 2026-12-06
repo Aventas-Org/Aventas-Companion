@@ -52,25 +52,41 @@ export const RANK_TIERS = [
  * Accepts "Gold 2", tier ids, `player.currentRank` and `rank.current`.
  */
 export function readRank(/** @type {unknown} */ input) {
-  if (!input || typeof input !== 'object') return null;
-  const r = /** @type {Record<string, any>} */ (input);
-  const src = r.player?.currentRank ?? r.currentRank ?? r.rank?.current ?? r.rank ?? r;
-  if (!src || typeof src !== 'object') return null;
-  let tierName = str(src.tier);
-  let division = num(src.division);
+  if (!input) return null;
+  let src = /** @type {any} */ (input);
+  if (typeof input === 'object') {
+    const r = /** @type {Record<string, any>} */ (input);
+    src = r.player?.currentRank ?? r.currentRank ?? r.rank?.current ?? r.rank ?? r;
+  }
+  if (!src) return null;
+  let tierName = typeof src === 'string' ? str(src) : typeof src === 'object' ? str(src.tier) : null;
+  let division = typeof src === 'object' ? num(src.division) : null;
   if (tierName && /\d$/.test(tierName)) { division = Number(tierName.slice(-1)); tierName = tierName.slice(0, -1).trim(); }
   const index = RANK_TIERS.findIndex(t => t.tier.toLowerCase() === (tierName ?? '').toLowerCase());
   if (index < 0) return null;
   const radiant = index === RANK_TIERS.length - 1;
   return { tier: RANK_TIERS[index].tier, index, color: RANK_TIERS[index].color,
-    division: radiant ? 1 : clamp(Math.round(division ?? 1), 1, 3), rr: clamp(Math.round(num(src.rr) ?? 0), 0, radiant ? 9999 : 99), radiant };
+    division: radiant ? 1 : clamp(Math.round(division ?? 1), 1, 3), rr: clamp(Math.round((typeof src === 'object' ? num(src.rr) : null) ?? 0), 0, radiant ? 9999 : 99), radiant };
 }
 
 /** @param {{ tier: string, index: number, division: number, radiant: boolean }} r */
-function nextDivision(r) {
+export function nextDivision(r) {
   if (r.radiant) return null;
   if (r.index === RANK_TIERS.length - 2) return r.division < 3 ? `Immortal ${r.division + 1}` : 'Radiant';
   return r.division < 3 ? `${r.tier} ${r.division + 1}` : `${RANK_TIERS[r.index + 1].tier} 1`;
+}
+
+/** @param {string|null|undefined} tier */
+export function rankTierColor(tier) {
+  const clean = (tier ?? '').replace(/\s*\d+$/, '').trim().toLowerCase();
+  return RANK_TIERS.find(t => t.tier.toLowerCase() === clean)?.color ?? '#8C8C8C';
+}
+
+/** @param {{ tier: string, division?: number, radiant?: boolean }|null|undefined} rank */
+export function formatRank(rank) {
+  if (!rank) return 'Unranked';
+  if (rank.radiant || /radiant/i.test(rank.tier)) return 'Radiant';
+  return rank.division ? `${rank.tier} ${rank.division}` : rank.tier;
 }
 
 /** Agent mastery: per-agent XP unlocks levels 1–10. */
