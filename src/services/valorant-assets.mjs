@@ -11,11 +11,13 @@
  */
 
 export const ASSET_CDN = 'https://media.valorant-api.com';
-const CACHE_KEY = 'aventas.valorant-assets.v2';
+const CACHE_KEY = 'aventas.valorant-assets.v3';
 const CACHE_MS = 7 * 86_400_000;
 
 /** @param {unknown} v */
 const s = (v) => (typeof v === 'string' && v ? v : null);
+/** @param {unknown} v */
+const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 /** @param {string|null|undefined} name */
 export const assetKey = (name) => (name ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 /** Only accept https URLs on the asset CDN, so a bad index can never point images elsewhere. */
@@ -25,21 +27,20 @@ const cdn = (/** @type {unknown} */ v) => {
 };
 
 /**
- * Builds a compact index from the raw `/v1/agents` and `/v1/competitivetiers` payloads.
- * @param {unknown} agentsPayload
- * @param {unknown} tiersPayload
- * @param {unknown} [mapsPayload] `/v1/maps`, optional
+ * Indexes playable agents from `/v1/agents` data.
+ * @param {unknown} list
  */
-export function buildAssetIndex(agentsPayload, tiersPayload, mapsPayload) {
-  /** @type {Record<string, { name: string, icon: string|null, small: string|null, portrait: string|null, background: string|null, gradient: string[], role: string|null, roleIcon: string|null }>} */
+export function indexAgents(list) {
+  /** @type {Record<string, { name: string, description: string|null, icon: string|null, small: string|null, portrait: string|null, background: string|null, gradient: string[], role: string|null, roleIcon: string|null, abilities: Array<{ slot: string, displayName: string, description: string, icon: string|null }> }>} */
   const agents = {};
-  const agentRows = /** @type {any} */ (agentsPayload)?.data;
+  const agentRows = Array.isArray(list) ? list : /** @type {any} */ (list)?.data;
   if (Array.isArray(agentRows))
     for (const a of agentRows) {
       const name = s(a?.displayName);
       if (!name || a?.isPlayableCharacter === false) continue;
       agents[assetKey(name)] = {
         name,
+        description: s(a.description),
         icon: cdn(a.displayIcon),
         small: cdn(a.displayIconSmall),
         portrait: cdn(a.fullPortrait ?? a.fullPortraitV2),
@@ -53,8 +54,73 @@ export function buildAssetIndex(agentsPayload, tiersPayload, mapsPayload) {
           : [],
         role: s(a.role?.displayName),
         roleIcon: cdn(a.role?.displayIcon),
+        abilities: Array.isArray(a.abilities)
+          ? a.abilities
+              .filter(
+                (/** @type {unknown} */ ab) =>
+                  ab && typeof ab === 'object' && s(/** @type {any} */ (ab).displayName),
+              )
+              .map((/** @type {any} */ ab) => ({
+                slot: s(ab.slot) ?? '',
+                displayName: /** @type {string} */ (s(ab.displayName)),
+                description: s(ab.description) ?? '',
+                icon: cdn(ab.displayIcon ?? ab.icon),
+              }))
+          : [],
       };
     }
+  return agents;
+}
+
+/**
+ * Indexes weapons from `/v1/weapons` data.
+ * @param {unknown} list
+ */
+export function indexWeapons(list) {
+  /** @type {Record<string, { name: string, icon: string|null, killStreamIcon: string|null, category: string|null, cost: number, fireRate: number|null, magazineSize: number|null, reloadTimeSeconds: number|null, firstBulletAccuracy: number|null, damageRanges: Array<{ rangeStartMeters: number, rangeEndMeters: number, headDamage: number, bodyDamage: number, legDamage: number }> }>} */
+  const weapons = {};
+  const weaponRows = Array.isArray(list) ? list : /** @type {any} */ (list)?.data;
+  if (Array.isArray(weaponRows))
+    for (const w of weaponRows) {
+      const name = s(w?.displayName);
+      if (!name) continue;
+      const rawCategory = s(w.category);
+      const stats = w.weaponStats;
+      weapons[assetKey(name)] = {
+        name,
+        icon: cdn(w.displayIcon),
+        killStreamIcon: cdn(w.killStreamIcon),
+        category: rawCategory ? rawCategory.replace(/^EEquippableCategory::/, '') : null,
+        cost: num(w.shopData?.cost) ?? 0,
+        fireRate: num(stats?.fireRate),
+        magazineSize: num(stats?.magazineSize),
+        reloadTimeSeconds: num(stats?.reloadTimeSeconds),
+        firstBulletAccuracy: num(stats?.firstBulletAccuracy),
+        damageRanges: Array.isArray(stats?.damageRanges)
+          ? stats.damageRanges
+              .filter((/** @type {unknown} */ r) => r && typeof r === 'object')
+              .map((/** @type {any} */ r) => ({
+                rangeStartMeters: num(r.rangeStartMeters) ?? 0,
+                rangeEndMeters: num(r.rangeEndMeters) ?? 0,
+                headDamage: num(r.headDamage) ?? 0,
+                bodyDamage: num(r.bodyDamage) ?? 0,
+                legDamage: num(r.legDamage) ?? 0,
+              }))
+          : [],
+      };
+    }
+  return weapons;
+}
+
+/**
+ * Builds a compact index from `/v1/agents`, `/v1/competitivetiers`, `/v1/maps`, and `/v1/weapons` payloads.
+ * @param {unknown} agentsPayload
+ * @param {unknown} tiersPayload
+ * @param {unknown} [mapsPayload] `/v1/maps`, optional
+ * @param {unknown} [weaponsPayload] `/v1/weapons`, optional
+ */
+export function buildAssetIndex(agentsPayload, tiersPayload, mapsPayload, weaponsPayload) {
+  const agents = indexAgents(agentsPayload);
   /** @type {Record<string, { name: string, icon: string|null, color: string|null }>} */
   const tiers = {};
   const episodes = /** @type {any} */ (tiersPayload)?.data;
@@ -85,7 +151,8 @@ export function buildAssetIndex(agentsPayload, tiersPayload, mapsPayload) {
         callouts: Array.isArray(m.callouts) ? m.callouts : [],
       };
     }
-  return { agents, tiers, maps, fetchedAt: 0 };
+  const weapons = indexWeapons(weaponsPayload);
+  return { agents, tiers, maps, weapons, fetchedAt: 0 };
 }
 
 /** @typedef {ReturnType<typeof buildAssetIndex>} AssetIndex */
@@ -110,6 +177,11 @@ export function mapArt(index, map) {
   return index?.maps?.[assetKey(map)] ?? null;
 }
 
+/** @param {AssetIndex|null} index @param {string|null|undefined} name */
+export function weaponArt(index, name) {
+  return index?.weapons?.[assetKey(name)] ?? null;
+}
+
 /** @param {AssetIndex|null} index @param {string} role */
 export function roleArt(index, role) {
   if (!index) return null;
@@ -119,7 +191,7 @@ export function roleArt(index, role) {
 
 /**
  * Loads the index with a week-long localStorage cache.
- * @param {(path: '/v1/agents' | '/v1/competitivetiers' | '/v1/maps') => Promise<unknown>} fetchJson
+ * @param {(path: '/v1/agents' | '/v1/competitivetiers' | '/v1/maps' | '/v1/weapons') => Promise<unknown>} fetchJson
  * @param {number} now
  * @returns {Promise<AssetIndex|null>}
  */
@@ -134,12 +206,13 @@ export async function loadAssetIndex(fetchJson, now) {
   if (cached && now - cached.fetchedAt < CACHE_MS && Object.keys(cached.agents ?? {}).length)
     return cached;
   try {
-    const [agents, tiers, maps] = await Promise.all([
+    const [agents, tiers, maps, weapons] = await Promise.all([
       fetchJson('/v1/agents'),
       fetchJson('/v1/competitivetiers'),
       fetchJson('/v1/maps').catch(() => null),
+      fetchJson('/v1/weapons').catch(() => null),
     ]);
-    const index = { ...buildAssetIndex(agents, tiers, maps), fetchedAt: now };
+    const index = { ...buildAssetIndex(agents, tiers, maps, weapons), fetchedAt: now };
     if (!Object.keys(index.agents).length) return cached;
     try {
       globalThis.localStorage?.setItem(CACHE_KEY, JSON.stringify(index));

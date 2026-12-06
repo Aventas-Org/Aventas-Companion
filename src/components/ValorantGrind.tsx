@@ -7,7 +7,7 @@ import type {
   RoleSplit,
 } from '../services/grind.d.mts';
 import { RANK_TIERS } from '../services/grind.mjs';
-import { agentArt, rankArt, roleArt } from '../services/valorant-assets.mjs';
+import { agentArt, rankArt, roleArt, weaponArt } from '../services/valorant-assets.mjs';
 import type { AssetIndex } from '../services/valorant-assets.d.mts';
 
 /** Official role icon when the asset index is loaded, original glyph otherwise. */
@@ -64,6 +64,72 @@ export function AgentFace({
         <span className="font-display text-[12px] font-semibold text-ink-muted">
           {(agent ?? '?').slice(0, 1)}
         </span>
+      )}
+    </span>
+  );
+}
+
+/** Weapon killstream/display silhouette with an offline tactical badge fallback. */
+export function WeaponArt({
+  name,
+  art,
+  size = 'md',
+  className = '',
+}: {
+  name: string | null | undefined;
+  art: AssetIndex | null;
+  size?: 'sm' | 'md';
+  className?: string;
+}) {
+  const w = weaponArt(art, name);
+  const icon = w?.killStreamIcon || w?.icon || null;
+  const isKillStream = Boolean(w?.killStreamIcon);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [icon]);
+
+  const dims = size === 'sm' ? 'h-5 w-12' : 'h-7 w-16';
+
+  return (
+    <span
+      className={[
+        'inline-flex shrink-0 items-center justify-center overflow-hidden rounded border border-line/60 bg-app/50 px-1.5',
+        dims,
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
+      {icon && !failed ? (
+        <img
+          src={icon}
+          alt={w?.name ?? name ?? ''}
+          className={[
+            'max-h-full max-w-full object-contain opacity-90',
+            isKillStream ? 'role-mark-img' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          draggable={false}
+          loading="lazy"
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <svg
+          viewBox="0 0 48 20"
+          className="h-3.5 w-full text-ink-muted/75"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M4 11h26l4-3h9v3h-4v3h-7l-3 3h-5l1-3H14l-3 4H7l2-4H4z" />
+          <path d="M18 8V6h6v2" />
+        </svg>
       )}
     </span>
   );

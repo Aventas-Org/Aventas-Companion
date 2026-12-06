@@ -31,6 +31,7 @@ const PAGES = [
   'Gaming Utilities',
   'Riot ID Preview',
   'Statistics',
+  'Arsenal & Codex',
   'Settings',
 ];
 

@@ -46,6 +46,7 @@ const InsightsPage = lazy(() =>
   import('./pages/InsightsPage').then((m) => ({ default: m.InsightsPage })),
 );
 const GrindPage = lazy(() => import('./pages/GrindPage').then((m) => ({ default: m.GrindPage })));
+const CodexPage = lazy(() => import('./pages/CodexPage').then((m) => ({ default: m.CodexPage })));
 const SettingsPage = lazy(() =>
   import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
 );
@@ -59,6 +60,7 @@ const PAGES: Record<NavId, ComponentType<PageProps>> = {
   overview: OverviewPage,
   live: LiveTrackerPage,
   grind: GrindPage,
+  codex: CodexPage,
   directory: PlayerDirectoryPage,
   performance: PerformancePage,
   benchmark: BenchmarkPage,
