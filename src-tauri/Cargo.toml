@@ -4,8 +4,8 @@ version = "0.1.0"
 description = "Aventas Desktop Companion"
 authors = ["Aventas"]
 edition = "2021"
-license = ""
-repository = ""
+license = "LicenseRef-Proprietary"
+repository = "https://github.com/Aventas-Org/Aventas-Companion"
 rust-version = "1.77"
 
 [dependencies]

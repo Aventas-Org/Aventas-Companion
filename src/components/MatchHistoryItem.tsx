@@ -43,7 +43,12 @@ function ResultBadge({ result }: { result: MatchResult }) {
   );
 }
 
-export function MatchHistoryItem({ matches, selectedId, onSelect, art = null }: MatchHistoryItemProps) {
+export function MatchHistoryItem({
+  matches,
+  selectedId,
+  onSelect,
+  art = null,
+}: MatchHistoryItemProps) {
   if (matches.length === 0) {
     return null;
   }
@@ -86,7 +91,9 @@ export function MatchHistoryItem({ matches, selectedId, onSelect, art = null }: 
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <ResultBadge result={match.result} />
-                  <p className="truncate font-display text-[15px] font-semibold text-ink">{match.map}</p>
+                  <p className="truncate font-display text-[15px] font-semibold text-ink">
+                    {match.map}
+                  </p>
                   {match.agent && (
                     <span className="hidden text-xs text-ink-muted sm:inline">· {match.agent}</span>
                   )}

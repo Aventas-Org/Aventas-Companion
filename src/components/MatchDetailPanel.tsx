@@ -49,7 +49,9 @@ function ResultBadge({ result }: { result: MatchResult }) {
 function StatRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between border-b border-line/70 py-2.5 last:border-b-0 last:pb-0">
-      <span className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">{label}</span>
+      <span className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
+        {label}
+      </span>
       <span className="font-mono text-xs text-ink">{value}</span>
     </div>
   );
@@ -105,7 +107,9 @@ export function MatchDetailPanel({ match, onClose, art = null }: MatchDetailPane
                 </span>
               )}
             </div>
-            <h3 className="font-display text-xl font-semibold tracking-tight text-ink">{match.map}</h3>
+            <h3 className="font-display text-xl font-semibold tracking-tight text-ink">
+              {match.map}
+            </h3>
           </div>
           <button
             type="button"
@@ -162,16 +166,22 @@ export function MatchDetailPanel({ match, onClose, art = null }: MatchDetailPane
           </div>
           <div className="text-center">
             <p className="a-number text-lg text-loss">{match.deaths}</p>
-            <p className="text-[10px] font-medium uppercase tracking-wider text-ink-muted">Deaths</p>
+            <p className="text-[10px] font-medium uppercase tracking-wider text-ink-muted">
+              Deaths
+            </p>
           </div>
           <div className="text-center">
             <p className="a-number text-lg text-ink">{match.assists}</p>
-            <p className="text-[10px] font-medium uppercase tracking-wider text-ink-muted">Assists</p>
+            <p className="text-[10px] font-medium uppercase tracking-wider text-ink-muted">
+              Assists
+            </p>
           </div>
         </div>
 
         <div className="mt-4 flex items-center justify-between rounded-lg border border-line/60 bg-app/40 px-3.5 py-2.5">
-          <span className="text-xs font-medium uppercase tracking-wider text-ink-muted">K/D Ratio</span>
+          <span className="text-xs font-medium uppercase tracking-wider text-ink-muted">
+            K/D Ratio
+          </span>
           <span className="a-number text-xl text-accent">{ratio.toFixed(2)}</span>
         </div>
 
@@ -244,7 +254,9 @@ export function MatchDetailPanel({ match, onClose, art = null }: MatchDetailPane
               );
             })()
           ) : (
-            <p className="text-[11px] text-ink-muted">Hit distribution unavailable for this match.</p>
+            <p className="text-[11px] text-ink-muted">
+              Hit distribution unavailable for this match.
+            </p>
           )}
         </div>
 

@@ -469,6 +469,52 @@ export function SettingsPage() {
                   />
                 </div>
               </SectionCard>
+
+              <SectionCard
+                title="About, privacy & legal"
+                subtitle="How Aventas Companion handles local data, support, and Riot Games IP."
+              >
+                <div className="space-y-4 text-[12px] leading-6 text-ink-muted">
+                  <div>
+                    <p className="text-[12px] font-semibold text-ink">Privacy & local storage</p>
+                    <p className="mt-1">
+                      Preferences, theme presets, practice check-ins, and cached VALORANT artwork
+                      metadata from <code className="text-ink">valorant-api.com</code> are stored
+                      locally in browser <code className="text-ink">localStorage</code>. Your
+                      Aventas session bearer token is held only in native app memory, never written
+                      to disk, and cleared on sign-out or restart. Official account and match data
+                      are fetched over HTTPS from{' '}
+                      <code className="text-ink">aventasgaming.com</code>.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap gap-4 border-t border-line/70 pt-3">
+                    <a
+                      href="https://github.com/Aventas-Org/Aventas-Companion/issues"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-medium text-accent hover:underline"
+                    >
+                      Report an issue on GitHub ↗
+                    </a>
+                    <a
+                      href="https://aventasgaming.com/privacy"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-medium text-accent hover:underline"
+                    >
+                      Privacy policy ↗
+                    </a>
+                  </div>
+
+                  <p className="border-t border-line/70 pt-3 text-[11px] leading-5 text-ink-muted">
+                    Aventas Companion isn&apos;t endorsed by Riot Games and doesn&apos;t reflect the
+                    views or opinions of Riot Games or anyone officially involved in producing or
+                    managing Riot Games properties. Riot Games, and all associated properties are
+                    trademarks or registered trademarks of Riot Games, Inc.
+                  </p>
+                </div>
+              </SectionCard>
             </>
           )}
 
@@ -525,7 +571,8 @@ export function SettingsPage() {
                   <div className="min-w-0">
                     <p className="text-[13px] font-medium text-ink">Clear VALORANT asset cache</p>
                     <p className="mt-1 text-[11px] text-ink-muted">
-                      Removes the cached agent, map, and rank icon index so it refreshes on next load.
+                      Removes the cached agent, map, and rank icon index so it refreshes on next
+                      load.
                     </p>
                   </div>
                   <button type="button" onClick={handleClearAssetCache} className="a-button">
@@ -569,7 +616,10 @@ export function SettingsPage() {
                 </div>
 
                 {advancedStatus && (
-                  <p role="status" className="rounded-md border border-info/30 bg-info/10 px-3 py-2 text-xs text-info">
+                  <p
+                    role="status"
+                    className="rounded-md border border-info/30 bg-info/10 px-3 py-2 text-xs text-info"
+                  >
                     {advancedStatus}
                   </p>
                 )}
@@ -581,4 +631,3 @@ export function SettingsPage() {
     </div>
   );
 }
-

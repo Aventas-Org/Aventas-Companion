@@ -85,4 +85,3 @@ export interface Match {
 
 /** Alias for Match used in tracker/summary contexts. */
 export type MatchRecord = Match;
-

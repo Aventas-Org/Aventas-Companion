@@ -29,9 +29,7 @@ export function TrendChart({
   formatValue,
   baseline,
 }: TrendChartProps) {
-  const validPoints = points.filter(
-    (p) => typeof p.value === 'number' && Number.isFinite(p.value),
-  );
+  const validPoints = points.filter((p) => typeof p.value === 'number' && Number.isFinite(p.value));
 
   if (validPoints.length === 0) {
     return (
