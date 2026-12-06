@@ -18,6 +18,7 @@ import { PerformancePage } from './pages/PerformancePage';
 import { BenchmarkPage } from './pages/BenchmarkPage';
 import { InsightsPage } from './pages/InsightsPage';
 import { GrindPage } from './pages/GrindPage';
+import { CodexPage } from './pages/CodexPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { LiveStrip, useLiveGame } from './platform/LiveGame';
 import { applyCloseToTray, storedPref } from './platform/desktopPrefs';
@@ -35,6 +36,7 @@ const PAGES: Record<NavId, ComponentType<PageProps>> = {
   overview: OverviewPage,
   live: LiveTrackerPage,
   grind: GrindPage,
+  codex: CodexPage,
   directory: PlayerDirectoryPage,
   performance: PerformancePage,
   benchmark: BenchmarkPage,
