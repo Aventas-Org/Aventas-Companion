@@ -63,7 +63,7 @@ after(async () => {
   server?.close();
 });
 
-async function openApp({ onboarded = true } = {}) {
+async function openApp({ onboarded = true, discord = false } = {}) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
   const errors = [];
@@ -74,6 +74,35 @@ async function openApp({ onboarded = true } = {}) {
     (route) => route.abort(),
   );
   if (onboarded) await page.addInitScript(() => localStorage.setItem('aventas.onboarded', '1'));
+  if (discord)
+    await page.addInitScript(() => {
+      const config = { enabled: true, applicationId: '1538783794142904410' };
+      window.__presenceSaves = [];
+      window.__TAURI_INTERNALS__ = {
+        metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main' } },
+        transformCallback: () => 1,
+        unregisterCallback: () => {},
+        invoke: async (command, args) => {
+          const snapshot = () => ({
+            config: { ...config },
+            status: config.enabled ? 'connected' : 'disabled',
+            details: config.enabled ? 'Swiftplay · Split' : null,
+            description: config.enabled ? 'In match · Jett · 3 – 2' : null,
+          });
+          if (command === 'discord_presence_status') return snapshot();
+          if (command === 'set_discord_presence') {
+            Object.assign(config, args.config);
+            window.__presenceSaves.push({ ...config });
+            return snapshot();
+          }
+          if (command === 'live_game_state')
+            return { phase: 'offline', map: null, queue: null, allyScore: null, enemyScore: null };
+          if (command === 'plugin:app|version') return '0.2.0';
+          if (command.includes('listen')) return 1;
+          throw new Error('Unavailable in smoke test');
+        },
+      };
+    });
   await page.goto(origin);
   await page.locator('.app-shell').waitFor();
   return { page, errors };
@@ -130,3 +159,22 @@ for (const name of PAGES) {
     await page.context().close();
   });
 }
+
+test('Discord settings display live activity and apply privacy toggle', async () => {
+  const { page, errors } = await openApp({ discord: true });
+  await page.keyboard.press('Control+k');
+  await page.keyboard.type('Settings');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'General', exact: true }).click();
+  await page.getByText('Connected to Discord', { exact: true }).waitFor();
+  assert.equal(await page.getByText('Swiftplay · Split').count(), 1);
+  const toggle = page.getByRole('checkbox', { name: 'Show my game on Discord' });
+  assert.equal(await toggle.isChecked(), true);
+  await toggle.uncheck();
+  await page.getByText('Activity sharing is off', { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => window.__presenceSaves.at(-1).enabled), false);
+  assert.equal(await page.getByText('Swiftplay · Split').count(), 0);
+  assert.deepEqual(await seriousViolations(page), []);
+  assert.deepEqual(errors, []);
+  await page.context().close();
+});

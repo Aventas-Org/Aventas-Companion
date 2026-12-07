@@ -5,6 +5,9 @@ export interface LiveGame {
   queue: string | null;
   allyScore: number | null;
   enemyScore: number | null;
+  agent?: string | null;
+  provisioningFlow?: string | null;
+  matchmaking?: boolean;
 }
 export function matchJustEnded(previous: string | null, next: string): boolean;
 export function newestMatch(rows: unknown): GrindMatch | null;

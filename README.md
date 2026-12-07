@@ -110,3 +110,7 @@ Track outstanding work in [GitHub Issues](https://github.com/Aventas-Org/Aventas
 ## Legal
 
 Aventas Companion isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
+
+### Discord activity
+
+Companion can share your current VALORANT map, mode, phase, team score and available own-agent details with Discord desktop while running in the system tray. Control sharing under **Settings → General → Discord activity**. See [setup, acceptance checks and source limitations](docs/discord-presence.md).

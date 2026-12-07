@@ -146,6 +146,7 @@ export function LiveStrip({ game }: { game: LiveGame | null }) {
           · {part}
         </span>
       ))}
+      {game.agent && <span className="text-ink-muted">· {game.agent}</span>}
       {score && (
         <span className="tr-num ml-1 text-ink">
           <span className={game.allyScore! >= game.enemyScore! ? 'text-win' : 'text-loss'}>
