@@ -19,6 +19,15 @@ for source in release-assets/bundle/nsis/*.exe release-assets/bundle/msi/*.msi; 
   assets+=("$asset")
 done
 
+# Stable releases also carry the setup under a fixed name, so the website can
+# link to releases/latest/download/Aventas-Companion-Setup.exe for every version.
+if [[ $PRERELEASE != true ]]; then
+  setups=(release-assets/bundle/nsis/*-setup.exe)
+  (( ${#setups[@]} == 1 )) || fail "Expected one NSIS setup, found ${#setups[@]}."
+  cp "${setups[0]}" release-assets/Aventas-Companion-Setup.exe
+  assets+=(release-assets/Aventas-Companion-Setup.exe)
+fi
+
 # The in-app updater reads latest.json from the newest non-prerelease, so
 # publish it whenever the installer carries an updater signature.
 shopt -u failglob

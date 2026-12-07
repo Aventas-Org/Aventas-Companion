@@ -75,6 +75,7 @@ Running only `npm run dev` does not provide the native API and process detector.
 ## Documentation and support
 
 - [Getting Started Guide](docs/getting-started.md) — guest mode, Practice lab, connecting your Aventas account, Live Tracker, and Overlay.
+- [Releasing](docs/releasing.md) — release steps, including the Microsoft submission that shortens the SmartScreen warning.
 - [Troubleshooting Guide](docs/troubleshooting.md) — SmartScreen, WebView2 runtime, Riot RSO pending status, session persistence, VALORANT process detection, and offline behavior.
 - [Security Policy](SECURITY.md) — how to report vulnerabilities responsibly without exposing tokens or secrets.
 - [GitHub Issues](https://github.com/Aventas-Org/Aventas-Companion/issues) — report bugs or request features.
