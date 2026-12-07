@@ -31,8 +31,11 @@ fi
 # The in-app updater reads latest.json from the newest non-prerelease, so
 # publish it whenever the installer carries an updater signature.
 shopt -u failglob
+shopt -s nullglob
 signatures=(release-assets/bundle/nsis/*.exe.sig)
+shopt -u nullglob
 shopt -s failglob
+(( ${#signatures[@]} > 0 )) || echo "::warning::No updater signature; latest.json is not published, so the in-app updater will not see this release." 
 if (( ${#signatures[@]} == 1 )); then
   installer=${signatures[0]%.sig}
   installer_name=${installer##*/}
