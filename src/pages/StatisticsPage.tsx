@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { DemoDataNotice } from '../components/DemoDataNotice';
 import { SegmentedControl } from '../components/SegmentedControl';
-import { StatCard } from '../components/StatCard';
 import { TrendChart } from '../components/TrendChart';
 import { AgentFace, WeaponArt } from '../components/ValorantGrind';
 import { PageHeader } from '../components/WorkspaceUI';
@@ -32,6 +31,31 @@ const TREND_SUBTITLES: Record<TrendMetric, string> = {
   kd: 'Kill/death ratio per match over recent games.',
   rr: 'Ranked rating delta per match relative to 0 RR.',
 };
+
+function StatTile({
+  label,
+  value,
+  helper,
+  tone = 'default',
+}: {
+  label: string;
+  value: string;
+  helper: string;
+  tone?: 'default' | 'accent' | 'win';
+}) {
+  const valueTone = tone === 'win' ? 'text-win' : tone === 'accent' ? 'text-accent' : 'text-ink';
+  return (
+    <div className="rounded-[10px] border border-white/[0.07] bg-panel px-4 py-3.5">
+      <p className="av-eyebrow">{label}</p>
+      <p
+        className={`mt-2 font-display text-2xl font-semibold leading-none tabular-nums ${valueTone}`}
+      >
+        {value}
+      </p>
+      <p className="mt-2 text-xs leading-none text-ink-muted">{helper}</p>
+    </div>
+  );
+}
 
 export function StatisticsPage() {
   const art = useValorantAssets();
@@ -70,7 +94,7 @@ export function StatisticsPage() {
   };
 
   return (
-    <div className="page-stage space-y-7">
+    <div className="page-stage space-y-5">
       <PageHeader
         eyebrow="Aventas / Analytics"
         title="Statistics"
@@ -79,17 +103,17 @@ export function StatisticsPage() {
 
       <DemoDataNotice />
 
-      {/* Filter bar */}
+      {/* Unified Filter Bar */}
       <section
         aria-label="Match filters"
-        className="workspace-panel flex flex-wrap items-center justify-between gap-3 p-4"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-white/[0.07] bg-panel px-4 py-3"
       >
         <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2 text-xs text-ink-muted">
-            <span className="a-eyebrow">Agent</span>
+            <span className="av-eyebrow">Agent</span>
             <select
               aria-label="Filter by agent"
-              className="a-input !min-h-[35px] !w-auto !py-1.5"
+              className="rounded-[7px] border border-white/[0.08] bg-[#090D14]/80 px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
               value={agent}
               onChange={(e) => setAgent(e.target.value)}
             >
@@ -103,10 +127,10 @@ export function StatisticsPage() {
           </label>
 
           <label className="flex items-center gap-2 text-xs text-ink-muted">
-            <span className="a-eyebrow">Map</span>
+            <span className="av-eyebrow">Map</span>
             <select
               aria-label="Filter by map"
-              className="a-input !min-h-[35px] !w-auto !py-1.5"
+              className="rounded-[7px] border border-white/[0.08] bg-[#090D14]/80 px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
               value={map}
               onChange={(e) => setMap(e.target.value)}
             >
@@ -120,10 +144,10 @@ export function StatisticsPage() {
           </label>
 
           <label className="flex items-center gap-2 text-xs text-ink-muted">
-            <span className="a-eyebrow">Mode</span>
+            <span className="av-eyebrow">Mode</span>
             <select
               aria-label="Filter by mode"
-              className="a-input !min-h-[35px] !w-auto !py-1.5"
+              className="rounded-[7px] border border-white/[0.08] bg-[#090D14]/80 px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
               value={mode}
               onChange={(e) => setMode(e.target.value)}
             >
@@ -137,15 +161,15 @@ export function StatisticsPage() {
           </label>
 
           {isFiltered && (
-            <button type="button" className="a-button" onClick={resetFilters}>
+            <button type="button" className="a-button !py-1.5" onClick={resetFilters}>
               Reset filters
             </button>
           )}
         </div>
 
-        <p className="text-xs text-ink-muted">
-          Showing <span className="a-number text-ink">{matches.length}</span> of{' '}
-          <span className="a-number text-ink">{allMatches.length}</span> matches
+        <p className="font-mono text-xs tabular-nums text-ink-muted">
+          Showing <span className="font-semibold text-ink">{matches.length}</span> of{' '}
+          <span className="font-semibold text-ink">{allMatches.length}</span> matches
         </p>
       </section>
 
@@ -157,26 +181,26 @@ export function StatisticsPage() {
       ) : (
         <>
           {/* Summary stat cards */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+            <StatTile
               label="Total Matches"
               value={String(stats.totalMatches)}
               helper="Matches in selection"
               tone="default"
             />
-            <StatCard
+            <StatTile
               label="Win Rate"
               value={formatMetric(stats.winRate, 1, '%')}
               helper={`${stats.wins}W / ${stats.losses}L`}
-              tone="accent"
+              tone="win"
             />
-            <StatCard
+            <StatTile
               label="K/D Ratio"
               value={formatMetric(stats.overallKd, 2)}
               helper="Total kills ÷ total deaths"
               tone="default"
             />
-            <StatCard
+            <StatTile
               label="Average ACS"
               value={formatMetric(stats.averageAcs, 0)}
               helper="Combat score average"
@@ -184,26 +208,32 @@ export function StatisticsPage() {
             />
           </div>
 
-          {/* KDA + TrendChart with metric toggle */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-            <div className="workspace-panel flex flex-col justify-between p-5">
+          {/* KDA + TrendChart */}
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+            <div className="flex flex-col justify-between rounded-[10px] border border-white/[0.07] bg-panel p-5">
               <div>
-                <h3 className="a-eyebrow">Kill / Death / Assist Totals</h3>
-                <div className="mt-5 grid grid-cols-3 gap-3">
-                  <div className="text-center">
-                    <p className="a-number text-3xl text-win">{stats.totalKills}</p>
+                <h3 className="av-eyebrow">Kill / Death / Assist Totals</h3>
+                <div className="mt-4 grid grid-cols-3 divide-x divide-white/[0.06] rounded-[8px] border border-white/[0.06] bg-[#090D14]/60 py-3 text-center">
+                  <div>
+                    <p className="font-display text-2xl font-semibold tabular-nums text-win">
+                      {stats.totalKills}
+                    </p>
                     <p className="mt-1 text-[10px] font-medium uppercase tracking-wider text-ink-muted">
                       Kills
                     </p>
                   </div>
-                  <div className="text-center">
-                    <p className="a-number text-3xl text-loss">{stats.totalDeaths}</p>
+                  <div>
+                    <p className="font-display text-2xl font-semibold tabular-nums text-loss">
+                      {stats.totalDeaths}
+                    </p>
                     <p className="mt-1 text-[10px] font-medium uppercase tracking-wider text-ink-muted">
                       Deaths
                     </p>
                   </div>
-                  <div className="text-center">
-                    <p className="a-number text-3xl text-ink">{stats.totalAssists}</p>
+                  <div>
+                    <p className="font-display text-2xl font-semibold tabular-nums text-ink">
+                      {stats.totalAssists}
+                    </p>
                     <p className="mt-1 text-[10px] font-medium uppercase tracking-wider text-ink-muted">
                       Assists
                     </p>
@@ -212,10 +242,10 @@ export function StatisticsPage() {
               </div>
 
               {/* Hit Distribution bar */}
-              <div className="mt-6 border-t border-line pt-5">
+              <div className="mt-5 border-t border-white/[0.07] pt-4">
                 <div className="flex items-center justify-between gap-2">
-                  <h4 className="a-eyebrow">Hit Distribution</h4>
-                  <span className="text-[11px] text-ink-muted">
+                  <h4 className="av-eyebrow">Hit Distribution</h4>
+                  <span className="text-[11px] tabular-nums text-ink-muted">
                     {hitDist.sampleCount > 0 ? `${hitDist.sampleCount} matches` : 'No data'}
                   </span>
                 </div>
@@ -249,7 +279,7 @@ export function StatisticsPage() {
                   return hasAnyHitZone ? (
                     <>
                       <div
-                        className="mt-3 flex h-2.5 w-full overflow-hidden rounded-full bg-line/60"
+                        className="mt-3 flex h-2 w-full overflow-hidden rounded-full bg-white/[0.07]"
                         role="img"
                         aria-label={`Hit distribution: ${formatMetric(hitDist.headshotPercent, 1, '%')} headshot, ${formatMetric(hitDist.bodyshotPercent, 1, '%')} bodyshot, ${formatMetric(hitDist.legshotPercent, 1, '%')} legshot`}
                       >
@@ -263,25 +293,25 @@ export function StatisticsPage() {
                           style={{ width: `${lsWidth}%` }}
                         />
                       </div>
-                      <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
+                      <div className="mt-3 grid grid-cols-3 gap-2 text-xs tabular-nums">
                         <div>
                           <span className="inline-block size-2 rounded-full bg-win align-middle" />{' '}
                           <span className="text-ink-muted">HS</span>{' '}
-                          <span className="a-number text-ink">
+                          <span className="font-display font-semibold text-ink">
                             {formatMetric(hitDist.headshotPercent, 1, '%')}
                           </span>
                         </div>
                         <div>
                           <span className="inline-block size-2 rounded-full bg-accent align-middle" />{' '}
                           <span className="text-ink-muted">BS</span>{' '}
-                          <span className="a-number text-ink">
+                          <span className="font-display font-semibold text-ink">
                             {formatMetric(hitDist.bodyshotPercent, 1, '%')}
                           </span>
                         </div>
                         <div>
                           <span className="inline-block size-2 rounded-full bg-ink-muted/60 align-middle" />{' '}
                           <span className="text-ink-muted">LS</span>{' '}
-                          <span className="a-number text-ink">
+                          <span className="font-display font-semibold text-ink">
                             {formatMetric(hitDist.legshotPercent, 1, '%')}
                           </span>
                         </div>
@@ -296,10 +326,10 @@ export function StatisticsPage() {
               </div>
             </div>
 
-            <div className="workspace-panel p-5 lg:col-span-2">
+            <div className="rounded-[10px] border border-white/[0.07] bg-panel p-5 lg:col-span-2">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h3 className="a-eyebrow">Performance Trend</h3>
+                  <h3 className="av-eyebrow">Performance Trend</h3>
                   <p className="mt-1 text-xs text-ink-muted">{TREND_SUBTITLES[trendMetric]}</p>
                 </div>
                 <SegmentedControl<TrendMetric>
@@ -331,27 +361,31 @@ export function StatisticsPage() {
           </div>
 
           {/* Agent / Map / Weapon breakdowns */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
             {/* Agent breakdown */}
-            <section className="workspace-panel p-5">
-              <h3 className="a-eyebrow">Agent Breakdown</h3>
-              <div className="mt-4 space-y-3">
+            <section className="rounded-[10px] border border-white/[0.07] bg-panel p-5">
+              <h3 className="av-eyebrow">Agent Breakdown</h3>
+              <div className="mt-3.5 divide-y divide-white/[0.06] rounded-[8px] border border-white/[0.06] bg-[#090D14]/45">
                 {agentBreakdown.map((row) => (
                   <div
                     key={row.agent}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-line/70 bg-app/30 px-3 py-2.5"
+                    className="flex items-center justify-between gap-3 px-3 py-2.5 transition-colors hover:bg-white/[0.02]"
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <AgentFace agent={row.agent} art={art} size={32} />
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold text-ink">{row.agent}</p>
-                        <p className="text-[11px] text-ink-muted">
+                        <p className="text-[11px] tabular-nums text-ink-muted">
                           {row.wins}W / {row.losses}L · {formatMetric(row.kd, 2)} K/D
                         </p>
                       </div>
                     </div>
-                    <div className="shrink-0 text-right">
-                      <p className="a-number text-sm text-ink">
+                    <div className="shrink-0 text-right tabular-nums">
+                      <p
+                        className={`font-display text-sm font-semibold ${
+                          (row.winRate ?? 0) >= 50 ? 'text-win' : 'text-ink'
+                        }`}
+                      >
                         {formatMetric(row.winRate, 0, '%')}
                       </p>
                       <p className="text-[11px] text-ink-muted">
@@ -364,34 +398,35 @@ export function StatisticsPage() {
             </section>
 
             {/* Map breakdown */}
-            <section className="workspace-panel p-5">
-              <h3 className="a-eyebrow">Map Breakdown</h3>
-              <div className="mt-4 space-y-3">
+            <section className="rounded-[10px] border border-white/[0.07] bg-panel p-5">
+              <h3 className="av-eyebrow">Map Breakdown</h3>
+              <div className="mt-3.5 divide-y divide-white/[0.06] rounded-[8px] border border-white/[0.06] bg-[#090D14]/45">
                 {mapBreakdown.map((row) => {
                   const m = mapArt(art, row.map);
                   const banner = m?.banner ?? m?.splash ?? null;
                   return (
                     <div
                       key={row.map}
-                      className="flex items-center justify-between gap-3 rounded-lg border border-line/70 bg-app/30 px-3 py-2.5"
+                      className="flex items-center justify-between gap-3 px-3 py-2.5 transition-colors hover:bg-white/[0.02]"
                     >
                       <div className="flex min-w-0 items-center gap-3">
                         <MapBannerThumb name={row.map} src={banner} />
                         <div className="min-w-0">
                           <p className="truncate text-sm font-semibold text-ink">{row.map}</p>
-                          <p className="text-[11px] text-ink-muted">
+                          <p className="text-[11px] tabular-nums text-ink-muted">
                             {row.wins}W / {row.losses}L · {formatMetric(row.averageAcs, 0)} ACS
                           </p>
                         </div>
                       </div>
-                      <div className="shrink-0 text-right">
-                        <p className="a-number text-sm text-ink">
+                      <div className="shrink-0 text-right tabular-nums">
+                        <p className="font-display text-sm font-semibold text-ink">
                           {formatMetric(row.winRate, 0, '%')}
                         </p>
                         {row.netRr !== null && (
                           <p
                             className={
-                              'a-number text-[11px] ' + (row.netRr >= 0 ? 'text-win' : 'text-loss')
+                              'font-display text-[11px] font-semibold ' +
+                              (row.netRr >= 0 ? 'text-win' : 'text-loss')
                             }
                           >
                             {row.netRr >= 0 ? '+' : ''}
@@ -406,14 +441,14 @@ export function StatisticsPage() {
             </section>
 
             {/* Weapon breakdown */}
-            <section className="workspace-panel p-5">
-              <h3 className="a-eyebrow">Top Weapons</h3>
+            <section className="rounded-[10px] border border-white/[0.07] bg-panel p-5">
+              <h3 className="av-eyebrow">Top Weapons</h3>
               {weaponBreakdown.length === 0 ? (
                 <p className="mt-4 text-xs text-ink-muted">
                   No weapon telemetry recorded in this selection.
                 </p>
               ) : (
-                <div className="mt-4 space-y-3">
+                <div className="mt-3.5 space-y-2.5">
                   {weaponBreakdown.map((row) => {
                     const w = weaponArt(art, row.weapon);
                     const meta = [
@@ -425,7 +460,7 @@ export function StatisticsPage() {
                     return (
                       <div
                         key={row.weapon}
-                        className="rounded-lg border border-line/70 bg-app/30 px-3 py-2.5"
+                        className="rounded-[8px] border border-white/[0.06] bg-[#090D14]/45 px-3 py-2.5"
                       >
                         <div className="flex items-center justify-between gap-2.5">
                           <div className="flex min-w-0 items-center gap-2.5">
@@ -441,17 +476,17 @@ export function StatisticsPage() {
                               )}
                             </div>
                           </div>
-                          <span className="a-number shrink-0 text-xs text-ink">
+                          <span className="shrink-0 font-display text-xs font-semibold tabular-nums text-ink">
                             {formatMetric(row.winRate, 0, '%')} WR
                           </span>
                         </div>
-                        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-line/60">
+                        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
                           <div
                             className="h-full rounded-full bg-accent"
                             style={{ width: `${Math.min(100, Math.max(4, row.sharePercent))}%` }}
                           />
                         </div>
-                        <p className="mt-1.5 text-[11px] text-ink-muted">
+                        <p className="mt-1.5 text-[11px] tabular-nums text-ink-muted">
                           {row.matches} {row.matches === 1 ? 'match' : 'matches'} ·{' '}
                           {formatMetric(row.sharePercent, 0, '%')} pick share
                         </p>
@@ -464,18 +499,22 @@ export function StatisticsPage() {
           </div>
 
           {/* Wins / Losses breakdown */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <div className="workspace-panel p-5">
-              <h3 className="a-eyebrow">Victories</h3>
-              <p className="a-number mt-2 text-3xl text-win">{stats.wins}</p>
-              <p className="mt-1 text-xs text-ink-muted">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            <div className="rounded-[10px] border border-white/[0.07] bg-panel p-5">
+              <h3 className="av-eyebrow">Victories</h3>
+              <p className="mt-2 font-display text-3xl font-semibold tabular-nums text-win">
+                {stats.wins}
+              </p>
+              <p className="mt-1 text-xs tabular-nums text-ink-muted">
                 {formatMetric(stats.winRate, 1, '%')} win rate across selection
               </p>
             </div>
-            <div className="workspace-panel p-5">
-              <h3 className="a-eyebrow">Defeats</h3>
-              <p className="a-number mt-2 text-3xl text-loss">{stats.losses}</p>
-              <p className="mt-1 text-xs text-ink-muted">
+            <div className="rounded-[10px] border border-white/[0.07] bg-panel p-5">
+              <h3 className="av-eyebrow">Defeats</h3>
+              <p className="mt-2 font-display text-3xl font-semibold tabular-nums text-loss">
+                {stats.losses}
+              </p>
+              <p className="mt-1 text-xs tabular-nums text-ink-muted">
                 {formatMetric(
                   typeof stats.winRate === 'number' && Number.isFinite(stats.winRate)
                     ? Math.max(0, 100 - stats.winRate)
@@ -495,11 +534,11 @@ export function StatisticsPage() {
 
 function EmptyState({ hasAnyMatches, onReset }: { hasAnyMatches: boolean; onReset?: () => void }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-line bg-panel px-6 py-16 text-center">
-      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-accent/10 text-accent">
+    <div className="flex flex-col items-center justify-center rounded-[10px] border border-dashed border-white/[0.1] bg-panel px-6 py-16 text-center">
+      <div className="mx-auto mb-3.5 flex h-11 w-11 items-center justify-center rounded-[8px] border border-accent/25 bg-accent/10 text-accent">
         <svg
-          width="24"
-          height="24"
+          width="20"
+          height="20"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -536,7 +575,7 @@ function MapBannerThumb({ name, src }: { name: string; src: string | null }) {
   }, [src]);
 
   return (
-    <span className="flex h-9 w-14 shrink-0 items-center justify-center overflow-hidden rounded border border-line/60 bg-app/60">
+    <span className="flex h-9 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[6px] border border-white/[0.08] bg-[#090D14]/70">
       {src && !failed ? (
         <img
           src={src}

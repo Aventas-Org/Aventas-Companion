@@ -1,101 +1,85 @@
 import { buildSessionCoach } from '../services/session-coach.mjs';
 
-const tone = {
-  idle: 'text-ink',
-  go: 'text-win',
-  warn: 'text-amber-300',
-  stop: 'text-loss',
+const toneBadge = {
+  idle: 'border-white/10 bg-white/[0.04] text-ink-muted',
+  go: 'border-win/30 bg-win/10 text-win',
+  warn: 'border-warn/35 bg-warn/10 text-warn',
+  stop: 'border-loss/35 bg-loss/10 text-loss',
 } as const;
-const bar = { idle: 'bg-white/20', go: 'bg-win', warn: 'bg-amber-300', stop: 'bg-loss' } as const;
 
-/** Today's session in one card: the call, the tilt meter, form per game and your best window. Free for everyone. */
+const toneDot = {
+  idle: 'bg-ink-muted/60',
+  go: 'bg-win',
+  warn: 'bg-warn',
+  stop: 'bg-loss',
+} as const;
+
+/** Compact single-row tactical session status strip: queue advice, today's W-L, and net RR. */
 export function SessionCoach({ rows }: { rows: unknown[] }) {
   const c = buildSessionCoach(rows, Date.now(), -new Date().getTimezoneOffset());
   const best = c.blocks.find((b) => b.label === c.bestBlock);
+  const adviceHint =
+    c.signals.length > 0
+      ? c.signals[0]
+      : best
+        ? `Best window: ${best.label} (${best.winRate}% WR)`
+        : c.verdict.text;
+
   return (
-    <section className="tr-rail av-notch-sm cw-enter" aria-label="Session coach">
-      <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
-        <div className="min-w-[220px] flex-1">
-          <p className="av-eyebrow">
-            Today&apos;s session{c.live ? ` · ${c.games} games · ${c.wins}W ${c.losses}L` : ''}
-            {c.live && c.netRR !== null ? (
-              <>
-                {' '}
-                ·{' '}
-                <span className={c.netRR >= 0 ? 'text-win' : 'text-loss'}>
-                  {c.netRR >= 0 ? '+' : ''}
-                  {c.netRR} RR
-                </span>
-              </>
-            ) : null}
-          </p>
-          <p className={'tr-display mt-1 text-[26px] leading-tight ' + tone[c.verdict.tone]}>
-            {c.verdict.label}
-          </p>
-          <p className="mt-1 max-w-[460px] text-[13px] leading-5 text-ink-muted">
-            {c.verdict.text}
-          </p>
-          {c.signals.length > 0 && (
-            <p className="mt-2 text-[12px] text-ink-muted">{c.signals.join(' · ')}</p>
-          )}
-        </div>
-        {c.live && (
-          <div className="w-[150px]">
-            <div className="flex items-baseline justify-between text-[12px]">
-              <span className="text-ink-muted">Tilt</span>
-              <span className="tr-num text-ink">{c.tilt}</span>
-            </div>
-            <div
-              className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10"
-              role="meter"
-              aria-valuenow={c.tilt}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label="Tilt"
-            >
-              <div
-                className={'a-meter-fill h-full rounded-full ' + bar[c.verdict.tone]}
-                style={{ width: `${Math.max(3, c.tilt)}%` }}
-              />
-            </div>
-            {c.form.length > 1 && (
-              <div
-                className="mt-3 flex h-8 items-end gap-[3px]"
-                aria-label="Score per game this session"
-              >
-                {c.form.map((v, i) => (
-                  <div
-                    key={i}
-                    className={
-                      'w-2.5 rounded-[2px] ' +
-                      (c.baseline !== null && v < c.baseline
-                        ? 'cw-below bg-amber-300/70'
-                        : 'bg-white/50')
-                    }
-                    style={{ height: `${Math.max(10, v)}%` }}
-                    title={`Game ${i + 1}: score ${v}${c.baseline !== null && v < c.baseline ? ' (below usual)' : ''}`}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+    <section
+      className="cw-enter flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-[10px] border border-white/[0.07] bg-panel/85 px-4 py-2.5"
+      aria-label="Session coach"
+    >
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <span
+          className={
+            'inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold tracking-tight ' +
+            toneBadge[c.verdict.tone]
+          }
+        >
+          <span className={'size-1.5 rounded-full ' + toneDot[c.verdict.tone]} aria-hidden="true" />
+          {c.verdict.label}
+        </span>
+        <p className="truncate text-[12px] text-ink-muted" title={c.verdict.text}>
+          {adviceHint}
+        </p>
       </div>
-      <p className="mt-4 border-t border-white/[.06] pt-3 text-[12px] text-ink-muted">
-        {best ? (
+
+      <div className="flex shrink-0 items-center gap-3 text-[12px]">
+        <span className="text-[11px] uppercase tracking-[0.08em] text-ink-muted">Today</span>
+        {c.live ? (
           <>
-            You win most in the <span className="text-ink">{best.label.toLowerCase()}</span> (
-            {best.winRate}% over {best.games} games)
-            {c.worstBlock && c.worstBlock !== best.label
-              ? `, least in the ${c.worstBlock.toLowerCase()}`
-              : ''}
-            .
+            <span className="font-mono font-semibold tabular-nums text-ink">
+              <span className="text-win">{c.wins}W</span>
+              <span className="mx-1 text-ink-muted/60">-</span>
+              <span className="text-loss">{c.losses}L</span>
+            </span>
+            {c.netRR !== null && (
+              <span
+                className={
+                  'rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ' +
+                  (c.netRR >= 0
+                    ? 'border-win/25 bg-win/10 text-win'
+                    : 'border-loss/25 bg-loss/10 text-loss')
+                }
+              >
+                {c.netRR >= 0 ? '+' : ''}
+                {c.netRR} RR
+              </span>
+            )}
+            {c.tilt > 0 && (
+              <span
+                className="hidden border-l border-white/[0.07] pl-3 font-mono text-[11px] tabular-nums text-ink-muted sm:inline"
+                title={`Tilt index: ${c.tilt}/100`}
+              >
+                Tilt {c.tilt}%
+              </span>
+            )}
           </>
         ) : (
-          'Play at a few different times of day to find your best window.'
+          <span className="font-mono text-[11px] tabular-nums text-ink-muted">0W - 0L · Fresh</span>
         )}
-        {c.sweetSpot ? ` Your form usually holds for about ${c.sweetSpot} games.` : ''}
-      </p>
+      </div>
     </section>
   );
 }

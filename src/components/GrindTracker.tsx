@@ -11,17 +11,41 @@ import type {
 import { RANK_TIERS } from '../services/grind.mjs';
 import type { AssetIndex } from '../services/valorant-assets.d.mts';
 import { agentArt, mapArt, rankArt } from '../services/valorant-assets.mjs';
-import { AgentFace, RankEmblem, RoleMark } from './ValorantGrind';
+import { AgentFace, RankBadge, RankEmblem, RoleMark } from './ValorantGrind';
 
 const fmt = (v: number | null | undefined, d = 0) =>
   typeof v === 'number' && Number.isFinite(v) ? v.toFixed(d) : '—';
 const avg = (a: number[]) => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : null);
 
+function formatQueue(mode: string | null | undefined): string {
+  if (!mode) return 'Competitive';
+  const clean = mode.trim();
+  if (!clean) return 'Competitive';
+  return clean.charAt(0).toUpperCase() + clean.slice(1);
+}
+
+function statQualityTone(label: string, val: number | null): 'text-win' | 'text-loss' | 'text-ink' {
+  if (val === null) return 'text-ink';
+  switch (label) {
+    case 'Win %':
+      return val >= 52 ? 'text-win' : val < 48 ? 'text-loss' : 'text-ink';
+    case 'K/D':
+      return val >= 1.15 ? 'text-win' : val < 0.9 ? 'text-loss' : 'text-ink';
+    case 'ACS':
+      return val >= 225 ? 'text-win' : val < 175 ? 'text-loss' : 'text-ink';
+    case 'HS %':
+      return val >= 24 ? 'text-win' : val < 15 ? 'text-loss' : 'text-ink';
+    case 'ADR':
+      return val >= 145 ? 'text-win' : val < 115 ? 'text-loss' : 'text-ink';
+    default:
+      return 'text-ink';
+  }
+}
+
 function rankLadderSteps(rank: RankProgress): string[] {
   if (rank.radiant) return [rank.label];
   const steps = [rank.label];
   if (rank.next) steps.push(rank.next);
-  // Add the third step in the division ladder (e.g. Diamond 1 -> Diamond 2 -> Diamond 3)
   if (rank.division === 1 && rank.index < RANK_TIERS.length - 1) {
     steps.push(`${rank.tier} 3`);
   } else if (rank.division === 2 && rank.index < RANK_TIERS.length - 1) {
@@ -67,7 +91,7 @@ function Delta({
 }) {
   if (now === null || before === null) return <span className="text-ink-muted">—</span>;
   const d = now - before;
-  if (Math.abs(d) < 10 ** -digits / 2) return <span className="text-ink-muted">no change</span>;
+  if (Math.abs(d) < 10 ** -digits / 2) return <span className="text-ink-muted">even vs prev</span>;
   return (
     <span className={d > 0 ? 'text-win' : 'text-loss'}>
       {d > 0 ? '▲' : '▼'} {Math.abs(d).toFixed(digits)}
@@ -76,11 +100,19 @@ function Delta({
   );
 }
 
-/** Player banner: identity, rank progression ladder and the five core stats against the previous 20 games. */
+export interface PeakRankInfo {
+  tier: string;
+  division: number;
+  radiant?: boolean;
+  when?: string | null;
+}
+
+/** Authoritative Career & Rank Hero: Rank crest + RR progress + Peak Rank + 5-stat grid + faded right splash art. */
 export function PlayerBanner({
   name,
   tag,
   rank,
+  peak,
   level,
   history,
   topAgent,
@@ -91,6 +123,7 @@ export function PlayerBanner({
   name: string;
   tag: string | null;
   rank: RankProgress | null;
+  peak?: PeakRankInfo | null;
   level: LevelState;
   history: ScoredMatch[];
   topAgent: string | null;
@@ -108,37 +141,60 @@ export function PlayerBanner({
   }, [tier?.icon]);
   const ladder = rank ? rankLadderSteps(rank) : [];
   const stats: Array<[string, number | null, number | null, number, string]> = [
-    ['Win rate', cur.winRate, prev.winRate, 0, '%'],
+    ['Win %', cur.winRate, prev.winRate, 0, '%'],
     ['K/D', cur.kd, prev.kd, 2, ''],
     ['ACS', cur.acs, prev.acs, 0, ''],
-    ['Headshot', cur.hs, prev.hs, 0, '%'],
+    ['HS %', cur.hs, prev.hs, 0, '%'],
     ['ADR', cur.adr, prev.adr, 0, ''],
   ];
+
   return (
     <section
-      className="tr-banner av-notch"
+      className="relative overflow-hidden rounded-xl border border-white/[0.07] bg-panel/95 px-6 py-5"
       style={rank ? { ['--rank-color' as string]: rank.color } : undefined}
+      aria-label="Career and rank overview"
     >
+      {/* Top-left rank accent hairline */}
+      <div
+        className="pointer-events-none absolute left-0 top-0 h-[2px] w-24"
+        style={{ background: rank?.color ?? accent ?? 'rgb(var(--color-accent))' }}
+        aria-hidden="true"
+      />
+
+      {/* Right-side faded agent splash behind gradient mask so it never collides with text */}
       {splash && (
-        <img
-          className="tr-banner-splash"
-          src={splash}
-          alt=""
-          draggable={false}
-          onError={(e) => {
-            e.currentTarget.style.display = 'none';
-          }}
-        />
+        <div
+          className="pointer-events-none absolute inset-y-0 right-0 z-0 w-[260px] overflow-hidden sm:w-[340px]"
+          aria-hidden="true"
+        >
+          <img
+            src={splash}
+            alt=""
+            draggable={false}
+            className="h-full w-full scale-110 object-cover object-top opacity-[0.22]"
+            style={{
+              WebkitMaskImage:
+                'linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.45) 45%, #000 100%)',
+              maskImage: 'linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.45) 45%, #000 100%)',
+            }}
+            onError={(e) => {
+              e.currentTarget.style.display = 'none';
+            }}
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-panel via-panel/50 to-transparent" />
+        </div>
       )}
-      <div className="relative flex flex-wrap items-center gap-x-10 gap-y-6">
-        <div className="flex items-center gap-5">
+
+      <div className="relative z-10 grid items-center gap-x-8 gap-y-6 lg:grid-cols-[auto_1fr]">
+        {/* Left: Rank crest + Tier/Division + RR bar + Peak Rank */}
+        <div className="flex items-center gap-4 sm:gap-5">
           {tier?.icon && !rankImgFailed ? (
             <img
               src={tier.icon}
               alt={rank?.label ?? ''}
-              width={84}
-              height={84}
-              className="shrink-0 object-contain drop-shadow-[0_6px_16px_rgba(0,0,0,0.45)]"
+              width={78}
+              height={78}
+              className="size-[78px] shrink-0 object-contain drop-shadow-[0_6px_16px_rgba(0,0,0,0.5)]"
               draggable={false}
               onError={() => setRankImgFailed(true)}
             />
@@ -147,26 +203,49 @@ export function PlayerBanner({
               index={rank.index}
               division={rank.division}
               radiant={rank.radiant}
-              size={84}
+              size={78}
             />
           ) : (
-            <div className="size-[84px] rounded-full border border-line" />
+            <div className="size-[78px] shrink-0 rounded-full border border-white/10 bg-app/50" />
           )}
-          <div>
-            <p className="av-eyebrow">Current rank</p>
-            <p className="mt-1 text-[13px] text-ink-muted">
-              {name}
-              {tag && <span className="text-ink-muted/70">#{tag}</span>} {badge}
-            </p>
-            <div className="mt-0.5 flex flex-wrap items-baseline gap-2.5">
-              <p className="tr-display text-[38px] leading-none" style={{ color: rank?.color }}>
+
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[12px] font-medium text-ink-muted">
+                {name}
+                {tag && <span className="text-ink-muted/70">#{tag}</span>}
+              </span>
+              {badge}
+              {peak && (
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-app/60 px-2 py-0.5 text-[11px] text-ink-muted">
+                  <span className="text-[10px] uppercase tracking-wider text-ink-muted/80">
+                    Peak
+                  </span>
+                  <RankBadge
+                    rank={{ tier: peak.tier, division: peak.division, radiant: peak.radiant }}
+                    art={art}
+                    size="sm"
+                    className="!border-0 !bg-transparent !p-0 !shadow-none"
+                  />
+                  {peak.when && <span className="text-[10px] text-ink-muted/70">{peak.when}</span>}
+                </span>
+              )}
+            </div>
+
+            <div className="mt-1 flex flex-wrap items-baseline gap-2.5">
+              <p
+                className="font-display text-[32px] font-bold leading-none tracking-tight sm:text-[36px]"
+                style={{ color: rank?.color }}
+              >
                 {rank ? rank.label : 'Unranked'}
               </p>
               {rank && rank.recentNet !== null && (
                 <span
                   className={
-                    'tr-num rounded px-1.5 py-0.5 text-[11px] ' +
-                    (rank.recentNet >= 0 ? 'bg-win/10 text-win' : 'bg-loss/10 text-loss')
+                    'rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ' +
+                    (rank.recentNet >= 0
+                      ? 'border-win/25 bg-win/10 text-win'
+                      : 'border-loss/25 bg-loss/10 text-loss')
                   }
                 >
                   {rank.recentNet >= 0 ? '+' : ''}
@@ -174,24 +253,36 @@ export function PlayerBanner({
                 </span>
               )}
             </div>
+
             {rank && (
               <div className="mt-2.5 space-y-2">
-                <div className="flex items-center gap-3">
-                  <div className="h-1.5 w-[188px] overflow-hidden rounded-full bg-line/60">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <div
+                    className="h-1.5 w-[170px] overflow-hidden rounded-full bg-white/[0.08]"
+                    role="progressbar"
+                    aria-label="Rank rating"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={rank.rr}
+                  >
                     <div
                       className="a-meter-fill h-full rounded-full"
                       style={{
                         width: `${rank.radiant ? 100 : rank.rr}%`,
                         background: rank.color,
-                        boxShadow: `0 0 10px ${rank.color}`,
                       }}
                     />
                   </div>
-                  <span className="tr-num text-[12px] text-ink">{rank.rr} RR</span>
+                  <span className="font-mono text-[12px] font-semibold tabular-nums text-ink">
+                    {rank.rr} RR
+                  </span>
                   {rank.rrToNext !== null && (
-                    <span className="text-[11px] text-ink-muted">· {rank.rrToNext} to rank up</span>
+                    <span className="text-[11px] tabular-nums text-ink-muted">
+                      {rank.rrToNext} RR to {rank.next ?? 'rank up'}
+                    </span>
                   )}
                 </div>
+
                 {ladder.length > 1 && (
                   <div
                     className="flex flex-wrap items-center gap-1.5 text-[11px]"
@@ -200,7 +291,7 @@ export function PlayerBanner({
                     {ladder.map((step, idx) => (
                       <span key={step} className="inline-flex items-center gap-1.5">
                         {idx > 0 && (
-                          <span className="text-ink-muted/60" aria-hidden="true">
+                          <span className="text-ink-muted/50" aria-hidden="true">
                             →
                           </span>
                         )}
@@ -225,16 +316,28 @@ export function PlayerBanner({
             )}
           </div>
         </div>
-        <dl className="grid flex-1 grid-cols-2 gap-5 sm:grid-cols-5 sm:gap-6 min-w-[260px] lg:min-w-[460px]">
+
+        {/* Center: Clean 5-stat grid with tabular numerals & subtle quality coloring */}
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5 lg:pl-4">
           {stats.map(([label, v, p, d, s]) => (
-            <div key={label}>
-              <dt className="text-[12px] text-ink-muted">{label}</dt>
-              <dd className="tr-num mt-1 text-[28px] leading-none text-ink">
+            <div
+              key={label}
+              className="rounded-lg border border-white/[0.06] bg-app/55 px-3.5 py-2.5 backdrop-blur-sm"
+            >
+              <dt className="text-[11px] font-medium uppercase tracking-[0.06em] text-ink-muted">
+                {label}
+              </dt>
+              <dd
+                className={
+                  'mt-1 font-display text-[24px] font-bold leading-none tabular-nums ' +
+                  statQualityTone(label, v)
+                }
+              >
                 {fmt(v, d)}
-                <span className="text-[15px] text-ink-muted">{s}</span>
+                {s && <span className="ml-0.5 text-[13px] font-semibold text-ink-muted">{s}</span>}
               </dd>
               {prev.games > 0 && (
-                <dd className="mt-1.5 text-[11px]">
+                <dd className="mt-1.5 text-[11px] tabular-nums">
                   <Delta now={v} before={p} digits={d} suffix={s} />
                 </dd>
               )}
@@ -242,32 +345,34 @@ export function PlayerBanner({
           ))}
         </dl>
       </div>
-      <div className="relative mt-6 flex flex-wrap items-center gap-3 border-t border-line/70 pt-4 text-[12px] text-ink-muted">
-        <span className="text-ink">Level {level.level}</span>
-        <div className="h-1 w-[140px] overflow-hidden rounded-full bg-line/60">
+
+      {/* Bottom meta bar: Level, XP, W/L, sample window */}
+      <div className="relative z-10 mt-5 flex flex-wrap items-center gap-3 border-t border-white/[0.06] pt-3.5 text-[12px] text-ink-muted">
+        <span className="font-medium text-ink">Level {level.level}</span>
+        <div className="h-1 w-[130px] overflow-hidden rounded-full bg-white/[0.08]">
           <div
             className="h-full rounded-full bg-accent"
             style={{ width: `${level.progress * 100}%`, background: accent }}
           />
         </div>
-        <span className="tr-num">
+        <span className="font-mono text-[11px] tabular-nums">
           {level.into}/{level.needed} XP
         </span>
         {cur.games > 0 && (
-          <span className="tr-num text-ink-muted">
+          <span className="font-mono text-[12px] tabular-nums text-ink-muted">
             · <span className="text-win">{cur.wins}W</span>{' '}
             <span className="text-loss">{cur.losses}L</span>
           </span>
         )}
-        <span className="ml-auto">
-          Last {cur.games} games{prev.games ? `, compared with the ${prev.games} before` : ''}
+        <span className="ml-auto text-[11px] text-ink-muted">
+          Last {cur.games} games{prev.games ? ` · vs prev ${prev.games}` : ''}
         </span>
       </div>
     </section>
   );
 }
 
-/** Last results as plain win/loss blocks: no letters, no rainbow. */
+/** Last results as plain win/loss blocks. */
 export function FormStrip({ list }: { list: ScoredMatch[] }) {
   const last = list.slice(0, 20).reverse();
   const w = last.filter((m) => m.result === 'victory').length;
@@ -292,14 +397,14 @@ export function FormStrip({ list }: { list: ScoredMatch[] }) {
           />
         ))}
       </div>
-      <span className="tr-num text-[12px] text-ink">
+      <span className="font-mono text-[12px] font-semibold tabular-nums text-ink">
         {w}W {last.length - w}L
       </span>
     </div>
   );
 }
 
-/** Match history: the screen people open a tracker for. One dense, scannable row per game. */
+/** Tracker.gg-style match history rows: 3px outcome bar, 44px AgentFace, Map+Queue+Time, K/D/A, K/D, ACS, HS%, RR pill, Score/MVP. */
 export function MatchHistory({
   list,
   art,
@@ -323,103 +428,188 @@ export function MatchHistory({
       {[...byDay].map(([day, ms]) => {
         const w = ms.filter((m) => m.result === 'victory').length;
         const rr = ms.reduce((s, m) => s + (m.rrChange ?? 0), 0);
+        const hasRR = ms.some((m) => m.rrChange !== null);
         return (
           <div key={day}>
             <div className="mb-2 flex items-baseline justify-between px-1 text-[12px]">
               <span className="font-medium text-ink">{day}</span>
-              <span className="tr-num text-ink-muted">
-                {w}W {ms.length - w}L ·{' '}
-                <span className={rr >= 0 ? 'text-win' : 'text-loss'}>
-                  {rr >= 0 ? '+' : ''}
-                  {rr} RR
-                </span>
+              <span className="font-mono tabular-nums text-ink-muted">
+                {w}W {ms.length - w}L
+                {hasRR && (
+                  <>
+                    {' '}
+                    ·{' '}
+                    <span className={rr >= 0 ? 'text-win' : 'text-loss'}>
+                      {rr >= 0 ? '+' : ''}
+                      {rr} RR
+                    </span>
+                  </>
+                )}
               </span>
             </div>
             <ol className="space-y-1.5">
               {ms.map((m) => {
                 const win = m.result === 'victory';
+                const draw = m.result === 'draw';
+                const kd = m.kills / Math.max(1, m.deaths);
+                const isMvp = m.grade === 'S' || m.score >= 85;
+                const banner = mapArt(art, m.map)?.banner;
+
                 return (
                   <li key={m.id}>
                     <button
                       type="button"
                       onClick={() => onOpen(m.id)}
                       className={
-                        'tr-match a-press ' +
-                        (win ? 'is-win' : m.result === 'draw' ? 'is-draw' : 'is-loss')
+                        'group relative grid w-full grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 overflow-hidden rounded-[10px] border border-white/[0.07] bg-panel/90 py-2.5 pl-4 pr-4 text-left transition-colors hover:border-white/[0.16] hover:bg-white/[0.03] md:grid-cols-[44px_minmax(140px,1.5fr)_72px_94px_56px_54px_52px_82px_68px]'
                       }
                     >
-                      {mapArt(art, m.map)?.banner && (
+                      {/* 3px left outcome bar */}
+                      <span
+                        className={
+                          'absolute inset-y-0 left-0 w-[3px] ' +
+                          (win ? 'bg-win' : draw ? 'bg-ink-muted/40' : 'bg-loss')
+                        }
+                        aria-hidden="true"
+                      />
+
+                      {/* Subtle map banner watermark on right */}
+                      {banner && (
                         <img
-                          className="tr-match-map"
-                          src={mapArt(art, m.map)!.banner!}
+                          src={banner}
                           alt=""
                           draggable={false}
                           loading="lazy"
+                          className="pointer-events-none absolute inset-y-0 right-0 z-0 h-full w-[42%] object-cover opacity-[0.10] transition-opacity group-hover:opacity-[0.18]"
+                          style={{
+                            WebkitMaskImage: 'linear-gradient(90deg, transparent 0%, #000 75%)',
+                            maskImage: 'linear-gradient(90deg, transparent 0%, #000 75%)',
+                          }}
                           onError={(e) => {
                             e.currentTarget.style.display = 'none';
                           }}
                         />
                       )}
-                      <AgentFace agent={m.agent} art={art} size={40} />
-                      <div className="min-w-0">
-                        <p
-                          className={
-                            'text-[13px] font-semibold ' +
-                            (win
-                              ? 'text-win'
-                              : m.result === 'draw'
-                                ? 'text-ink-muted'
-                                : 'text-loss')
-                          }
-                        >
-                          {win ? 'Victory' : m.result === 'draw' ? 'Draw' : 'Defeat'}
-                        </p>
-                        <p className="truncate text-[12px] text-ink-muted">
-                          {m.map ?? 'Unknown map'} ·{' '}
+
+                      {/* 44px AgentFace */}
+                      <div className="relative z-10">
+                        <AgentFace agent={m.agent} art={art} size={44} />
+                      </div>
+
+                      {/* Map + Queue + Time */}
+                      <div className="relative z-10 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="truncate text-[13px] font-semibold text-ink">
+                            {m.map ?? 'Unknown map'}
+                          </span>
+                          <span className="hidden rounded bg-white/[0.05] px-1.5 py-0.5 text-[10px] font-medium text-ink-muted sm:inline-block">
+                            {formatQueue(m.mode)}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 truncate text-[11px] text-ink-muted">
+                          {m.agent ?? 'Agent'} ·{' '}
                           {new Date(m.playedAt).toLocaleTimeString(undefined, {
                             hour: '2-digit',
                             minute: '2-digit',
                           })}
                         </p>
                       </div>
-                      <div>
-                        <p className="tr-num text-[15px] text-ink">
-                          {m.kills} / <span className="text-loss/90">{m.deaths}</span> / {m.assists}
-                        </p>
-                        <p className="text-[11px] text-ink-muted">K / D / A</p>
-                      </div>
-                      <div>
-                        <p className="tr-num text-[15px] text-ink">
-                          {fmt(m.kills / Math.max(1, m.deaths), 2)}
-                        </p>
-                        <p className="text-[11px] text-ink-muted">K/D</p>
-                      </div>
-                      <div>
-                        <p className="tr-num text-[15px] text-ink">{fmt(m.acs)}</p>
-                        <p className="text-[11px] text-ink-muted">ACS</p>
-                      </div>
-                      <div>
-                        <p className="tr-num text-[15px] text-ink">{fmt(m.headshotPercent)}%</p>
-                        <p className="text-[11px] text-ink-muted">HS</p>
-                      </div>
-                      <div className="text-right">
+
+                      {/* Outcome */}
+                      <div className="relative z-10 hidden md:block">
                         <p
                           className={
-                            'tr-num text-[15px] ' +
-                            (m.rrChange === null
-                              ? 'text-ink-muted'
-                              : m.rrChange >= 0
-                                ? 'text-win'
-                                : 'text-loss')
+                            'text-[12px] font-semibold ' +
+                            (win ? 'text-win' : draw ? 'text-ink-muted' : 'text-loss')
                           }
                         >
-                          {m.rrChange === null ? '—' : `${m.rrChange >= 0 ? '+' : ''}${m.rrChange}`}
+                          {win ? 'Victory' : draw ? 'Draw' : 'Defeat'}
                         </p>
-                        <p className="text-[11px] text-ink-muted">RR</p>
+                        <p className="text-[10px] uppercase tracking-wider text-ink-muted">
+                          Result
+                        </p>
                       </div>
-                      <div className="text-right">
-                        <p className="tr-num text-[15px] text-ink">{m.score}</p>
-                        <p className="text-[11px] text-ink-muted">Score</p>
+
+                      {/* K / D / A */}
+                      <div className="relative z-10 hidden md:block">
+                        <p className="font-mono text-[13px] font-semibold tabular-nums text-ink">
+                          {m.kills}
+                          <span className="text-ink-muted/60"> / </span>
+                          <span className="text-loss/90">{m.deaths}</span>
+                          <span className="text-ink-muted/60"> / </span>
+                          {m.assists}
+                        </p>
+                        <p className="text-[10px] uppercase tracking-wider text-ink-muted">
+                          K / D / A
+                        </p>
+                      </div>
+
+                      {/* Color-coded K/D */}
+                      <div className="relative z-10 hidden md:block">
+                        <p
+                          className={
+                            'font-mono text-[13px] font-semibold tabular-nums ' +
+                            (kd >= 1.2 ? 'text-win' : kd < 0.9 ? 'text-loss' : 'text-ink')
+                          }
+                        >
+                          {fmt(kd, 2)}
+                        </p>
+                        <p className="text-[10px] uppercase tracking-wider text-ink-muted">K/D</p>
+                      </div>
+
+                      {/* ACS */}
+                      <div className="relative z-10 hidden md:block">
+                        <p className="font-mono text-[13px] font-semibold tabular-nums text-ink">
+                          {fmt(m.acs)}
+                        </p>
+                        <p className="text-[10px] uppercase tracking-wider text-ink-muted">ACS</p>
+                      </div>
+
+                      {/* HS% */}
+                      <div className="relative z-10 hidden md:block">
+                        <p className="font-mono text-[13px] font-semibold tabular-nums text-ink">
+                          {fmt(m.headshotPercent)}%
+                        </p>
+                        <p className="text-[10px] uppercase tracking-wider text-ink-muted">HS%</p>
+                      </div>
+
+                      {/* RR delta pill */}
+                      <div className="relative z-10 flex justify-end">
+                        {m.rrChange !== null ? (
+                          <span
+                            className={
+                              'rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ' +
+                              (m.rrChange >= 0
+                                ? 'border-win/25 bg-win/10 text-win'
+                                : 'border-loss/25 bg-loss/10 text-loss')
+                            }
+                          >
+                            {m.rrChange >= 0 ? '+' : ''}
+                            {m.rrChange} RR
+                          </span>
+                        ) : (
+                          <span className="font-mono text-[12px] text-ink-muted">—</span>
+                        )}
+                      </div>
+
+                      {/* Score / MVP tag */}
+                      <div className="relative z-10 hidden text-right md:block">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <span className="font-mono text-[13px] font-semibold tabular-nums text-ink">
+                            {m.score}
+                          </span>
+                          <span
+                            className={
+                              'rounded px-1 py-px font-mono text-[9px] font-bold uppercase ' +
+                              (isMvp
+                                ? 'border border-accent/35 bg-accent/15 text-accent'
+                                : 'bg-white/[0.06] text-ink-muted')
+                            }
+                          >
+                            {isMvp ? 'MVP' : m.grade}
+                          </span>
+                        </div>
+                        <p className="text-[10px] uppercase tracking-wider text-ink-muted">Score</p>
                       </div>
                     </button>
                   </li>
@@ -443,10 +633,12 @@ export function Rail({
   children: ReactNode;
 }) {
   return (
-    <section className="tr-rail av-notch-sm">
+    <section className="rounded-[10px] border border-white/[0.07] bg-panel/85 p-4 transition-colors hover:border-white/[0.12]">
       <div className="mb-3 flex items-baseline justify-between">
-        <h2 className="av-eyebrow !text-ink">{title}</h2>
-        {action && <span className="text-[12px] text-ink-muted">{action}</span>}
+        <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
+          {title}
+        </h2>
+        {action && <span className="text-[11px] tabular-nums text-ink-muted">{action}</span>}
       </div>
       {children}
     </section>
@@ -455,30 +647,43 @@ export function Rail({
 
 export function TopAgents({ agents, art }: { agents: AgentMastery[]; art: AssetIndex | null }) {
   return (
-    <ul className="space-y-1">
+    <ul className="space-y-1.5">
       {agents.slice(0, 5).map((a) => (
         <li
           key={a.agent}
-          className="grid grid-cols-[32px_1fr_auto_auto] items-center gap-3 rounded-md px-2 py-1.5 transition-colors hover:bg-line/35"
+          className="grid grid-cols-[32px_minmax(0,1fr)_auto_auto_auto] items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-white/[0.04]"
         >
           <AgentFace agent={a.agent} art={art} size={32} />
           <div className="min-w-0">
             <p className="truncate text-[13px] font-medium text-ink">{a.agent}</p>
-            <p className="text-[11px] text-ink-muted">
-              {a.games} games · M{a.mastery.level}
-            </p>
+            <div className="mt-1 flex items-center gap-2">
+              <span className="shrink-0 text-[10px] tabular-nums text-ink-muted">{a.games}G</span>
+              <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/[0.08]">
+                <div
+                  className={
+                    'h-full rounded-full ' + (a.winRate >= 50 ? 'bg-win/85' : 'bg-loss/75')
+                  }
+                  style={{ width: `${Math.max(4, Math.min(100, a.winRate))}%` }}
+                />
+              </div>
+            </div>
           </div>
           <p
             className={
-              'tr-num w-[46px] text-right text-[13px] ' +
-              (a.winRate >= 50 ? 'text-win' : 'text-ink')
+              'w-[40px] text-right font-mono text-[12px] font-semibold tabular-nums ' +
+              (a.winRate >= 50 ? 'text-win' : 'text-loss')
             }
           >
-            {fmt(a.winRate)}%<span className="block text-[10px] text-ink-muted">win</span>
+            {fmt(a.winRate)}%
+            <span className="block text-[9px] font-normal text-ink-muted">WIN</span>
           </p>
-          <p className="tr-num w-[40px] text-right text-[13px] text-ink">
+          <p className="w-[36px] text-right font-mono text-[12px] font-semibold tabular-nums text-ink">
             {fmt(a.kd, 2)}
-            <span className="block text-[10px] text-ink-muted">K/D</span>
+            <span className="block text-[9px] font-normal text-ink-muted">K/D</span>
+          </p>
+          <p className="w-[34px] text-right font-mono text-[12px] font-semibold tabular-nums text-ink">
+            {fmt(a.acs)}
+            <span className="block text-[9px] font-normal text-ink-muted">ACS</span>
           </p>
         </li>
       ))}
@@ -486,29 +691,59 @@ export function TopAgents({ agents, art }: { agents: AgentMastery[]; art: AssetI
   );
 }
 
-export function MapList({ maps }: { maps: MapPool[] }) {
+export function MapList({ maps, art = null }: { maps: MapPool[]; art?: AssetIndex | null }) {
   return (
     <ul className="space-y-2">
-      {maps.slice(0, 7).map((m) => (
-        <li key={m.map} className="rounded-md px-2 py-1 transition-colors hover:bg-line/30">
-          <div className="flex items-baseline justify-between text-[13px]">
-            <span className="font-medium text-ink">{m.map}</span>
-            <span className="tr-num text-ink-muted">
-              <span className={m.winRate >= 50 ? 'text-win' : 'text-loss'}>{fmt(m.winRate)}%</span>{' '}
-              · {m.wins}W {m.games - m.wins}L
-            </span>
-          </div>
-          <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-line/60">
-            <div
-              className={
-                'h-full rounded-full transition-[width] duration-300 ' +
-                (m.winRate >= 50 ? 'bg-win/80' : 'bg-loss/75')
-              }
-              style={{ width: `${Math.max(3, m.winRate)}%` }}
-            />
-          </div>
-        </li>
-      ))}
+      {maps.slice(0, 7).map((m) => {
+        const banner = mapArt(art, m.map)?.banner;
+        return (
+          <li
+            key={m.map}
+            className="flex items-center gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-white/[0.04]"
+          >
+            {banner ? (
+              <img
+                src={banner}
+                alt=""
+                draggable={false}
+                loading="lazy"
+                className="h-7 w-11 shrink-0 rounded border border-white/10 object-cover"
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none';
+                }}
+              />
+            ) : (
+              <span className="flex h-7 w-11 shrink-0 items-center justify-center rounded border border-white/10 bg-app/60 text-[10px] font-semibold text-ink-muted">
+                {m.map.slice(0, 3).toUpperCase()}
+              </span>
+            )}
+            <div className="min-w-0 flex-1">
+              <div className="flex items-baseline justify-between text-[12px]">
+                <span className="truncate font-medium text-ink">{m.map}</span>
+                <span className="font-mono tabular-nums text-ink-muted">
+                  <span
+                    className={
+                      m.winRate >= 50 ? 'font-semibold text-win' : 'font-semibold text-loss'
+                    }
+                  >
+                    {fmt(m.winRate)}%
+                  </span>{' '}
+                  · {m.wins}W-{m.games - m.wins}L
+                </span>
+              </div>
+              <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/[0.08]">
+                <div
+                  className={
+                    'h-full rounded-full transition-[width] duration-300 ' +
+                    (m.winRate >= 50 ? 'bg-win/80' : 'bg-loss/75')
+                  }
+                  style={{ width: `${Math.max(4, m.winRate)}%` }}
+                />
+              </div>
+            </div>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -518,7 +753,7 @@ export function MissionList({ missions }: { missions: Mission[] }) {
     <ul className="space-y-3">
       {missions.map((m) => (
         <li key={m.id}>
-          <div className="flex items-baseline justify-between gap-3 text-[13px]">
+          <div className="flex items-baseline justify-between gap-3 text-[12px]">
             <span
               className={
                 m.done ? 'text-ink-muted line-through decoration-ink-muted/50' : 'text-ink'
@@ -526,13 +761,13 @@ export function MissionList({ missions }: { missions: Mission[] }) {
             >
               {m.title}
             </span>
-            <span className="tr-num shrink-0 text-[11px] text-ink-muted">
+            <span className="shrink-0 font-mono text-[11px] tabular-nums text-ink-muted">
               {Math.min(m.value, m.target)}/{m.target}
             </span>
           </div>
-          <div className="mt-1 h-1 overflow-hidden rounded-full bg-line/60">
+          <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/[0.08]">
             <div
-              className={'h-full rounded-full ' + (m.done ? 'bg-win/70' : 'bg-accent')}
+              className={'h-full rounded-full ' + (m.done ? 'bg-win/80' : 'bg-accent')}
               style={{ width: `${Math.min(100, (m.value / m.target) * 100)}%` }}
             />
           </div>
@@ -549,22 +784,22 @@ export function RoleList({ roles, art }: { roles: RoleSplit[]; art: AssetIndex |
         .filter((r) => r.games)
         .map((r) => (
           <li key={r.role}>
-            <div className="flex items-center justify-between text-[13px]">
-              <span className="flex items-center gap-2 text-ink">
+            <div className="flex items-center justify-between text-[12px]">
+              <span className="flex items-center gap-2 font-medium text-ink">
                 <RoleMark role={r.role} art={art} size={14} />
                 {r.role}
               </span>
-              <span className="tr-num text-ink-muted">
-                {r.games} games ·{' '}
+              <span className="font-mono tabular-nums text-ink-muted">
+                {r.games}G ·{' '}
                 <span className={(r.winRate ?? 0) >= 50 ? 'text-win' : 'text-loss'}>
                   {fmt(r.winRate)}%
                 </span>
               </span>
             </div>
-            <div className="mt-1 h-1 overflow-hidden rounded-full bg-line/60">
+            <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/[0.08]">
               <div
-                className="h-full rounded-full bg-ink-muted/40"
-                style={{ width: `${Math.max(3, r.share * 100)}%` }}
+                className="h-full rounded-full bg-ink-muted/45"
+                style={{ width: `${Math.max(4, r.share * 100)}%` }}
               />
             </div>
           </li>

@@ -15,9 +15,17 @@ export function PageHeader({
   return (
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        <p className="page-kicker">{eyebrow}</p>
-        <h1 className="page-heading mt-2">{title}</h1>
-        {description && <p className="page-description mt-3">{description}</p>}
+        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+          {eyebrow}
+        </p>
+        <h1 className="mt-1 font-display text-[22px] font-bold leading-tight tracking-[-0.025em] text-ink sm:text-[26px]">
+          {title}
+        </h1>
+        {description && (
+          <p className="mt-1.5 max-w-[620px] text-[12.5px] leading-relaxed text-ink-muted">
+            {description}
+          </p>
+        )}
       </div>
       {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
     </header>
@@ -36,10 +44,10 @@ export function SectionHeading({
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h2 className="font-display text-[18px] font-semibold tracking-[-.025em] text-ink">
+        <h2 className="font-display text-[15px] font-semibold tracking-[-0.015em] text-ink">
           {title}
         </h2>
-        {detail && <p className="mt-1 text-[12px] leading-5 text-ink-muted">{detail}</p>}
+        {detail && <p className="mt-0.5 text-[12px] leading-5 text-ink-muted">{detail}</p>}
       </div>
       {trailing}
     </div>
@@ -54,7 +62,7 @@ export function Signal({
   children: ReactNode;
 }) {
   return (
-    <span className="a-chip" data-tone={tone}>
+    <span className="a-chip !rounded-[6px] !px-2.5 !py-1" data-tone={tone}>
       <span className="a-status-dot" aria-hidden="true" />
       {children}
     </span>
@@ -73,35 +81,33 @@ export function EmptyWorkspace({
   action?: ReactNode;
 }) {
   return (
-    <div className="a-empty relative overflow-hidden !p-7 md:!p-10">
-      <div
-        className="pointer-events-none absolute -right-10 -top-16 size-52 rounded-full border border-line/50"
-        aria-hidden="true"
-      />
-      <div
-        className="pointer-events-none absolute right-4 top-0 size-28 rounded-full border border-line/40"
-        aria-hidden="true"
-      />
-      {kicker && <p className="a-eyebrow relative mb-3 uppercase tracking-[.13em]">{kicker}</p>}
-      <p className="relative font-display text-[19px] font-semibold tracking-[-.02em] text-ink">
-        {title}
-      </p>
-      <p className="relative mt-2 max-w-[480px] text-[12px] leading-6 text-ink-muted">{detail}</p>
-      {action && <div className="relative mt-5">{action}</div>}
+    <div className="a-empty !rounded-[10px] !border-white/[0.09] !bg-[#101622]/70 !p-6 md:!p-8">
+      {kicker && (
+        <p className="mb-2 text-[10.5px] font-semibold uppercase tracking-[0.09em] text-ink-muted">
+          {kicker}
+        </p>
+      )}
+      <p className="font-display text-[17px] font-semibold tracking-[-0.02em] text-ink">{title}</p>
+      <p className="mt-1.5 max-w-[480px] text-[12.5px] leading-relaxed text-ink-muted">{detail}</p>
+      {action && <div className="mt-4">{action}</div>}
     </div>
   );
 }
 
 export function LoadingWorkspace({ label = 'Checking website records…' }: { label?: string }) {
   return (
-    <div className="a-panel space-y-5 p-6" role="status" aria-live="polite">
-      <div className="flex items-center gap-3 text-[12px] text-ink-muted">
+    <div
+      className="a-panel space-y-4 !rounded-[10px] !border-white/[0.07] p-5"
+      role="status"
+      aria-live="polite"
+    >
+      <div className="flex items-center gap-2.5 text-[12px] text-ink-muted">
         <span className="size-[7px] animate-pulse rounded-full bg-accent" aria-hidden="true" />
         {label}
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
         {Array.from({ length: 3 }, (_, i) => (
-          <div key={i} className="h-20 animate-pulse rounded-[8px] bg-line/35" />
+          <div key={i} className="h-[72px] animate-pulse rounded-[8px] bg-white/[0.04]" />
         ))}
       </div>
     </div>
@@ -111,12 +117,14 @@ export function LoadingWorkspace({ label = 'Checking website records…' }: { la
 export function ErrorWorkspace({ detail, onRetry }: { detail: string; onRetry?: () => void }) {
   return (
     <div
-      className="a-panel flex flex-wrap items-center justify-between gap-4 border-warn/25 p-5"
+      className="a-panel flex flex-wrap items-center justify-between gap-4 !rounded-[10px] !border-warn/25 p-5"
       role="alert"
     >
       <div>
-        <p className="font-display text-[15px] font-semibold text-ink">Unable to sync this view</p>
-        <p className="mt-1 max-w-[540px] text-[12px] leading-6 text-ink-muted">{detail}</p>
+        <p className="font-display text-[14.5px] font-semibold text-ink">
+          Unable to sync this view
+        </p>
+        <p className="mt-1 max-w-[540px] text-[12px] leading-relaxed text-ink-muted">{detail}</p>
       </div>
       {onRetry && (
         <button type="button" onClick={onRetry} className="a-button">
@@ -138,13 +146,15 @@ export function MetricGrid({
   }>;
 }) {
   return (
-    <div className="workspace-metrics">
+    <div className="workspace-metrics !rounded-[10px] !border-white/[0.07]">
       {values.map((item) => (
-        <div key={item.label} className="workspace-metric">
-          <p className="a-eyebrow">{item.label}</p>
+        <div key={item.label} className="workspace-metric !px-5 !py-4">
+          <p className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-ink-muted">
+            {item.label}
+          </p>
           <p
             className={
-              'a-number mt-2 text-[28px] leading-none sm:text-[34px] ' +
+              'a-number mt-1.5 text-[24px] font-bold leading-none tracking-[-0.03em] sm:text-[28px] ' +
               (item.tone === 'positive'
                 ? 'text-win'
                 : item.tone === 'accent'
@@ -154,7 +164,7 @@ export function MetricGrid({
           >
             {item.value}
           </p>
-          <p className="mt-2 min-h-[16px] text-[11px] text-ink-muted">{item.hint ?? '\u00a0'}</p>
+          <p className="mt-1.5 min-h-[16px] text-[11px] text-ink-muted">{item.hint ?? '\u00a0'}</p>
         </div>
       ))}
     </div>
@@ -173,13 +183,17 @@ export function WorkspaceTabs<T extends string>({
   label: string;
 }) {
   return (
-    <div className="workspace-tabs" role="group" aria-label={label}>
+    <div
+      className="workspace-tabs !rounded-[8px] !border-white/[0.07] !bg-[#0B0F18]/80 !p-1"
+      role="group"
+      aria-label={label}
+    >
       {items.map((item) => (
         <button
           key={item.id}
           type="button"
           aria-pressed={value === item.id}
-          className="workspace-tab"
+          className="workspace-tab !min-h-[32px] !rounded-[6px] !px-3 !py-1.5 !text-[12px]"
           onClick={() => onChange(item.id)}
         >
           {item.name}

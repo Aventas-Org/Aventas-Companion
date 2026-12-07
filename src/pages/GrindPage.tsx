@@ -4,7 +4,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { useAventasAccount } from '../platform/AccountContext';
 import { buildGrind } from '../services/grind.mjs';
 import type { Badge } from '../services/grind.d.mts';
-import { AgentMasteryGrid, MapPoolTable, RankBadge, RankCard } from '../components/ValorantGrind';
+import { AgentMasteryGrid, MapPoolTable } from '../components/ValorantGrind';
 import { useValorantAssets } from '../hooks/useValorantAssets';
 import { MatchReviewPanel } from '../components/MatchReviewPanel';
 import { SessionCoach } from '../components/SessionCoach';
@@ -325,6 +325,7 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
         }
         tag={null}
         rank={grind.rank}
+        peak={peak}
         level={grind.level}
         accent={
           proOn && source.phase === 'ready' && source.pro.prefs.accent
@@ -336,7 +337,7 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
         art={art}
         badge={
           proOn ? (
-            <span className="ml-1.5 rounded bg-accent px-1.5 py-px align-middle text-[9px] font-bold text-accent-ink">
+            <span className="rounded bg-accent px-1.5 py-px align-middle text-[9px] font-bold text-accent-ink">
               {source.phase === 'ready' && source.pro.prefs.title
                 ? source.pro.prefs.title.toUpperCase()
                 : 'PRO'}
@@ -345,11 +346,11 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
         }
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-[10px] border border-line/70 bg-panel/50 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-[10px] border border-white/[0.07] bg-panel/80 px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-4">
           {modes.length > 1 && (
             <div
-              className="flex rounded-lg bg-app/70 p-1"
+              className="flex rounded-lg border border-white/[0.06] bg-app/70 p-0.5"
               role="radiogroup"
               aria-label="Match type"
             >
@@ -361,8 +362,10 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
                   aria-checked={activeMode === m.id}
                   onClick={() => pickMode(m.id)}
                   className={
-                    'a-press rounded-md px-3 py-1.5 text-[12px] ' +
-                    (activeMode === m.id ? 'bg-line/60 text-ink' : 'text-ink-muted hover:text-ink')
+                    'rounded-md px-3 py-1 text-[12px] font-medium transition-colors ' +
+                    (activeMode === m.id
+                      ? 'bg-white/[0.09] text-ink'
+                      : 'text-ink-muted hover:text-ink')
                   }
                 >
                   {m.label}
@@ -372,32 +375,23 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
           )}
           <FormStrip list={grind.history} />
         </div>
-        <div className="flex flex-wrap items-center gap-4 text-[12px] text-ink-muted" role="status">
+        <div className="flex items-center gap-3 text-[12px] text-ink-muted" role="status">
           <span>
-            <span className="font-semibold text-ink">{visit.streak}-day streak</span>
+            <span className="font-semibold tabular-nums text-ink">{visit.streak}-day streak</span>
             {visit.best > visit.streak ? ` · best ${visit.best}` : ''}
           </span>
-          {peak && (
-            <span className="inline-flex items-center gap-2 border-l border-line/70 pl-4">
-              <span>Peak</span>
-              <RankBadge
-                rank={{ tier: peak.tier, division: peak.division, radiant: peak.radiant }}
-                art={art}
-                size="sm"
-              />
-              {peak.when && <span className="text-[11px] text-ink-muted">({peak.when})</span>}
-            </span>
-          )}
         </div>
       </div>
 
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_350px]">
-        <div className="min-w-0 space-y-6">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0 space-y-5">
           {source.phase === 'ready' && <SessionCoach rows={rows} />}
           <section aria-label="Match history">
             <div className="mb-3 flex items-baseline justify-between">
-              <h2 className="font-display text-[16px] font-semibold text-ink">Match history</h2>
-              <span className="text-[11px] text-ink-muted">
+              <h2 className="font-display text-[15px] font-semibold tracking-tight text-ink">
+                Match history
+              </h2>
+              <span className="font-mono text-[11px] tabular-nums text-ink-muted">
                 {grind.history.length} recorded games
               </span>
             </div>
@@ -405,18 +399,13 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
           </section>
         </div>
         <aside className="space-y-4">
-          <RankCard
-            rank={grind.rank}
-            sample={source.phase === 'ready' && source.sample}
-            art={art}
-          />
           <Rail title="Top agents" action={`${grind.agents.length} played`}>
             <TopAgents agents={grind.agents} art={art} />
           </Rail>
-          <Rail title="Maps">
-            <MapList maps={grind.maps} />
+          <Rail title="Map pool">
+            <MapList maps={grind.maps} art={art} />
           </Rail>
-          <Rail title="This week" action={`resets in ${countdown}`}>
+          <Rail title="Missions" action={`resets in ${countdown}`}>
             <MissionList missions={grind.missions} />
           </Rail>
           <Rail title="Roles">
@@ -425,7 +414,10 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
         </aside>
       </div>
 
-      <section className="tr-rail space-y-5" aria-label="Map pool breakdown">
+      <section
+        className="space-y-5 rounded-[10px] border border-white/[0.07] bg-panel/85 p-5"
+        aria-label="Map pool breakdown"
+      >
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
             <h2 className="font-display text-[15px] font-semibold text-ink">
@@ -435,12 +427,14 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
               Win rate, score, and top-performing agent per map
             </p>
           </div>
-          <span className="text-[11px] text-ink-muted">{grind.maps.length} maps played</span>
+          <span className="font-mono text-[11px] tabular-nums text-ink-muted">
+            {grind.maps.length} maps played
+          </span>
         </div>
         <MapPoolTable maps={grind.maps} art={art} />
       </section>
 
-      <details className="tr-rail group" open>
+      <details className="group rounded-[10px] border border-white/[0.07] bg-panel/85 p-5" open>
         <summary className="flex cursor-pointer list-none items-baseline justify-between font-display text-[15px] font-semibold text-ink">
           Badges and agent mastery
           <span className="text-[12px] font-normal text-ink-muted">

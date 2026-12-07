@@ -30,15 +30,7 @@ import {
   type ThemeStyle,
 } from '../services/themePresets';
 
-/** Filter shown next to the preset grid. */
-type PresetFilter = 'all' | 'dark' | 'light';
 type SettingsSectionId = 'appearance' | 'general' | 'notifications' | 'advanced';
-
-const FILTER_OPTIONS = [
-  { value: 'all' as const, label: 'All' },
-  { value: 'dark' as const, label: 'Dark' },
-  { value: 'light' as const, label: 'Light' },
-];
 
 const SETTINGS_SECTIONS: { id: SettingsSectionId; label: string }[] = [
   { id: 'appearance', label: 'Appearance' },
@@ -173,7 +165,6 @@ function ToggleRow({
 export function SettingsPage() {
   const theme = useTheme();
   const [activeSection, setActiveSection] = useState<SettingsSectionId>('appearance');
-  const [filter, setFilter] = useState<PresetFilter>('all');
   const [prefs, setPrefs] = useState<CompanionPrefs>(() => readPrefs());
   const [appVersion, setAppVersion] = useState<string>('0.1.0');
   const [advancedStatus, setAdvancedStatus] = useState<string | null>(null);
@@ -255,25 +246,20 @@ export function SettingsPage() {
   };
 
   const activePreset = THEME_PRESETS.find((preset) => preset.id === theme.presetId);
-  // Auto matches both filters: it can resolve either way, so hiding it would be
-  // more confusing than leaving it visible under both.
-  const visiblePresets = THEME_PRESETS.filter(
-    (preset) => filter === 'all' || preset.kind === filter || preset.kind === 'auto',
-  );
 
   return (
     <div className="page-stage space-y-7">
       <PageHeader
         eyebrow="Aventas / Preferences"
         title="Settings"
-        description="Make Aventas Companion look and feel the way you want. Changes apply instantly and are remembered on this device."
+        description="Configure your Valorant Dark workspace, surface finish, and companion preferences."
       />
 
       <AccountPrivacy />
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
         <nav
           aria-label="Settings sections"
-          className="flex shrink-0 flex-col gap-1 rounded-lg border border-line bg-panel p-2 lg:w-56"
+          className="flex shrink-0 flex-col gap-1 rounded-[10px] border border-white/[0.07] bg-panel p-2 lg:w-56"
         >
           {SETTINGS_SECTIONS.map((section) => {
             const active = activeSection === section.id;
@@ -286,7 +272,9 @@ export function SettingsPage() {
                 className={[
                   'flex items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium transition-colors',
                   'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60',
-                  active ? 'bg-line text-ink' : 'text-ink-muted hover:bg-line/50 hover:text-ink',
+                  active
+                    ? 'bg-elevated text-ink'
+                    : 'text-ink-muted hover:bg-elevated/60 hover:text-ink',
                 ].join(' ')}
               >
                 {section.label}
@@ -299,8 +287,8 @@ export function SettingsPage() {
           {activeSection === 'appearance' && (
             <>
               <SectionCard
-                title="Style"
-                subtitle="How much depth panels get on top of the palette."
+                title="Valorant Dark surface"
+                subtitle="Choose between opaque Crisp Dark panels or translucent Frosted Glass."
                 action={
                   <SegmentedControl<ThemeStyle>
                     value={theme.style}
@@ -310,14 +298,14 @@ export function SettingsPage() {
                   />
                 }
               >
-                <div className="flex flex-col gap-3">
-                  <div className="h-40 overflow-hidden rounded-lg border border-line">
+                <div className="flex flex-col gap-4">
+                  <div className="h-36 overflow-hidden rounded-[10px] border border-white/[0.07]">
                     <ThemePreview palette={theme.palette} style={theme.style} />
                   </div>
-                  <div className="flex flex-wrap gap-6">
-                    <Swatch color={theme.palette.app} label="App" />
+                  <div className="flex flex-wrap gap-5">
+                    <Swatch color={theme.palette.app} label="Canvas" />
                     <Swatch color={theme.palette.panel} label="Panel" />
-                    <Swatch color={theme.palette.line} label="Line" />
+                    <Swatch color={theme.palette.elevated} label="Elevated" />
                     <Swatch color={theme.palette.ink} label="Ink" />
                     <Swatch color={theme.palette.inkMuted} label="Muted" />
                     <Swatch color={theme.palette.accent} label="Accent" />
@@ -325,37 +313,18 @@ export function SettingsPage() {
                   <p className="text-[11px] leading-relaxed text-ink-muted">
                     {activePreset?.label ?? theme.presetId} ·{' '}
                     {THEME_STYLES.find((s) => s.value === theme.style)?.label ?? theme.style}
-                    {theme.presetId === 'auto' &&
-                      ` · following your system (${theme.systemPrefersDark ? 'dark' : 'light'})`}
                     {theme.accentOverride ? ` · accent ${theme.accentOverride}` : ''}
                   </p>
                 </div>
               </SectionCard>
 
               <SectionCard
-                title="Select a preset"
-                subtitle={`${THEME_PRESETS.length} palettes, each with its own artwork behind the panels.`}
-                action={
-                  <SegmentedControl<PresetFilter>
-                    value={filter}
-                    options={FILTER_OPTIONS}
-                    onChange={setFilter}
-                    ariaLabel="Filter presets by brightness"
-                  />
-                }
+                title="Dark tint"
+                subtitle="Subtle dark-only canvas variants tuned for low-glare match tracking."
               >
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                  {visiblePresets.map((preset) => {
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  {THEME_PRESETS.map((preset) => {
                     const selected = preset.id === theme.presetId;
-                    // Fixed presets store their palette in `dark`; Auto needs the
-                    // current OS setting to know which half to show.
-                    const palette =
-                      preset.kind === 'auto'
-                        ? theme.systemPrefersDark
-                          ? preset.dark
-                          : (preset.light ?? preset.dark)
-                        : preset.dark;
-
                     return (
                       <button
                         key={preset.id}
@@ -364,34 +333,34 @@ export function SettingsPage() {
                         aria-pressed={selected}
                         title={preset.description}
                         className={[
-                          'group flex flex-col gap-2 rounded-lg border p-2 text-left transition-colors',
+                          'group flex flex-col gap-2.5 rounded-[10px] border p-2.5 text-left transition-colors',
                           'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60',
                           selected
-                            ? 'border-accent/60 bg-accent/[0.06]'
-                            : 'border-line bg-panel hover:border-ink-muted/40',
+                            ? 'border-accent/60 bg-accent/[0.07]'
+                            : 'border-white/[0.07] bg-panel hover:border-white/[0.15] hover:bg-elevated/60',
                         ].join(' ')}
                       >
-                        <span className="relative block h-24 overflow-hidden rounded-md border border-line">
-                          <ThemePreview palette={palette} style={theme.style} />
+                        <span className="relative block h-20 overflow-hidden rounded-[6px] border border-white/[0.07]">
+                          <ThemePreview palette={preset.dark} style={theme.style} />
                           {selected && (
                             <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-accent text-[10px] text-accent-ink">
                               <CheckIcon width={12} height={12} strokeWidth={2.4} />
                             </span>
                           )}
                         </span>
-                        <span className="flex items-center gap-2 px-1 pb-1">
+                        <span className="px-0.5">
                           <span
                             className={
-                              selected ? 'text-xs font-semibold text-ink' : 'text-xs text-ink'
+                              selected
+                                ? 'block text-xs font-semibold text-ink'
+                                : 'block text-xs font-medium text-ink'
                             }
                           >
                             {preset.label}
                           </span>
-                          {preset.kind === 'auto' && (
-                            <span className="rounded-full border border-line px-2 py-0.5 text-[10px] text-ink-muted">
-                              Auto
-                            </span>
-                          )}
+                          <span className="mt-0.5 block line-clamp-1 text-[11px] text-ink-muted">
+                            {preset.description}
+                          </span>
                         </span>
                       </button>
                     );
@@ -401,12 +370,12 @@ export function SettingsPage() {
 
               <SectionCard
                 title="Accent colour"
-                subtitle="Overrides the accent from the preset. Everything else stays put."
+                subtitle="Defaults to Valorant Crimson. Override with a tactical highlight if desired."
               >
-                <div className="flex flex-wrap gap-3">
+                <div className="flex flex-wrap gap-2.5">
                   {ACCENT_OPTIONS.map((option) => {
                     const selected = theme.accentOverride === option.value;
-                    const color = option.value ?? theme.palette.accent;
+                    const color = option.value ?? activePreset?.dark.accent ?? '#FF4655';
                     return (
                       <button
                         key={option.id}
@@ -414,15 +383,15 @@ export function SettingsPage() {
                         onClick={() => theme.setAccentOverride(option.value)}
                         aria-pressed={selected}
                         className={[
-                          'flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-colors',
+                          'flex items-center gap-2 rounded-[8px] border px-3 py-2 text-xs font-medium transition-colors',
                           'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60',
                           selected
-                            ? 'border-accent/60 text-ink'
-                            : 'border-line text-ink-muted hover:text-ink',
+                            ? 'border-accent/60 bg-accent/[0.08] text-ink'
+                            : 'border-white/[0.07] bg-panel text-ink-muted hover:border-white/[0.14] hover:text-ink',
                         ].join(' ')}
                       >
                         <span
-                          className="h-4 w-4 rounded-full border border-line"
+                          className="h-3.5 w-3.5 rounded-full border border-white/15"
                           style={{ backgroundColor: color }}
                           aria-hidden="true"
                         />
@@ -431,7 +400,7 @@ export function SettingsPage() {
                     );
                   })}
                 </div>
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] pt-3">
                   <p className="text-[11px] leading-relaxed text-ink-muted">
                     Stored locally as{' '}
                     <code className="text-ink-muted">
@@ -442,7 +411,7 @@ export function SettingsPage() {
                   <button
                     type="button"
                     onClick={theme.resetTheme}
-                    className="rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-ink hover:bg-line focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+                    className="rounded-[8px] border border-white/[0.08] px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-white/[0.16] hover:bg-elevated focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
                   >
                     Reset appearance
                   </button>

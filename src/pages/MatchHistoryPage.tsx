@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { MatchFilter } from '../types/match';
+import type { Match, MatchFilter } from '../types/match';
 import { MatchFilter as MatchFilterTabs } from '../components/MatchFilter';
 import { MatchHistoryItem } from '../components/MatchHistoryItem';
 import { MatchDetailPanel } from '../components/MatchDetailPanel';
@@ -7,7 +7,6 @@ import { DemoDataNotice } from '../components/DemoDataNotice';
 import { PageHeader, Signal } from '../components/WorkspaceUI';
 import { useValorantAssets } from '../hooks/useValorantAssets';
 import { getDemoMatches, getDemoMatchById } from '../services/matchData';
-import type { Match } from '../types/match';
 
 export function MatchHistoryPage() {
   const [filter, setFilter] = useState<MatchFilter>('all');
@@ -21,7 +20,6 @@ export function MatchHistoryPage() {
 
   const handleFilterChange = (newFilter: MatchFilter) => {
     setFilter(newFilter);
-    // Clear selection when filter changes to avoid stale IDs
     setSelectedMatchId(null);
   };
 
@@ -34,7 +32,7 @@ export function MatchHistoryPage() {
   };
 
   return (
-    <div className="page-stage space-y-6">
+    <div className="page-stage space-y-5">
       <PageHeader
         eyebrow="Match Archive"
         title="Match History"
@@ -44,10 +42,10 @@ export function MatchHistoryPage() {
 
       <DemoDataNotice />
 
-      {/* Filters + count */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      {/* Unified filter bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-white/[0.07] bg-panel px-4 py-3">
         <MatchFilterTabs value={filter} onChange={handleFilterChange} />
-        <span className="font-mono text-xs text-ink-muted">
+        <span className="font-mono text-xs tabular-nums text-ink-muted">
           {matches.length} {matches.length === 1 ? 'match' : 'matches'}
         </span>
       </div>
@@ -56,8 +54,7 @@ export function MatchHistoryPage() {
       {matches.length === 0 ? (
         <EmptyState filter={filter} />
       ) : (
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-          {/* Match list */}
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
           <div className="xl:col-span-2">
             <MatchHistoryItem
               matches={matches}
@@ -67,13 +64,16 @@ export function MatchHistoryPage() {
             />
           </div>
 
-          {/* Detail panel */}
           <div className="xl:col-span-1">
             {selectedMatch ? (
               <MatchDetailPanel match={selectedMatch} onClose={handleClearSelection} art={art} />
             ) : (
-              <div className="a-panel p-6 text-center">
-                <p className="text-sm text-ink-muted">Select a match to view details.</p>
+              <div className="rounded-[10px] border border-white/[0.07] bg-panel p-6 text-center">
+                <p className="av-eyebrow">Match Inspector</p>
+                <p className="mt-2 text-xs text-ink-muted">
+                  Select a match from the list to inspect hit distribution, round timeline, and
+                  minimap.
+                </p>
               </div>
             )}
           </div>
@@ -92,11 +92,11 @@ function EmptyState({ filter }: { filter: MatchFilter }) {
         : 'No sample matches match this filter. Real history is in Live Tracker.';
 
   return (
-    <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-line bg-panel px-6 py-16 text-center">
-      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-accent/10 text-accent">
+    <div className="flex flex-col items-center justify-center rounded-[10px] border border-dashed border-white/[0.1] bg-panel px-6 py-16 text-center">
+      <div className="mx-auto mb-3.5 flex h-11 w-11 items-center justify-center rounded-[8px] border border-accent/25 bg-accent/10 text-accent">
         <svg
-          width="24"
-          height="24"
+          width="20"
+          height="20"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
