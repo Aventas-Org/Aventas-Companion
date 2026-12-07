@@ -9,6 +9,7 @@ import {
 import { AccountPrivacy } from '../components/AccountPrivacy';
 import { UpdatesCard } from '../components/UpdatesCard';
 import { CrashReportsCard } from '../components/CrashReportsCard';
+import { DiscordPresenceCard } from '../components/DiscordPresenceCard';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { ThemePreview } from '../components/ThemePreview';
 import { PageHeader } from '../components/WorkspaceUI';
@@ -469,6 +470,7 @@ export function SettingsPage() {
               </SectionCard>
 
               <UpdatesCard version={appVersion} />
+              <DiscordPresenceCard />
 
               <SectionCard
                 title="Startup & overlay"

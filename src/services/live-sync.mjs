@@ -1,6 +1,7 @@
 // Pure helpers for live game state and the post-match sync. Shared shape with
 // the native `live_game_state` command.
 import { normalizeMatches } from './grind.mjs';
+import mapNames from '../data/presence-maps.json' with { type: 'json' };
 
 /** @typedef {{ phase: 'offline'|'menus'|'pregame'|'ingame', map: string|null, queue: string|null, allyScore: number|null, enemyScore: number|null }} LiveGame */
 
@@ -17,9 +18,11 @@ export function newestMatch(/** @type {unknown} */ rows) {
   return best;
 }
 
-/** `/Game/Maps/Ascent/Ascent` → `Ascent`; internal names are left as-is. */
+/** `/Game/Maps/Ascent/Ascent` → `Ascent`; known internal names resolve to player-facing map names. */
 export function mapLabel(/** @type {string|null} */ path) {
   if (!path) return null;
+  const known = /** @type {Record<string, string>} */ (mapNames)[path];
+  if (known) return known;
   const last = path.split('/').filter(Boolean).pop() ?? '';
   return last || null;
 }
@@ -35,6 +38,9 @@ export function queueLabel(/** @type {string|null} */ queue) {
     ggteam: 'Escalation',
     hurm: 'Team Deathmatch',
     premier: 'Premier',
+    custom: 'Custom Game',
+    onefa: 'Replication',
+    snowball: 'Snowball Fight',
   };
   return (
     /** @type {Record<string,string>} */ (names)[queue] ??

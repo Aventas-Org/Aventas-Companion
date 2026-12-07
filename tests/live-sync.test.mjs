@@ -30,6 +30,11 @@ test('finds the newest match', () => {
 test('labels maps and queues', () => {
   assert.equal(mapLabel('/Game/Maps/Ascent/Ascent'), 'Ascent');
   assert.equal(mapLabel(null), null);
+  assert.equal(mapLabel('/Game/Maps/Bonsai/Bonsai'), 'Split');
+  assert.equal(mapLabel('/Game/Maps/Poveglia/Range'), 'The Range');
+  assert.equal(mapLabel('/Game/Maps/Rook/Rook'), 'Corrode');
+  assert.equal(queueLabel('swiftplay'), 'Swiftplay');
+  assert.equal(queueLabel('hurm'), 'Team Deathmatch');
   assert.equal(queueLabel('competitive'), 'Competitive');
   assert.equal(queueLabel('newmode'), 'Newmode');
 });
