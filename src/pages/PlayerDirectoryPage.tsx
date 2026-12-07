@@ -560,7 +560,7 @@ export function PlayerDirectoryPage() {
                       <AgentFace agent={active.topAgents?.[0]?.agent ?? null} art={art} size={52} />
                     </div>
                     <div>
-                      <p className="page-kicker uppercase">Verified public profile</p>
+                      <p className="page-kicker">Verified public profile</p>
                       <h2 className="mt-0.5 font-display text-[20px] font-semibold tracking-[-.02em] text-ink">
                         {active.riotId}
                         <span className="font-mono text-ink-muted">#{active.tagline}</span>

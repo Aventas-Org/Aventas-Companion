@@ -303,9 +303,7 @@ export function ProfilePage() {
             />
 
             <div className="mt-4">
-              <p className="mb-2 text-[11px] font-semibold uppercase tracking-[.06em] text-ink-muted">
-                Preferred role
-              </p>
+              <p className="mb-2 text-[11px] font-semibold text-ink-muted">Preferred role</p>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {ROLES.map((r) => {
                   const role = r as ProfileRole;
@@ -333,9 +331,7 @@ export function ProfilePage() {
 
             <div className="mt-5">
               <div className="mb-2 flex items-center justify-between">
-                <p className="text-[11px] font-semibold uppercase tracking-[.06em] text-ink-muted">
-                  Featured agent
-                </p>
+                <p className="text-[11px] font-semibold text-ink-muted">Featured agent</p>
                 <span className="text-[12px] font-semibold text-ink">{draft.favoriteAgent}</span>
               </div>
               <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
@@ -373,9 +369,7 @@ export function ProfilePage() {
 
             <div className="mt-4">
               <div className="mb-2 flex items-center justify-between">
-                <p className="text-[11px] font-semibold uppercase tracking-[.06em] text-ink-muted">
-                  Home map banner
-                </p>
+                <p className="text-[11px] font-semibold text-ink-muted">Home map banner</p>
                 <span className="text-[12px] font-semibold text-ink">{draft.favoriteMap}</span>
               </div>
               <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">

@@ -193,7 +193,7 @@ export function CommandPalette({
             ESC
           </kbd>
         </div>
-        <p className="px-4 pb-1.5 pt-3 text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-muted/70">
+        <p className="px-4 pb-1.5 pt-3 text-[11.5px] font-semibold text-ink-muted/70">
           Navigate or run action
         </p>
         <div

@@ -33,7 +33,7 @@ export function RoleGradeCard({ grade, primary = false }: RoleGradeCardProps) {
             <RoleMark role={grade.role} art={art} size={18} />
             <h4 className="font-display text-base font-semibold text-ink">{grade.role}</h4>
             {primary && (
-              <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-ink">
+              <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[11.5px] font-semibold text-ink">
                 Your role
               </span>
             )}
@@ -46,7 +46,7 @@ export function RoleGradeCard({ grade, primary = false }: RoleGradeCardProps) {
           <p className={`a-number text-3xl leading-none ${gradeColor(grade.score)}`}>
             {grade.grade}
           </p>
-          <p className="a-number mt-1 text-[10px] uppercase tracking-wider text-ink-muted">
+          <p className="a-number mt-1 text-[11.5px] text-ink-muted">
             {Math.round(grade.score)}/100
           </p>
         </div>

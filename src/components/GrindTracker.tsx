@@ -218,9 +218,7 @@ export function PlayerBanner({
               {badge}
               {peak && (
                 <span className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-app/60 px-2 py-0.5 text-[11px] text-ink-muted">
-                  <span className="text-[10px] uppercase tracking-wider text-ink-muted/80">
-                    Peak
-                  </span>
+                  <span className="text-[11.5px] text-ink-muted/80">Peak</span>
                   <RankBadge
                     rank={{ tier: peak.tier, division: peak.division, radiant: peak.radiant }}
                     art={art}
@@ -324,9 +322,7 @@ export function PlayerBanner({
               key={label}
               className="rounded-lg border border-white/[0.06] bg-app/55 px-3.5 py-2.5 backdrop-blur-sm"
             >
-              <dt className="text-[11px] font-medium uppercase tracking-[0.06em] text-ink-muted">
-                {label}
-              </dt>
+              <dt className="text-[11px] font-medium text-ink-muted">{label}</dt>
               <dd
                 className={
                   'mt-1 font-display text-[24px] font-bold leading-none tabular-nums ' +
@@ -525,9 +521,7 @@ export function MatchHistory({
                         >
                           {win ? 'Victory' : draw ? 'Draw' : 'Defeat'}
                         </p>
-                        <p className="text-[10px] uppercase tracking-wider text-ink-muted">
-                          Result
-                        </p>
+                        <p className="text-[11.5px] text-ink-muted">Result</p>
                       </div>
 
                       {/* K / D / A */}
@@ -539,9 +533,7 @@ export function MatchHistory({
                           <span className="text-ink-muted/60"> / </span>
                           {m.assists}
                         </p>
-                        <p className="text-[10px] uppercase tracking-wider text-ink-muted">
-                          K / D / A
-                        </p>
+                        <p className="text-[11.5px] text-ink-muted">K / D / A</p>
                       </div>
 
                       {/* Color-coded K/D */}
@@ -554,7 +546,7 @@ export function MatchHistory({
                         >
                           {fmt(kd, 2)}
                         </p>
-                        <p className="text-[10px] uppercase tracking-wider text-ink-muted">K/D</p>
+                        <p className="text-[11.5px] text-ink-muted">K/D</p>
                       </div>
 
                       {/* ACS */}
@@ -562,7 +554,7 @@ export function MatchHistory({
                         <p className="font-mono text-[13px] font-semibold tabular-nums text-ink">
                           {fmt(m.acs)}
                         </p>
-                        <p className="text-[10px] uppercase tracking-wider text-ink-muted">ACS</p>
+                        <p className="text-[11.5px] text-ink-muted">ACS</p>
                       </div>
 
                       {/* HS% */}
@@ -570,7 +562,7 @@ export function MatchHistory({
                         <p className="font-mono text-[13px] font-semibold tabular-nums text-ink">
                           {fmt(m.headshotPercent)}%
                         </p>
-                        <p className="text-[10px] uppercase tracking-wider text-ink-muted">HS%</p>
+                        <p className="text-[11.5px] text-ink-muted">HS%</p>
                       </div>
 
                       {/* RR delta pill */}
@@ -609,7 +601,7 @@ export function MatchHistory({
                             {isMvp ? 'MVP' : m.grade}
                           </span>
                         </div>
-                        <p className="text-[10px] uppercase tracking-wider text-ink-muted">Score</p>
+                        <p className="text-[11.5px] text-ink-muted">Score</p>
                       </div>
                     </button>
                   </li>
@@ -635,9 +627,7 @@ export function Rail({
   return (
     <section className="rounded-[10px] border border-white/[0.07] bg-panel/85 p-4 transition-colors hover:border-white/[0.12]">
       <div className="mb-3 flex items-baseline justify-between">
-        <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
-          {title}
-        </h2>
+        <h2 className="text-[11px] font-semibold text-ink-muted">{title}</h2>
         {action && <span className="text-[11px] tabular-nums text-ink-muted">{action}</span>}
       </div>
       {children}

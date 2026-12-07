@@ -32,7 +32,7 @@ function pct(value: number | null): string {
 function StatRow({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <span className="text-[11px] uppercase tracking-wider text-ink-muted">{label}</span>
+      <span className="text-[11px] text-ink-muted">{label}</span>
       <span className="text-right">
         <span className="tr-num text-sm font-semibold text-ink">{value}</span>
         {hint && <span className="ml-1.5 text-[11px] text-ink-muted">{hint}</span>}

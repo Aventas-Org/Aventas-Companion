@@ -927,7 +927,7 @@ export function MapPoolTable({ maps, art }: { maps: MapPool[]; art: AssetIndex |
     <div className="mt-4 overflow-x-auto">
       <table className="w-full text-[12px]">
         <thead>
-          <tr className="border-b border-white/[0.07] text-left text-[10px] uppercase tracking-[0.08em] text-ink-muted">
+          <tr className="border-b border-white/[0.07] text-left text-[11.5px] text-ink-muted">
             <th className="py-2 font-medium">Map</th>
             <th className="font-medium">Win rate</th>
             <th className="text-right font-medium">Score</th>
