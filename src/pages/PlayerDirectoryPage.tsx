@@ -13,6 +13,8 @@ import {
 import { useValorantAssets } from '../hooks/useValorantAssets';
 import { AgentFace, RankBadge, RoleMark } from '../components/ValorantGrind';
 import { agentArt, mapArt } from '../services/valorant-assets.mjs';
+import { useProfile } from '../services/profile';
+import { getDemoSession } from '../services/analysisData';
 
 interface Rank {
   tier: string;
@@ -76,8 +78,205 @@ function isPlayer(value: unknown): value is PublicPlayer {
   return true;
 }
 
+interface SelfBaseline {
+  label: string;
+  agent: string;
+  rank: string;
+  winRate: number;
+  kd: number;
+  acs: number;
+  headshotPercent: number;
+  adr: number;
+}
+
+function buildSelfBaseline(profile: ReturnType<typeof useProfile>): SelfBaseline {
+  const session = getDemoSession();
+  const total = session.matches.length;
+  const wins = session.matches.filter((m) => m.result === 'win').length;
+  const winRate = total > 0 ? (wins / total) * 100 : 0;
+  const acs = Number.isFinite(session.aimProfile.acs) ? session.aimProfile.acs : 0;
+  const kd = Number.isFinite(session.aimProfile.kdRatio) ? session.aimProfile.kdRatio : 0;
+  const headshotPercent = Number.isFinite(session.aimProfile.headshotPercent)
+    ? session.aimProfile.headshotPercent
+    : 0;
+  const adr = Math.round(acs * 0.63 * 10) / 10;
+
+  const riotLabel = profile.riotIdName.trim()
+    ? `${profile.riotIdName.trim()}${profile.riotIdTagline.trim() ? `#${profile.riotIdTagline.trim()}` : ''}`
+    : '';
+  const label = profile.displayName.trim() || riotLabel || session.player.riotId;
+  const agent = profile.favoriteAgent.trim() || session.player.mainAgent;
+  const rank = profile.showcaseRank.trim() || session.player.currentRank;
+
+  return { label, agent, rank, winRate, kd, acs, headshotPercent, adr };
+}
+
+function formatDelta(delta: number, decimals: number, suffix = ''): string {
+  if (!Number.isFinite(delta)) return '—';
+  const threshold = decimals === 0 ? 0.5 : Math.pow(10, -decimals) / 2;
+  if (Math.abs(delta) < threshold)
+    return `0${decimals > 0 ? `.${'0'.repeat(decimals)}` : ''}${suffix}`;
+  const sign = delta > 0 ? '+' : '-';
+  return `${sign}${Math.abs(delta).toFixed(decimals)}${suffix}`;
+}
+
+function PlayerComparisonCard({
+  target,
+  self,
+  art,
+}: {
+  target: PublicPlayer;
+  self: SelfBaseline;
+  art: ReturnType<typeof useValorantAssets>;
+}) {
+  const stats = target.statistics && target.statistics.games > 0 ? target.statistics : null;
+
+  const rows: Array<{
+    label: string;
+    selfVal: number;
+    targetVal: number | null;
+    decimals: number;
+    suffix?: string;
+  }> = [
+    {
+      label: 'Win %',
+      selfVal: self.winRate,
+      targetVal: stats && Number.isFinite(stats.winRate) ? stats.winRate : null,
+      decimals: 1,
+      suffix: '%',
+    },
+    {
+      label: 'K/D Ratio',
+      selfVal: self.kd,
+      targetVal: stats && Number.isFinite(stats.kd) ? stats.kd : null,
+      decimals: 2,
+    },
+    {
+      label: 'ACS',
+      selfVal: self.acs,
+      targetVal: stats && Number.isFinite(stats.acs) ? stats.acs : null,
+      decimals: 0,
+    },
+    {
+      label: 'HS %',
+      selfVal: self.headshotPercent,
+      targetVal: stats && Number.isFinite(stats.headshotPercent) ? stats.headshotPercent : null,
+      decimals: 1,
+      suffix: '%',
+    },
+    {
+      label: 'ADR',
+      selfVal: self.adr,
+      targetVal: stats && Number.isFinite(stats.adr) ? stats.adr : null,
+      decimals: 1,
+    },
+  ];
+
+  return (
+    <div className="overflow-hidden rounded-[12px] border border-white/[0.07] bg-panel">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] px-5 py-3.5">
+        <div>
+          <h3 className="font-display text-[14px] font-semibold text-ink">
+            Side-by-Side Comparison
+          </h3>
+          <p className="mt-0.5 text-[11px] text-ink-muted">
+            Your local career baseline vs {target.riotId}#{target.tagline}
+          </p>
+        </div>
+        <span className="rounded-[6px] border border-white/[0.08] bg-app px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-ink-muted">
+          Delta = You − Target
+        </span>
+      </div>
+
+      {/* Player Headers */}
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 border-b border-white/[0.06] bg-app/45 px-5 py-3.5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <AgentFace agent={self.agent} art={art} size={36} />
+          <div className="min-w-0">
+            <p className="truncate font-display text-[13px] font-semibold text-ink">{self.label}</p>
+            <div className="mt-1">
+              <RankBadge rank={self.rank} art={art} size="sm" />
+            </div>
+          </div>
+        </div>
+
+        <span className="rounded-[6px] border border-white/[0.08] bg-panel px-2 py-1 font-display text-[10px] font-bold uppercase tracking-widest text-ink-muted">
+          VS
+        </span>
+
+        <div className="flex min-w-0 items-center justify-end gap-2.5 text-right">
+          <div className="min-w-0">
+            <p className="truncate font-display text-[13px] font-semibold text-ink">
+              {target.riotId}
+              <span className="font-mono text-ink-muted">#{target.tagline}</span>
+            </p>
+            <div className="mt-1 flex justify-end">
+              <RankBadge rank={target.currentRank ?? null} art={art} size="sm" />
+            </div>
+          </div>
+          <AgentFace agent={target.topAgents?.[0]?.agent ?? null} art={art} size={36} />
+        </div>
+      </div>
+
+      {/* Stat Rows */}
+      <div className="divide-y divide-white/[0.05]">
+        {rows.map((row) => {
+          const hasTarget = row.targetVal !== null;
+          const delta = hasTarget ? row.selfVal - row.targetVal! : null;
+          const threshold = row.decimals === 0 ? 0.5 : Math.pow(10, -row.decimals) / 2;
+          const isPositive = delta !== null && delta >= threshold;
+          const isNegative = delta !== null && delta <= -threshold;
+
+          return (
+            <div
+              key={row.label}
+              className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-5 py-2.5 text-xs tabular-nums"
+            >
+              <div className="flex items-center gap-2">
+                <span className="font-display text-[13px] font-semibold text-ink">
+                  {formatMetric(row.selfVal, row.decimals, row.suffix ?? '')}
+                </span>
+              </div>
+
+              <div className="flex min-w-[120px] flex-col items-center">
+                <span className="text-[10px] font-medium uppercase tracking-wider text-ink-muted">
+                  {row.label}
+                </span>
+                {delta !== null ? (
+                  <span
+                    className={[
+                      'mt-0.5 rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold',
+                      isPositive
+                        ? 'bg-win/10 text-win'
+                        : isNegative
+                          ? 'bg-loss/10 text-loss'
+                          : 'bg-white/[0.05] text-ink-muted',
+                    ].join(' ')}
+                  >
+                    {formatDelta(delta, row.decimals, row.suffix ?? '')}
+                  </span>
+                ) : (
+                  <span className="mt-0.5 font-mono text-[11px] text-ink-muted">—</span>
+                )}
+              </div>
+
+              <div className="flex items-center justify-end">
+                <span className="font-display text-[13px] font-semibold text-ink">
+                  {hasTarget ? formatMetric(row.targetVal!, row.decimals, row.suffix ?? '') : '—'}
+                </span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function PlayerDirectoryPage() {
   const art = useValorantAssets();
+  const profile = useProfile();
+  const selfBaseline = buildSelfBaseline(profile);
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<Status>('idle');
   const [searchError, setSearchError] = useState('');
@@ -431,6 +630,8 @@ export function PlayerDirectoryPage() {
                   detail="This player chose to be listed, but no public competitive history has been synchronized."
                 />
               )}
+
+              <PlayerComparisonCard target={active} self={selfBaseline} art={art} />
 
               {!!active.topAgents?.length && (
                 <div className="overflow-hidden rounded-[12px] border border-white/[0.07] bg-panel">

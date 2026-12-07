@@ -1,4 +1,10 @@
-import type { Match, MatchFilter, MatchResult } from '../types/match';
+import type {
+  ActRankEntry,
+  DuoSynergyEntry,
+  Match,
+  MatchFilter,
+  MatchResult,
+} from '../types/match';
 
 /**
  * Aggregated statistics derived from a set of matches.
@@ -453,4 +459,206 @@ export function buildMetricTrendSeries(
 export function formatMetric(value: number | null, decimals = 1, suffix = ''): string {
   if (value === null || !Number.isFinite(value)) return 'N/A';
   return `${value.toFixed(decimals)}${suffix}`;
+}
+
+const TIER_ORDER = [
+  'Iron',
+  'Bronze',
+  'Silver',
+  'Gold',
+  'Platinum',
+  'Diamond',
+  'Ascendant',
+  'Immortal',
+  'Radiant',
+] as const;
+
+function parseRankScore(raw: string | undefined): { label: string; score: number } | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const match = trimmed.match(
+    /^(iron|bronze|silver|gold|platinum|diamond|ascendant|immortal|radiant)(?:\s*([1-3]))?$/i,
+  );
+  if (!match) return null;
+
+  const tierIdx = TIER_ORDER.findIndex((t) => t.toLowerCase() === match[1].toLowerCase());
+  if (tierIdx < 0) return null;
+
+  const canonicalTier = TIER_ORDER[tierIdx];
+  if (canonicalTier === 'Radiant') {
+    return { label: 'Radiant', score: tierIdx * 3 + 3 };
+  }
+  const division = match[2] ? Number(match[2]) : 1;
+  const clampedDiv = Number.isFinite(division) ? Math.min(3, Math.max(1, division)) : 1;
+  return {
+    label: `${canonicalTier} ${clampedDiv}`,
+    score: tierIdx * 3 + clampedDiv,
+  };
+}
+
+function inferActLabel(match: Match): string {
+  if (typeof match.act === 'string' && match.act.trim()) {
+    return match.act.trim();
+  }
+  const time = new Date(match.date).getTime();
+  if (Number.isFinite(time)) {
+    const d = new Date(time);
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return `${months[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  }
+  return 'Unknown Act';
+}
+
+function extractMatchRank(match: Match): string | undefined {
+  if (typeof match.rank === 'string' && match.rank.trim()) {
+    return match.rank.trim();
+  }
+  const selfRow = match.scoreboard?.find((row) => row.isSelf);
+  if (selfRow && typeof selfRow.rank === 'string' && selfRow.rank.trim()) {
+    return selfRow.rank.trim();
+  }
+  return undefined;
+}
+
+/**
+ * Aggregates win-rate and K/D synergy for each party teammate across `partyMembers`.
+ * Sorted by match count descending, then winRate descending, then teammate name.
+ */
+export function computeDuoSynergy(matches: Match[]): DuoSynergyEntry[] {
+  const buckets = new Map<
+    string,
+    { teammate: string; matches: number; wins: number; kills: number; deaths: number }
+  >();
+
+  for (const m of matches) {
+    if (!Array.isArray(m.partyMembers) || m.partyMembers.length === 0) continue;
+    const seenInMatch = new Set<string>();
+    const kills = isFiniteNum(m.kills) ? m.kills : 0;
+    const deaths = isFiniteNum(m.deaths) ? m.deaths : 0;
+    const isWin = m.result === 'victory';
+
+    for (const rawName of m.partyMembers) {
+      if (typeof rawName !== 'string') continue;
+      const teammate = rawName.trim();
+      if (!teammate) continue;
+      const key = teammate.toLowerCase();
+      if (seenInMatch.has(key)) continue;
+      seenInMatch.add(key);
+
+      const entry = buckets.get(key) ?? {
+        teammate,
+        matches: 0,
+        wins: 0,
+        kills: 0,
+        deaths: 0,
+      };
+      entry.matches += 1;
+      if (isWin) entry.wins += 1;
+      entry.kills += kills;
+      entry.deaths += deaths;
+      buckets.set(key, entry);
+    }
+  }
+
+  const rows: DuoSynergyEntry[] = [];
+  for (const entry of buckets.values()) {
+    const rawWinRate = entry.matches > 0 ? (entry.wins / entry.matches) * 100 : 0;
+    const winRate = Number.isFinite(rawWinRate) ? Number(rawWinRate.toFixed(1)) : 0;
+    const rawKd = entry.deaths > 0 ? entry.kills / entry.deaths : entry.kills;
+    const kd = Number.isFinite(rawKd) ? Number(rawKd.toFixed(2)) : 0;
+
+    rows.push({
+      teammate: entry.teammate,
+      matches: entry.matches,
+      wins: entry.wins,
+      winRate,
+      kd,
+    });
+  }
+
+  return rows.sort((a, b) => {
+    if (b.matches !== a.matches) return b.matches - a.matches;
+    if (b.winRate !== a.winRate) return b.winRate - a.winRate;
+    return a.teammate.localeCompare(b.teammate);
+  });
+}
+
+/**
+ * Builds chronological (oldest-first) per-act rank & RR progression entries.
+ */
+export function buildActRankHistory(matches: Match[]): ActRankEntry[] {
+  if (matches.length === 0) return [];
+
+  const sorted = [...matches].sort((a, b) => {
+    const ta = new Date(a.date).getTime();
+    const tb = new Date(b.date).getTime();
+    return (Number.isFinite(ta) ? ta : 0) - (Number.isFinite(tb) ? tb : 0);
+  });
+
+  const groups = new Map<
+    string,
+    {
+      act: string;
+      wins: number;
+      netRr: number;
+      peakScore: number;
+      peakTier: string;
+      endTier: string;
+    }
+  >();
+
+  for (const m of sorted) {
+    const act = inferActLabel(m);
+    const group = groups.get(act) ?? {
+      act,
+      wins: 0,
+      netRr: 0,
+      peakScore: -1,
+      peakTier: 'Unranked',
+      endTier: 'Unranked',
+    };
+
+    if (m.result === 'victory') {
+      group.wins += 1;
+    }
+    if (isFiniteNum(m.rrChange)) {
+      const nextRr = group.netRr + m.rrChange;
+      if (Number.isFinite(nextRr)) {
+        group.netRr = nextRr;
+      }
+    }
+
+    const parsedRank = parseRankScore(extractMatchRank(m));
+    if (parsedRank) {
+      if (parsedRank.score > group.peakScore) {
+        group.peakScore = parsedRank.score;
+        group.peakTier = parsedRank.label;
+      }
+      group.endTier = parsedRank.label;
+    }
+
+    groups.set(act, group);
+  }
+
+  return Array.from(groups.values()).map((g) => ({
+    act: g.act,
+    peakTier: g.peakTier,
+    endTier: g.endTier,
+    wins: g.wins,
+    netRr: Number.isFinite(g.netRr) ? g.netRr : 0,
+  }));
 }

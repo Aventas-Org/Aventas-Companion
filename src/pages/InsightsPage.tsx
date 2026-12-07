@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { DemoDataNotice } from '../components/DemoDataNotice';
 import { INSIGHT_CATEGORY_LABELS, InsightCard } from '../components/InsightCard';
 import { SegmentedControl } from '../components/SegmentedControl';
-import { PageHeader } from '../components/WorkspaceUI';
+import { PageHeader, Signal } from '../components/WorkspaceUI';
 import { useAnalysis } from '../hooks/useAnalysis';
 import { filterRoundsByMatches } from '../services/analysisStats';
 import { analyzeWindow } from '../services/analysisView';
@@ -19,7 +19,7 @@ function pct(value: number | null): string {
 }
 
 export function InsightsPage() {
-  const { session, history, recent } = useAnalysis();
+  const { session, history, recent, isLive } = useAnalysis();
   const [windowId, setWindowId] = useState<WindowId>('recent');
   const [selectedAgent, setSelectedAgent] = useState<string>('all');
   const [selectedMap, setSelectedMap] = useState<string>('all');
@@ -68,16 +68,21 @@ export function InsightsPage() {
         title="Insights"
         description="Automated takeaways from your match data — no numbers to decode, just what to change before your next queue."
         action={
-          <SegmentedControl
-            ariaLabel="Insights window"
-            value={windowId}
-            options={WINDOW_OPTIONS}
-            onChange={setWindowId}
-          />
+          <>
+            <Signal tone={isLive ? 'live' : 'warning'}>
+              {isLive ? 'Live data' : 'Sample data'}
+            </Signal>
+            <SegmentedControl
+              ariaLabel="Insights window"
+              value={windowId}
+              options={WINDOW_OPTIONS}
+              onChange={setWindowId}
+            />
+          </>
         }
       />
 
-      <DemoDataNotice />
+      {!isLive && <DemoDataNotice />}
 
       <section
         aria-label="Insight slice filters"

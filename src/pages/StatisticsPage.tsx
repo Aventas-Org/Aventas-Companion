@@ -2,14 +2,16 @@ import { useEffect, useMemo, useState } from 'react';
 import { DemoDataNotice } from '../components/DemoDataNotice';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { TrendChart } from '../components/TrendChart';
-import { AgentFace, WeaponArt } from '../components/ValorantGrind';
-import { PageHeader } from '../components/WorkspaceUI';
+import { AgentFace, RankBadge, WeaponArt } from '../components/ValorantGrind';
+import { PageHeader, Signal } from '../components/WorkspaceUI';
+import { useAnalysis } from '../hooks/useAnalysis';
 import { useValorantAssets } from '../hooks/useValorantAssets';
-import { getDemoMatches } from '../services/matchData';
 import { mapArt, weaponArt } from '../services/valorant-assets.mjs';
 import {
+  buildActRankHistory,
   buildMetricTrendSeries,
   computeAgentBreakdown,
+  computeDuoSynergy,
   computeHitDistribution,
   computeMapBreakdown,
   computeMatchStats,
@@ -59,7 +61,7 @@ function StatTile({
 
 export function StatisticsPage() {
   const art = useValorantAssets();
-  const allMatches = useMemo(() => getDemoMatches('all'), []);
+  const { matches: allMatches, isLive } = useAnalysis();
   const choices = useMemo(() => getMatchFilterOptions(allMatches), [allMatches]);
 
   const [agent, setAgent] = useState<string>('all');
@@ -85,6 +87,8 @@ export function StatisticsPage() {
   const mapBreakdown = useMemo(() => computeMapBreakdown(matches), [matches]);
   const weaponBreakdown = useMemo(() => computeWeaponBreakdown(matches), [matches]);
   const trend = useMemo(() => buildMetricTrendSeries(matches, trendMetric), [matches, trendMetric]);
+  const actHistory = useMemo(() => buildActRankHistory(matches), [matches]);
+  const duoSynergy = useMemo(() => computeDuoSynergy(matches), [matches]);
 
   const hasData = matches.length > 0;
   const resetFilters = () => {
@@ -99,9 +103,12 @@ export function StatisticsPage() {
         eyebrow="Aventas / Analytics"
         title="Statistics"
         description="Aggregated performance metrics derived from your match history."
+        action={
+          <Signal tone={isLive ? 'live' : 'warning'}>{isLive ? 'Live data' : 'Sample data'}</Signal>
+        }
       />
 
-      <DemoDataNotice />
+      {!isLive && <DemoDataNotice />}
 
       {/* Unified Filter Bar */}
       <section
@@ -525,6 +532,102 @@ export function StatisticsPage() {
                 loss rate across selection
               </p>
             </div>
+          </div>
+
+          {/* Act / Episode Rank Progression & Duo / Squad Synergy */}
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            <section className="rounded-[10px] border border-white/[0.07] bg-panel p-5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="av-eyebrow">Act / Episode Rank &amp; RR Progression</h3>
+                <span className="text-[11px] tabular-nums text-ink-muted">
+                  {actHistory.length} {actHistory.length === 1 ? 'act' : 'acts'}
+                </span>
+              </div>
+              {actHistory.length === 0 ? (
+                <p className="mt-4 text-xs text-ink-muted">
+                  No act rank progression recorded in this selection.
+                </p>
+              ) : (
+                <div className="mt-3.5 divide-y divide-white/[0.06] rounded-[8px] border border-white/[0.06] bg-[#090D14]/45">
+                  {actHistory.map((entry) => (
+                    <div
+                      key={entry.act}
+                      className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-3 transition-colors hover:bg-white/[0.02]"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-ink">{entry.act}</p>
+                        <p className="mt-0.5 text-[11px] tabular-nums text-ink-muted">
+                          {entry.wins} {entry.wins === 1 ? 'win' : 'wins'}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[10px] uppercase tracking-wider text-ink-muted">
+                            Peak
+                          </span>
+                          <RankBadge rank={entry.peakTier} art={art} size="sm" />
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[10px] uppercase tracking-wider text-ink-muted">
+                            End
+                          </span>
+                          <RankBadge rank={entry.endTier} art={art} size="sm" />
+                        </div>
+                        <span
+                          className={`min-w-[64px] text-right font-display text-xs font-semibold tabular-nums ${
+                            entry.netRr >= 0 ? 'text-win' : 'text-loss'
+                          }`}
+                        >
+                          {entry.netRr >= 0 ? '+' : ''}
+                          {entry.netRr} RR
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section className="rounded-[10px] border border-white/[0.07] bg-panel p-5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="av-eyebrow">Duo / Squad Synergy</h3>
+                <span className="text-[11px] tabular-nums text-ink-muted">
+                  {duoSynergy.length} {duoSynergy.length === 1 ? 'teammate' : 'teammates'}
+                </span>
+              </div>
+              {duoSynergy.length === 0 ? (
+                <p className="mt-4 text-xs text-ink-muted">
+                  No party / duo matches recorded in this selection.
+                </p>
+              ) : (
+                <div className="mt-3.5 divide-y divide-white/[0.06] rounded-[8px] border border-white/[0.06] bg-[#090D14]/45">
+                  {duoSynergy.map((row) => (
+                    <div
+                      key={row.teammate}
+                      className="flex items-center justify-between gap-3 px-3.5 py-2.5 transition-colors hover:bg-white/[0.02]"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-ink">{row.teammate}</p>
+                        <p className="text-[11px] tabular-nums text-ink-muted">
+                          {row.wins}W / {Math.max(0, row.matches - row.wins)}L · {row.matches}{' '}
+                          {row.matches === 1 ? 'match' : 'matches'}
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right tabular-nums">
+                        <p
+                          className={`font-display text-sm font-semibold ${
+                            row.winRate >= 50 ? 'text-win' : 'text-ink'
+                          }`}
+                        >
+                          {formatMetric(row.winRate, 1, '%')} WR
+                        </p>
+                        <p className="text-[11px] text-ink-muted">{formatMetric(row.kd, 2)} K/D</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
           </div>
         </>
       )}

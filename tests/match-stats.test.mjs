@@ -181,4 +181,112 @@ describe('matchStats helpers', () => {
     assert.equal(matchStats.formatMetric(null, 1, '%'), 'N/A');
     assert.equal(matchStats.formatMetric(25.46, 1, '%'), '25.5%');
   });
+
+  it('computes duo/squad synergy safely with deduplication and zero-death guards', () => {
+    const synergy = matchStats.computeDuoSynergy(sampleMatches);
+    assert.ok(synergy.length >= 3);
+    assert.ok(synergy[0].matches >= synergy[1].matches);
+
+    const kestrel = synergy.find((s) => s.teammate === 'Kestrel#NA1');
+    assert.ok(kestrel);
+    assert.equal(kestrel.matches, 5);
+    assert.equal(kestrel.wins, 4);
+    assert.equal(kestrel.winRate, 80);
+    assert.ok(Number.isFinite(kestrel.kd) && kestrel.kd > 0);
+
+    const synthetic = matchStats.computeDuoSynergy([
+      {
+        id: 's1',
+        result: 'victory',
+        score: '13 - 0',
+        map: 'Ascent',
+        date: '2026-10-10T00:00:00Z',
+        kills: 20,
+        deaths: 0,
+        assists: 2,
+        partyMembers: ['Duo#1', 'Duo#1', '  '],
+      },
+      {
+        id: 's2',
+        result: 'defeat',
+        score: '10 - 13',
+        map: 'Bind',
+        date: '2026-10-09T00:00:00Z',
+        kills: Number.NaN,
+        deaths: Number.NaN,
+        assists: 0,
+        partyMembers: ['Duo#1'],
+      },
+    ]);
+    assert.equal(synthetic.length, 1);
+    assert.equal(synthetic[0].matches, 2);
+    assert.equal(synthetic[0].wins, 1);
+    assert.equal(synthetic[0].winRate, 50);
+    assert.equal(synthetic[0].kd, 20);
+    assert.deepEqual(matchStats.computeDuoSynergy([]), []);
+  });
+
+  it('builds chronological act rank history with peak/end tiers and RR totals', () => {
+    const history = matchStats.buildActRankHistory(sampleMatches);
+    assert.equal(history.length, 2);
+    assert.equal(history[0].act, 'V26 A4');
+    assert.equal(history[0].peakTier, 'Ascendant 1');
+    assert.equal(history[0].endTier, 'Ascendant 1');
+    assert.equal(history[0].wins, 3);
+    assert.equal(history[0].netRr, 19);
+
+    assert.equal(history[1].act, 'V26 A5');
+    assert.equal(history[1].peakTier, 'Ascendant 2');
+    assert.equal(history[1].endTier, 'Ascendant 2');
+    assert.equal(history[1].wins, 4);
+    assert.equal(history[1].netRr, 30);
+
+    const fallbackAct = matchStats.buildActRankHistory([
+      {
+        id: 'a1',
+        result: 'victory',
+        score: '13 - 10',
+        map: 'Bind',
+        date: '2026-08-15T12:00:00Z',
+        kills: 15,
+        deaths: 10,
+        assists: 3,
+        rrChange: Number.NaN,
+        scoreboard: [
+          {
+            name: 'Self#1',
+            team: 'ally',
+            agent: 'Jett',
+            rank: 'Diamond 2',
+            acs: 220,
+            kills: 15,
+            deaths: 10,
+            assists: 3,
+            firstBloods: 2,
+            plants: 1,
+            defuses: 0,
+            isSelf: true,
+          },
+        ],
+      },
+    ]);
+    assert.equal(fallbackAct.length, 1);
+    assert.equal(fallbackAct[0].act, 'Aug 2026');
+    assert.equal(fallbackAct[0].peakTier, 'Diamond 2');
+    assert.equal(fallbackAct[0].netRr, 0);
+    assert.deepEqual(matchStats.buildActRankHistory([]), []);
+  });
+
+  it('includes 10-player scoreboards (5 ally + 5 enemy) on key demo matches', () => {
+    const withBoards = sampleMatches.filter((m) => Array.isArray(m.scoreboard));
+    assert.ok(withBoards.length >= 4);
+    for (const m of withBoards) {
+      assert.equal(m.scoreboard.length, 10, `Expected 10 scoreboard rows for ${m.id}`);
+      const allies = m.scoreboard.filter((r) => r.team === 'ally');
+      const enemies = m.scoreboard.filter((r) => r.team === 'enemy');
+      assert.equal(allies.length, 5, `Expected 5 allies for ${m.id}`);
+      assert.equal(enemies.length, 5, `Expected 5 enemies for ${m.id}`);
+      assert.equal(allies.filter((r) => r.isSelf).length, 1, `Expected 1 isSelf row for ${m.id}`);
+    }
+  });
 });

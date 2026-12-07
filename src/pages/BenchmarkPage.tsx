@@ -3,7 +3,7 @@ import { BenchmarkLegend, BenchmarkTrack } from '../components/BenchmarkTrack';
 import { DemoDataNotice } from '../components/DemoDataNotice';
 import { RoleGradeCard } from '../components/RoleGradeCard';
 import { AgentFace, RankBadge, RoleMark } from '../components/ValorantGrind';
-import { PageHeader } from '../components/WorkspaceUI';
+import { PageHeader, Signal } from '../components/WorkspaceUI';
 import { useAnalysis } from '../hooks/useAnalysis';
 import { useValorantAssets } from '../hooks/useValorantAssets';
 
@@ -16,7 +16,7 @@ const LADDER_MILESTONES = [
 ] as const;
 
 export function BenchmarkPage() {
-  const { session, history } = useAnalysis();
+  const { session, history, isLive } = useAnalysis();
   const art = useValorantAssets();
   const { comparisons, roleGrades } = history;
 
@@ -46,9 +46,12 @@ export function BenchmarkPage() {
         eyebrow="Rank Calibration"
         title="Rank Benchmark"
         description="See exactly how your numbers stack up against the rank you are chasing — and which part of your game is holding you back."
+        action={
+          <Signal tone={isLive ? 'live' : 'warning'}>{isLive ? 'Live data' : 'Sample data'}</Signal>
+        }
       />
 
-      <DemoDataNotice />
+      {!isLive && <DemoDataNotice />}
 
       <section className="rounded-[10px] border border-white/[0.07] bg-panel p-5">
         <div>

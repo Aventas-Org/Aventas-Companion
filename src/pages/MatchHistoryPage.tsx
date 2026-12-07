@@ -1,21 +1,27 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { Match, MatchFilter } from '../types/match';
 import { MatchFilter as MatchFilterTabs } from '../components/MatchFilter';
 import { MatchHistoryItem } from '../components/MatchHistoryItem';
 import { MatchDetailPanel } from '../components/MatchDetailPanel';
 import { DemoDataNotice } from '../components/DemoDataNotice';
 import { PageHeader, Signal } from '../components/WorkspaceUI';
+import { useAnalysis } from '../hooks/useAnalysis';
 import { useValorantAssets } from '../hooks/useValorantAssets';
-import { getDemoMatches, getDemoMatchById } from '../services/matchData';
 
 export function MatchHistoryPage() {
   const [filter, setFilter] = useState<MatchFilter>('all');
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
   const art = useValorantAssets();
+  const { matches: allMatches, isLive } = useAnalysis();
 
-  const matches = getDemoMatches(filter);
+  const matches = useMemo(() => {
+    if (filter === 'wins') return allMatches.filter((m) => m.result === 'victory');
+    if (filter === 'losses') return allMatches.filter((m) => m.result === 'defeat');
+    return allMatches;
+  }, [allMatches, filter]);
+
   const selectedMatch: Match | undefined = selectedMatchId
-    ? getDemoMatchById(selectedMatchId)
+    ? allMatches.find((m) => m.id === selectedMatchId)
     : undefined;
 
   const handleFilterChange = (newFilter: MatchFilter) => {
@@ -36,11 +42,17 @@ export function MatchHistoryPage() {
       <PageHeader
         eyebrow="Match Archive"
         title="Match History"
-        description="Explore a sample match history. Your actual website records are available under Live Tracker once authorized."
-        action={<Signal tone="warning">Sample data</Signal>}
+        description={
+          isLive
+            ? 'Inspect your recorded matches, scoreboards, and round-by-round telemetry.'
+            : 'Explore a sample match history. Your actual website records are available under Live Tracker once authorized.'
+        }
+        action={
+          <Signal tone={isLive ? 'live' : 'warning'}>{isLive ? 'Live data' : 'Sample data'}</Signal>
+        }
       />
 
-      <DemoDataNotice />
+      {!isLive && <DemoDataNotice />}
 
       {/* Unified filter bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-white/[0.07] bg-panel px-4 py-3">
