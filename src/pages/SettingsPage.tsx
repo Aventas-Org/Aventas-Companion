@@ -21,6 +21,7 @@ import {
   exportLocalCompanionData,
   resetAllLocalData,
 } from '../services/localData';
+import { resetProfile } from '../services/profile';
 import {
   ACCENT_OPTIONS,
   THEME_PRESETS,
@@ -246,6 +247,7 @@ export function SettingsPage() {
 
   const handleFullReset = () => {
     resetAllLocalData();
+    resetProfile();
     theme.resetTheme();
     setPrefs(DEFAULT_PREFS);
     setConfirmReset(false);
@@ -322,7 +324,7 @@ export function SettingsPage() {
                   </div>
                   <p className="text-[11px] leading-relaxed text-ink-muted">
                     {activePreset?.label ?? theme.presetId} ·{' '}
-                    {theme.style === 'flat' ? 'Flat' : theme.style === '3d' ? '3D' : 'Shine'}
+                    {THEME_STYLES.find((s) => s.value === theme.style)?.label ?? theme.style}
                     {theme.presetId === 'auto' &&
                       ` · following your system (${theme.systemPrefersDark ? 'dark' : 'light'})`}
                     {theme.accentOverride ? ` · accent ${theme.accentOverride}` : ''}
@@ -332,7 +334,7 @@ export function SettingsPage() {
 
               <SectionCard
                 title="Select a preset"
-                subtitle="Twelve palettes, each with its own artwork behind the panels."
+                subtitle={`${THEME_PRESETS.length} palettes, each with its own artwork behind the panels.`}
                 action={
                   <SegmentedControl<PresetFilter>
                     value={filter}

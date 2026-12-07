@@ -11,6 +11,7 @@ const KNOWN_USER_KEYS = [
   'aventas.checkins',
   'aventas.theme',
   'aventas.theme.v1',
+  'aventas.profile.v2',
   'aventas.prefs',
   'aventas.grind.mode',
   'aventas.grind.seen',
