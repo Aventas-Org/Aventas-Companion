@@ -3,6 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { useValorantStatus } from '../hooks/useValorantStatus';
 import { OverlayControl } from '../components/OverlayControl';
 import { ConnectionDiagnostics } from '../components/ConnectionDiagnostics';
+import { PerformanceLab } from '../components/PerformanceLab';
 import { PageHeader, SectionHeading, Signal } from '../components/WorkspaceUI';
 
 interface Metrics {
@@ -322,6 +323,7 @@ export function GamingUtilitiesPage() {
         </div>
       </section>
       <ConnectionDiagnostics />
+      <PerformanceLab />
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,.85fr)]">
         <section className="workspace-panel p-6">
           <SectionHeading
@@ -343,7 +345,7 @@ export function GamingUtilitiesPage() {
               ['Privacy', 'No telemetry upload to Aventas; hardware metrics remain on-device.'],
               [
                 'Not supported',
-                'GPU temperatures and true in-game FPS need a separate, approved provider.',
+                'GPU temperatures and live FPS capture require a separate provider. Performance Lab analyzes imported frame captures.',
               ],
             ].map(([title, detail], i) => (
               <div
