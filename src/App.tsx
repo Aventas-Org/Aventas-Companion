@@ -126,17 +126,17 @@ function Workbench() {
     <div className="app-shell flex h-screen w-screen min-w-[320px] overflow-hidden text-ink">
       <Sidebar active={active} onNavigate={setActive} onSearch={() => setSearchOpen(true)} />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="app-topbar z-20 flex h-[64px] shrink-0 items-center justify-between gap-4 px-5 xl:px-10">
+        <header className="app-topbar z-20 flex h-[64px] shrink-0 items-center justify-between gap-4 px-5 backdrop-blur-xl xl:px-10">
           <div className="flex min-w-0 items-center gap-3">
             <span className="hidden text-[12px] font-semibold text-ink-muted md:inline">
               Companion
             </span>
-            <span className="hidden h-[13px] w-px bg-line md:inline" aria-hidden="true" />
+            <span className="hidden h-[13px] w-px bg-line/70 md:inline" aria-hidden="true" />
             <span className="truncate font-display text-[14px] font-semibold text-ink">
               {item.label.startsWith('Demo: ') ? item.label.replace('Demo: ', '') : item.label}
             </span>
             {isDemo && (
-              <span className="a-chip hidden border-amber-500/25 text-amber-300 md:inline-flex">
+              <span className="a-chip hidden md:inline-flex" data-tone="warning">
                 Sample data
               </span>
             )}
@@ -155,11 +155,11 @@ function Workbench() {
                   ? 'Connecting…'
                   : 'Guest session'}
             </span>
-            <span className="hidden h-5 w-px bg-line md:block" />
+            <span className="hidden h-5 w-px bg-line/70 md:block" />
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              className="a-button !px-3 !py-2"
+              className="a-button !px-3 !py-1.5"
               title="Find a page (Ctrl+K)"
               aria-label="Find a page"
             >

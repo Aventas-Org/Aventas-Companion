@@ -273,7 +273,7 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
 
   if (source.phase === 'loading' || !grind)
     return (
-      <div className="page-stage space-y-8">
+      <div className="page-stage space-y-6">
         {header}
         {source.phase === 'error' ? (
           <ErrorWorkspace detail={source.message} onRetry={() => setRevision((v) => v + 1)} />
@@ -285,7 +285,7 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
 
   if (!grind.matches)
     return (
-      <div className="page-stage space-y-8">
+      <div className="page-stage space-y-6">
         {header}
         <EmptyWorkspace
           kicker="Level 1"
@@ -302,7 +302,7 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
 
   const proOn = source.phase === 'ready' && source.pro.active;
   return (
-    <div className="page-stage space-y-7">
+    <div className="page-stage space-y-6">
       {header}
 
       {levelUp && (
@@ -441,7 +441,7 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
       </section>
 
       <details className="tr-rail group" open>
-        <summary className="flex cursor-pointer list-none items-baseline justify-between text-[15px] font-semibold text-ink">
+        <summary className="flex cursor-pointer list-none items-baseline justify-between font-display text-[15px] font-semibold text-ink">
           Badges and agent mastery
           <span className="text-[12px] font-normal text-ink-muted">
             {grind.badges.filter((b) => b.tier).length} of {grind.badges.length} badges ·{' '}

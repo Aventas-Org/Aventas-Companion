@@ -1,4 +1,4 @@
-import type { ThemePalette, ThemeStyle } from '../services/themePresets';
+import { hexToChannels, type ThemePalette, type ThemeStyle } from '../services/themePresets';
 
 interface ThemePreviewProps {
   palette: ThemePalette;
@@ -13,14 +13,34 @@ interface ThemePreviewProps {
  * against the *active* theme, which is exactly what this must avoid.
  */
 export function ThemePreview({ palette, style }: ThemePreviewProps) {
+  const isGlass = style === 'glass';
+  const isLight = palette.scheme === 'light';
+
   const shellShadow =
     style === '3d'
       ? '0 10px 20px -12px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.06)'
-      : '0 6px 14px -12px rgba(0, 0, 0, 0.6)';
+      : isGlass
+        ? `0 10px 22px -12px rgba(0, 0, 0, ${isLight ? '0.2' : '0.7'}), inset 0 1px 0 ${isLight ? 'rgba(255, 255, 255, 0.85)' : 'rgba(255, 255, 255, 0.16)'}`
+        : '0 6px 14px -12px rgba(0, 0, 0, 0.6)';
+
   const gloss =
     style === 'shine'
       ? 'linear-gradient(180deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0) 55%)'
-      : undefined;
+      : isGlass
+        ? `linear-gradient(160deg, ${isLight ? 'rgba(255, 255, 255, 0.35)' : 'rgba(255, 255, 255, 0.08)'}, transparent 60%)`
+        : undefined;
+
+  const panelFill = isGlass
+    ? `rgb(${hexToChannels(palette.panel)} / ${isLight ? '0.68' : '0.58'})`
+    : palette.panel;
+
+  const tileFill = isGlass
+    ? `rgb(${hexToChannels(palette.app)} / ${isLight ? '0.52' : '0.45'})`
+    : palette.app;
+
+  const glassBorder = isGlass
+    ? `1px solid ${isLight ? 'rgba(255, 255, 255, 0.72)' : 'rgba(255, 255, 255, 0.14)'}`
+    : undefined;
 
   return (
     <div
@@ -31,15 +51,20 @@ export function ThemePreview({ palette, style }: ThemePreviewProps) {
       <div
         className="absolute inset-[7%] flex gap-[3%] overflow-hidden rounded-[4px]"
         style={{
-          backgroundColor: palette.panel,
+          backgroundColor: panelFill,
           backgroundImage: gloss,
           boxShadow: shellShadow,
+          border: glassBorder,
+          backdropFilter: isGlass ? 'blur(8px) saturate(140%)' : undefined,
+          WebkitBackdropFilter: isGlass ? 'blur(8px) saturate(140%)' : undefined,
         }}
       >
         {/* Navigation rail. */}
         <div
           className="flex h-full w-[18%] flex-col gap-[7%] p-[6%]"
-          style={{ borderRight: `1px solid ${palette.line}` }}
+          style={{
+            borderRight: `1px solid ${isGlass ? (isLight ? 'rgba(255, 255, 255, 0.45)' : 'rgba(255, 255, 255, 0.10)') : palette.line}`,
+          }}
         >
           <div
             className="h-[5px] w-full rounded-full"
@@ -68,7 +93,10 @@ export function ThemePreview({ palette, style }: ThemePreviewProps) {
               <div
                 key={index}
                 className="flex flex-1 items-center gap-[6%] rounded-[3px] px-[6%]"
-                style={{ backgroundColor: palette.app, border: `1px solid ${palette.line}` }}
+                style={{
+                  backgroundColor: tileFill,
+                  border: `1px solid ${isGlass ? (isLight ? 'rgba(255, 255, 255, 0.5)' : 'rgba(255, 255, 255, 0.10)') : palette.line}`,
+                }}
               >
                 <div
                   className="h-[4px] rounded-full"

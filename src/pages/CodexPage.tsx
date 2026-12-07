@@ -146,7 +146,7 @@ function WeaponCard({ weapon }: { weapon: WeaponArt }) {
                 <span className="a-number flex items-center gap-1.5 font-semibold">
                   <span className="text-win">{Math.round(range.headDamage)}</span>
                   <span className="text-ink-muted">/</span>
-                  <span className="text-accent-ink">{Math.round(range.bodyDamage)}</span>
+                  <span className="text-ink">{Math.round(range.bodyDamage)}</span>
                   <span className="text-ink-muted">/</span>
                   <span className="text-ink-muted">{Math.round(range.legDamage)}</span>
                 </span>
@@ -210,7 +210,7 @@ function WeaponsTab({ assets }: { assets: AssetIndex | null }) {
                 className={
                   'rounded-[7px] border px-2.5 py-1.5 text-[12px] font-medium transition-colors ' +
                   (active
-                    ? 'border-accent/50 bg-accent/15 text-accent-ink'
+                    ? 'border-accent/50 bg-accent/15 text-accent'
                     : 'border-line bg-app/50 text-ink-muted hover:text-ink')
                 }
               >
@@ -294,12 +294,12 @@ function AbilityRow({
             className="size-7 object-contain"
           />
         ) : (
-          <span className="font-mono text-[12px] font-semibold text-accent-ink">{keyLabel}</span>
+          <span className="font-mono text-[12px] font-semibold text-accent">{keyLabel}</span>
         )}
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <span className="rounded border border-accent/35 bg-accent/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-accent-ink">
+          <span className="rounded border border-accent/35 bg-accent/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-accent">
             {keyLabel}
           </span>
           <h4 className="truncate font-display text-[13px] font-semibold text-ink">
@@ -372,7 +372,7 @@ function AgentsTab({ assets }: { assets: AssetIndex | null }) {
                 className={
                   'inline-flex items-center gap-1.5 rounded-[7px] border px-2.5 py-1.5 text-[12px] font-medium transition-colors ' +
                   (active
-                    ? 'border-accent/50 bg-accent/15 text-accent-ink'
+                    ? 'border-accent/50 bg-accent/15 text-accent'
                     : 'border-line bg-app/50 text-ink-muted hover:text-ink')
                 }
               >
@@ -582,7 +582,7 @@ function MapsTab({ assets }: { assets: AssetIndex | null }) {
               className={
                 'rounded-[8px] border px-3 py-1.5 text-[12px] font-medium transition-colors ' +
                 (active
-                  ? 'border-accent/60 bg-accent/15 text-accent-ink'
+                  ? 'border-accent/60 bg-accent/15 text-accent'
                   : 'border-line bg-panel text-ink-muted hover:text-ink')
               }
             >
@@ -760,7 +760,7 @@ function RanksTab({ assets }: { assets: AssetIndex | null }) {
                     {tier.tier}
                   </h3>
                   {isDiamond && (
-                    <span className="a-chip border-accent/40 text-[10px] text-accent-ink">
+                    <span className="a-chip border-accent/40 bg-accent/15 text-[10px] text-accent">
                       Highlighted tier
                     </span>
                   )}
