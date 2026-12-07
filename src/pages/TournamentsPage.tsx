@@ -473,9 +473,15 @@ export function TournamentsPage() {
           label="Tournament event status"
         />
         <span className="text-[11px] text-ink-muted">
-          {(syncMode === 'live' ? 'Live feed' : syncMode === 'connecting' ? 'Connecting' : 'Auto refresh') +
+          {(syncMode === 'live'
+            ? 'Live feed'
+            : syncMode === 'connecting'
+              ? 'Connecting'
+              : 'Auto refresh') +
             ' · ' +
-            (lastSync ? 'Last website check ' + new Date(lastSync).toLocaleTimeString() : 'Waiting for website')}
+            (lastSync
+              ? 'Last website check ' + new Date(lastSync).toLocaleTimeString()
+              : 'Waiting for website')}
         </span>
       </div>
       {listing.phase === 'loading' && (
