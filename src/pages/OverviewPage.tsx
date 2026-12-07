@@ -11,6 +11,7 @@ import { useValorantAssets } from '../hooks/useValorantAssets';
 import { AgentFace, RankBadge } from '../components/ValorantGrind';
 import { mapArt } from '../services/valorant-assets.mjs';
 import { readRank } from '../services/grind.mjs';
+import { useProfile } from '../services/profile';
 
 type Data = Record<string, unknown>;
 type AccountStatus = 'loading' | 'ready' | 'unavailable';
@@ -45,7 +46,7 @@ function SignalGlyph({
 }) {
   return (
     <div
-      className="relative mx-auto flex size-[228px] items-center justify-center sm:size-[252px]"
+      className="relative mx-auto flex size-[196px] items-center justify-center sm:size-[216px]"
       aria-hidden="true"
     >
       <div
@@ -166,6 +167,7 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
   const status = useValorantStatus();
   const { phase, account, offline, error: accountError, refresh } = useAventasAccount();
   const art = useValorantAssets();
+  const userProfile = useProfile();
   const [dashboard, setDashboard] = useState<Data | null>(null);
   const [profile, setProfile] = useState<Data | null>(null);
   const [accountStatus, setAccountStatus] = useState<AccountStatus>('loading');
@@ -297,6 +299,11 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
 
   const featuredMapName = recent[0]?.map ? String(recent[0].map) : null;
   const featuredMapArt = featuredMapName ? mapArt(art, featuredMapName) : null;
+  const favoriteMapArt = userProfile.favoriteMap ? mapArt(art, userProfile.favoriteMap) : null;
+  const profileName = userProfile.displayName.trim() || account?.name || 'Guest Player';
+  const riotHandle = userProfile.riotIdName.trim()
+    ? `${userProfile.riotIdName.trim()}${userProfile.riotIdTagline.trim() ? `#${userProfile.riotIdTagline.trim()}` : ''}`
+    : null;
 
   const running = status.phase === 'ready' && status.response.status === 'running';
   const checking = status.phase === 'loading';
@@ -311,18 +318,22 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
           : 'VALORANT is not running';
 
   return (
-    <div className="page-stage space-y-7">
+    <div className="page-stage space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="page-kicker">Aventas / Home</p>
-          <h1 className="page-heading mt-2">Your competitive desk.</h1>
-          <p className="page-description mt-3">
-            Match history, tournaments and PC health — where you need them.
+          <p className="page-kicker">Aventas / Overview</p>
+          <h1 className="page-heading mt-1.5">
+            {userProfile.displayName.trim()
+              ? `${userProfile.displayName.trim()}’s Desk`
+              : 'Command Desk'}
+          </h1>
+          <p className="page-description mt-2">
+            Live process detection, verified match records, and active Aventas brackets.
           </p>
         </div>
         <button
           type="button"
-          className="a-button !py-2.5 disabled:cursor-not-allowed disabled:opacity-60"
+          className="a-button !py-2 disabled:cursor-not-allowed disabled:opacity-60"
           disabled={refreshing}
           aria-busy={refreshing}
           onClick={() => setRevision((value) => value + 1)}
@@ -340,7 +351,7 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
             <path d="M20 6v5h-5M4 18v-5h5" />
             <path d="M5.5 10a7.5 7.5 0 0 1 12.8-3M18.5 14a7.5 7.5 0 0 1-12.8 3" />
           </svg>
-          {refreshing ? 'Refreshing…' : 'Refresh dashboard'}
+          {refreshing ? 'Refreshing…' : 'Refresh'}
         </button>
       </div>
 
@@ -373,41 +384,111 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
         </div>
       )}
 
-      <section className="a-hero grid min-h-[310px] items-center gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(240px,.8fr)]">
-        <div className="p-7 sm:p-9 lg:p-11">
+      <section className="a-hero grid min-h-[250px] items-center gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(220px,.75fr)]">
+        <div className="p-6 sm:p-8 lg:p-9">
           <span className="a-chip" data-tone={running ? 'live' : 'accent'}>
             <span className="a-status-dot" />
             {running
               ? 'Local session detected'
               : status.phase === 'error'
                 ? 'Local detector offline'
-                : 'Companion is ready'}
+                : 'Ready on standby'}
           </span>
-          <h2 className="mt-6 max-w-[560px] font-display text-[34px] font-semibold leading-[1.08] tracking-[-.045em] text-ink sm:text-[43px]">
-            Every round starts
-            <br />
-            with better context.
+          <h2 className="mt-4 max-w-[520px] font-display text-[28px] font-semibold leading-[1.1] tracking-[-.04em] text-ink sm:text-[36px]">
+            {running ? 'VALORANT is live.' : 'Ready for your next match.'}
           </h2>
-          <p className="mt-4 max-w-[470px] text-[13px] leading-7 text-ink-muted">
+          <p className="mt-3 max-w-[460px] text-[13px] leading-6 text-ink-muted">
             {running
-              ? 'VALORANT is running. Review your own previous matches and keep upcoming competitions within reach.'
-              : 'Open your personal tracker, review official event brackets, or explore the practice lab while your Riot connection is being prepared.'}
+              ? 'Active game detected. Review your recent match history or track upcoming brackets.'
+              : 'Open Live Tracker for verified Riot stats, browse tournament brackets, or warm up in the Practice lab.'}
           </p>
-          <div className="mt-7 flex flex-wrap gap-2.5">
+          <div className="mt-6 flex flex-wrap gap-2.5">
             <ActionLink primary label="Open Live Tracker" onClick={() => onNavigate?.('live')} />
             <ActionLink label="Browse tournaments" onClick={() => onNavigate?.('tournaments')} />
           </div>
         </div>
-        <div className="flex flex-col items-center justify-center gap-2 pb-10 lg:pb-0 lg:pr-7">
+        <div className="flex flex-col items-center justify-center gap-2 pb-7 lg:pb-0 lg:pr-6">
           <SignalGlyph
             running={running}
             checking={checking}
             unavailable={status.phase === 'error'}
           />
-          <p className="mt-2 text-[12px] font-medium text-ink">{processLabel}</p>
+          <p className="mt-1 text-[12px] font-medium text-ink">{processLabel}</p>
           <p className="text-center text-[11px] text-ink-muted">
             Read-only process detection · no game memory access
           </p>
+        </div>
+      </section>
+
+      <section aria-label="Player profile card" className="a-panel relative overflow-hidden p-5">
+        {favoriteMapArt?.banner && (
+          <img
+            src={favoriteMapArt.banner}
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 right-0 h-full w-1/2 object-cover opacity-[.14] [mask-image:linear-gradient(90deg,transparent,black_70%)]"
+            draggable={false}
+          />
+        )}
+        <div
+          className="pointer-events-none absolute -left-16 -top-16 size-48 rounded-full opacity-[.12]"
+          style={{
+            background: `radial-gradient(circle, ${userProfile.cardAccent}, transparent 70%)`,
+          }}
+          aria-hidden="true"
+        />
+        <div className="relative flex flex-wrap items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-3.5">
+            <AgentFace agent={userProfile.favoriteAgent} art={art} size={48} />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="truncate font-display text-[17px] font-semibold text-ink">
+                  {profileName}
+                </h2>
+                {riotHandle && (
+                  <span className="font-mono text-[11px] text-ink-muted">{riotHandle}</span>
+                )}
+                <span className="a-chip text-[10px]">{userProfile.role}</span>
+                {userProfile.region && (
+                  <span className="a-chip text-[10px]">{userProfile.region}</span>
+                )}
+              </div>
+              <p className="mt-1 text-[12px] text-ink-muted">
+                Main: <span className="font-medium text-ink">{userProfile.favoriteAgent}</span>
+                {' · '}
+                Home map: <span className="font-medium text-ink">{userProfile.favoriteMap}</span>
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4">
+            {userProfile.showRankOnCard && (
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-[10px] font-semibold uppercase tracking-[.06em] text-ink-muted">
+                    Showcase
+                  </span>
+                  <RankBadge tier={userProfile.showcaseRank} art={art} size="sm" />
+                </div>
+                <span className="text-ink-muted" aria-hidden="true">
+                  →
+                </span>
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-[10px] font-semibold uppercase tracking-[.06em] text-ink-muted">
+                    Target
+                  </span>
+                  <RankBadge tier={userProfile.targetRank} art={art} size="sm" />
+                </div>
+              </div>
+            )}
+            <button
+              type="button"
+              className="a-button !py-2"
+              onClick={() => onNavigate?.('profile')}
+            >
+              Customize profile
+            </button>
+          </div>
         </div>
       </section>
 
@@ -697,11 +778,11 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
         </span>
         <div className="min-w-[220px] flex-1">
           <h2 className="font-display text-[15px] font-semibold text-ink">
-            Waiting for official Riot tracking?
+            Practice lab (Sample data)
           </h2>
-          <p className="mt-1 text-[12px] leading-6 text-ink-muted">
-            Explore sample round analysis in the Practice lab. Every practice screen is marked as
-            demo data, so you can test the interface without mistaking it for live results.
+          <p className="mt-1 text-[12px] leading-5 text-ink-muted">
+            Preview round analysis and heatmaps with clearly labelled sample data while Riot sync is
+            pending.
           </p>
         </div>
         <ActionLink label="Open Practice lab" onClick={() => onNavigate?.('performance')} />

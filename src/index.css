@@ -112,6 +112,28 @@ body {
       0 0 0 1px rgb(var(--color-accent) / 0.14),
       0 12px 24px -18px rgb(15 23 42 / 0.14);
   }
+
+  [data-style='glass']
+    :is(.bg-panel, .a-panel, .workspace-panel, .workspace-metrics, .tr-rail, .a-hero) {
+    background-color: rgb(var(--color-panel) / 0.56);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    backdrop-filter: blur(18px) saturate(140%);
+    border-color: rgb(255 255 255 / 0.13);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.14),
+      0 16px 36px -22px rgb(0 0 0 / 0.75);
+  }
+
+  [data-scheme='light'][data-style='glass']
+    :is(.bg-panel, .a-panel, .workspace-panel, .workspace-metrics, .tr-rail, .a-hero) {
+    background-color: rgb(var(--color-panel) / 0.68);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    backdrop-filter: blur(18px) saturate(140%);
+    border-color: rgb(255 255 255 / 0.72);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.85),
+      0 12px 28px -18px rgb(15 23 42 / 0.14);
+  }
 }
 
 /* Aventas command-desk system. Type and spacing come from an editorial
@@ -1018,15 +1040,26 @@ button {
     position: relative;
     overflow: hidden;
     isolation: isolate;
-    padding: 28px 32px 18px;
-    border-radius: 12px;
-    background: linear-gradient(
-      100deg,
-      rgb(var(--color-panel)) 0%,
-      rgb(var(--color-panel)) 55%,
-      rgb(var(--color-panel) / 0.6) 100%
-    );
-    border: 1px solid rgb(255 255 255 / 0.06);
+    padding: 30px 34px 18px;
+    border-radius: 0;
+    border: 0;
+    background:
+      linear-gradient(rgb(255 255 255 / 0.025) 1px, transparent 1px) 0 0 / 100% 28px,
+      linear-gradient(
+        100deg,
+        rgb(var(--color-panel)) 0%,
+        rgb(var(--color-panel)) 55%,
+        rgb(var(--color-panel) / 0.55) 100%
+      );
+  }
+  .tr-banner::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 64px;
+    height: 2px;
+    background: rgb(var(--color-accent));
   }
   .tr-banner-splash {
     position: absolute;
@@ -1048,44 +1081,55 @@ button {
     gap: 18px;
     padding: 10px 16px 10px 18px;
     text-align: left;
-    border-radius: 8px;
+    overflow: hidden;
+    isolation: isolate;
+    border-radius: 0;
     border: 1px solid rgb(var(--color-line) / 0.55);
     grid-template-columns: 40px minmax(120px, 1.3fr) 1fr 0.6fr 0.6fr 0.6fr 0.5fr 0.5fr;
     background: rgb(var(--color-panel));
+    transition:
+      transform 140ms var(--ease-out),
+      border-color 160ms var(--ease-out),
+      background-color 160ms var(--ease-out);
   }
   .tr-match::before {
     content: '';
     position: absolute;
     left: 0;
-    top: 8px;
-    bottom: 8px;
-    width: 3px;
-    border-radius: 0 3px 3px 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    border-radius: 0;
+    clip-path: polygon(0 0, 100% 6px, 100% calc(100% - 6px), 0 100%);
   }
   .tr-match.is-win {
-    background: linear-gradient(90deg, rgb(var(--color-win) / 0.07), rgb(var(--color-panel)) 40%);
+    background: linear-gradient(90deg, rgb(var(--color-win) / 0.06), rgb(var(--color-panel)) 35%);
   }
   .tr-match.is-win::before {
     background: rgb(var(--color-win));
   }
   .tr-match.is-loss {
-    background: linear-gradient(90deg, rgb(var(--color-loss) / 0.07), rgb(var(--color-panel)) 40%);
+    background: linear-gradient(90deg, rgb(var(--color-loss) / 0.08), rgb(var(--color-panel)) 35%);
   }
   .tr-match.is-loss::before {
-    background: rgb(var(--color-loss));
+    background: rgb(var(--color-accent));
   }
   .tr-match.is-draw::before {
     background: rgb(var(--color-ink-muted) / 0.35);
   }
   .tr-match:hover {
     border-color: rgb(var(--color-ink-muted) / 0.45);
-    background: rgb(var(--color-line) / 0.35);
+    background-color: rgb(var(--color-line) / 0.35);
   }
   .tr-rail {
     padding: 18px;
-    border-radius: 12px;
-    background: rgb(var(--color-panel));
-    border: 1px solid rgb(255 255 255 / 0.05);
+    border-radius: 0;
+    background: rgb(var(--color-panel) / 0.6);
+    border: 1px solid rgb(var(--color-line));
+    transition: border-color 160ms var(--ease-out);
+  }
+  .tr-rail:hover {
+    border-color: rgb(var(--color-ink-muted) / 0.28);
   }
 }
 .cw-below {
@@ -1122,53 +1166,6 @@ button {
     text-transform: uppercase;
     color: rgb(var(--color-ink-muted));
   }
-  .tr-banner {
-    border-radius: 0;
-    border: 0;
-    padding: 30px 34px 18px;
-    background:
-      linear-gradient(rgb(255 255 255 / 0.025) 1px, transparent 1px) 0 0 / 100% 28px,
-      linear-gradient(
-        100deg,
-        rgb(var(--color-panel)) 0%,
-        rgb(var(--color-panel)) 55%,
-        rgb(var(--color-panel) / 0.55) 100%
-      );
-  }
-  .tr-banner::after {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 64px;
-    height: 2px;
-    background: rgb(var(--color-accent));
-  }
-  .tr-rail {
-    border-radius: 0;
-    border: 1px solid rgb(var(--color-line));
-    background: rgb(var(--color-panel) / 0.6);
-  }
-  .tr-match {
-    border-radius: 0;
-    background: rgb(var(--color-panel));
-  }
-  .tr-match::before {
-    top: 0;
-    bottom: 0;
-    width: 4px;
-    border-radius: 0;
-    clip-path: polygon(0 0, 100% 6px, 100% calc(100% - 6px), 0 100%);
-  }
-  .tr-match.is-win {
-    background: linear-gradient(90deg, rgb(var(--color-win) / 0.06), rgb(var(--color-panel)) 35%);
-  }
-  .tr-match.is-loss {
-    background: linear-gradient(90deg, rgb(var(--color-loss) / 0.08), rgb(var(--color-panel)) 35%);
-  }
-  .tr-match.is-loss::before {
-    background: rgb(var(--color-accent));
-  }
 }
 @media (max-width: 900px) {
   .tr-match {
@@ -1178,14 +1175,6 @@ button {
   }
 }
 @layer components {
-  .tr-match {
-    overflow: hidden;
-    isolation: isolate;
-    transition:
-      transform 140ms var(--ease-out),
-      border-color 160ms var(--ease-out),
-      background-color 160ms var(--ease-out);
-  }
   .tr-match-map {
     position: absolute;
     inset: 0 0 0 auto;
@@ -1263,13 +1252,7 @@ button {
     );
   }
 
-  /* Consistent panel hover polish across all 12 theme presets */
-  .tr-rail {
-    transition: border-color 160ms var(--ease-out);
-  }
-  .tr-rail:hover {
-    border-color: rgb(var(--color-ink-muted) / 0.28);
-  }
+  /* Consistent panel hover polish across all theme presets */
   .a-panel-interactive {
     transition:
       border-color 160ms var(--ease-out),
