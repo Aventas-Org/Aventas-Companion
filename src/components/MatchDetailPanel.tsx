@@ -35,9 +35,7 @@ function kdRatio(kills: number, deaths: number): number {
 function StatRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between border-b border-white/[0.06] py-2 last:border-b-0 last:pb-0">
-      <span className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
-        {label}
-      </span>
+      <span className="text-[11px] font-medium text-ink-muted">{label}</span>
       <span className="text-xs font-medium tabular-nums text-ink">{value}</span>
     </div>
   );
@@ -89,7 +87,7 @@ export function MatchDetailPanel({ match, onClose, art = null }: MatchDetailPane
         />
         <div className="relative flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.08em]">
+            <div className="flex items-center gap-2 text-[11px] font-bold">
               <span className={isVictory ? 'text-win' : 'text-loss'}>
                 {isVictory ? 'Victory' : 'Defeat'}
               </span>
@@ -176,9 +174,7 @@ export function MatchDetailPanel({ match, onClose, art = null }: MatchDetailPane
             <p className="font-display text-base font-semibold tabular-nums text-ink">
               {match.kills}/{match.deaths}/{match.assists}
             </p>
-            <p className="mt-0.5 text-[10px] font-medium uppercase tracking-wider text-ink-muted">
-              K / D / A
-            </p>
+            <p className="mt-0.5 text-[11.5px] font-medium text-ink-muted">K / D / A</p>
           </div>
           <div>
             <p
@@ -188,25 +184,19 @@ export function MatchDetailPanel({ match, onClose, art = null }: MatchDetailPane
             >
               {ratio.toFixed(2)}
             </p>
-            <p className="mt-0.5 text-[10px] font-medium uppercase tracking-wider text-ink-muted">
-              K/D
-            </p>
+            <p className="mt-0.5 text-[11.5px] font-medium text-ink-muted">K/D</p>
           </div>
           <div>
             <p className="font-display text-base font-semibold tabular-nums text-ink">
               {isNum(match.acs) ? match.acs : '—'}
             </p>
-            <p className="mt-0.5 text-[10px] font-medium uppercase tracking-wider text-ink-muted">
-              ACS
-            </p>
+            <p className="mt-0.5 text-[11.5px] font-medium text-ink-muted">ACS</p>
           </div>
           <div>
             <p className="font-display text-base font-semibold tabular-nums text-ink">
               {hasHs ? `${Math.round(match.headshotPercent!)}%` : '—'}
             </p>
-            <p className="mt-0.5 text-[10px] font-medium uppercase tracking-wider text-ink-muted">
-              HS%
-            </p>
+            <p className="mt-0.5 text-[11.5px] font-medium text-ink-muted">HS%</p>
           </div>
         </div>
 
@@ -297,11 +287,7 @@ export function MatchDetailPanel({ match, onClose, art = null }: MatchDetailPane
                       <p className="truncate font-display text-sm font-semibold text-ink">
                         {match.topWeapon}
                       </p>
-                      {meta && (
-                        <p className="truncate text-[10px] uppercase tracking-wider text-ink-muted">
-                          {meta}
-                        </p>
-                      )}
+                      {meta && <p className="truncate text-[11.5px] text-ink-muted">{meta}</p>}
                     </div>
                   </div>
                 );
@@ -402,9 +388,7 @@ export function MatchDetailPanel({ match, onClose, art = null }: MatchDetailPane
           <div className="rounded-[8px] border border-white/[0.06] bg-[#090D14]/65 p-3">
             <div className="mb-2 flex items-center justify-between">
               <span className="av-eyebrow">Tactical Minimap</span>
-              <span className="text-[10px] uppercase tracking-wider text-ink-muted">
-                {match.map}
-              </span>
+              <span className="text-[11.5px] text-ink-muted">{match.map}</span>
             </div>
             <img
               src={minimapUrl}

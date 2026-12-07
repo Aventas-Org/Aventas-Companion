@@ -30,9 +30,7 @@ export function BrandLogo({ collapsed = false }: BrandLogoProps) {
           <span className="font-display text-[14px] font-bold leading-none tracking-[-0.02em] text-ink">
             AVENTAS
           </span>
-          <span className="mt-1 text-[9.5px] font-semibold uppercase tracking-[0.09em] text-ink-muted/80">
-            Companion
-          </span>
+          <span className="mt-1 text-[11.5px] font-semibold text-ink-muted/80">Companion</span>
         </div>
       )}
     </div>

@@ -15,14 +15,12 @@ export function PageHeader({
   return (
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
-          {eyebrow}
-        </p>
-        <h1 className="mt-1 font-display text-[22px] font-bold leading-tight tracking-[-0.025em] text-ink sm:text-[26px]">
+        <p className="sr-only">{eyebrow}</p>
+        <h1 className="font-display text-[24px] font-semibold leading-tight tracking-[-0.02em] text-ink">
           {title}
         </h1>
         {description && (
-          <p className="mt-1.5 max-w-[620px] text-[12.5px] leading-relaxed text-ink-muted">
+          <p className="mt-1 max-w-[620px] text-[13px] leading-relaxed text-ink-muted">
             {description}
           </p>
         )}
@@ -62,7 +60,18 @@ export function Signal({
   children: ReactNode;
 }) {
   return (
-    <span className="a-chip !rounded-[6px] !px-2.5 !py-1" data-tone={tone}>
+    <span
+      className={
+        'inline-flex items-center gap-2 text-[12.5px] ' +
+        (tone === 'live'
+          ? 'text-win'
+          : tone === 'warning'
+            ? 'text-warn'
+            : tone === 'accent'
+              ? 'text-accent'
+              : 'text-ink-muted')
+      }
+    >
       <span className="a-status-dot" aria-hidden="true" />
       {children}
     </span>
@@ -81,14 +90,12 @@ export function EmptyWorkspace({
   action?: ReactNode;
 }) {
   return (
-    <div className="a-empty !rounded-[10px] !border-white/[0.09] !bg-[#101622]/70 !p-6 md:!p-8">
-      {kicker && (
-        <p className="mb-2 text-[10.5px] font-semibold uppercase tracking-[0.09em] text-ink-muted">
-          {kicker}
-        </p>
-      )}
-      <p className="font-display text-[17px] font-semibold tracking-[-0.02em] text-ink">{title}</p>
-      <p className="mt-1.5 max-w-[480px] text-[12.5px] leading-relaxed text-ink-muted">{detail}</p>
+    <div className="rounded-[12px] border border-white/[0.07] px-6 py-10 text-center">
+      {kicker && <p className="mb-1 text-[12px] text-ink-muted">{kicker}</p>}
+      <p className="text-[14px] font-medium text-ink">{title}</p>
+      <p className="mx-auto mt-1 max-w-[480px] text-[12.5px] leading-relaxed text-ink-muted">
+        {detail}
+      </p>
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
@@ -149,12 +156,10 @@ export function MetricGrid({
     <div className="workspace-metrics !rounded-[10px] !border-white/[0.07]">
       {values.map((item) => (
         <div key={item.label} className="workspace-metric !px-5 !py-4">
-          <p className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-ink-muted">
-            {item.label}
-          </p>
+          <p className="text-[12px] text-ink-muted">{item.label}</p>
           <p
             className={
-              'a-number mt-1.5 text-[24px] font-bold leading-none tracking-[-0.03em] sm:text-[28px] ' +
+              'a-number mt-1.5 text-[24px] font-semibold leading-none tracking-[-0.02em] ' +
               (item.tone === 'positive'
                 ? 'text-win'
                 : item.tone === 'accent'

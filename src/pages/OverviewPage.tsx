@@ -5,11 +5,9 @@ import { useAventasAccount } from '../platform/AccountContext';
 import { useValorantStatus } from '../hooks/useValorantStatus';
 import { validTournament } from '../services/tournamentContract.mjs';
 import type { Tournament } from '../services/tournamentContract.mjs';
-import { CodexIcon, CrosshairIcon, GrindIcon, TrophyIcon } from '../components/icons';
 import type { NavId } from '../components/nav';
 import { useValorantAssets } from '../hooks/useValorantAssets';
 import { AgentFace, RankBadge } from '../components/ValorantGrind';
-import { mapArt } from '../services/valorant-assets.mjs';
 import { readRank } from '../services/grind.mjs';
 import { useProfile } from '../services/profile';
 
@@ -63,6 +61,7 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
   const [events, setEvents] = useState<Tournament[]>([]);
   const [eventStatus, setEventStatus] = useState<EventStatus>('loading');
   const [revision, setRevision] = useState(0);
+  const [filter, setFilter] = useState<'all' | 'win' | 'loss'>('all');
   useOnMatchesUpdated(() => setRevision((v) => v + 1));
 
   const accountId = account?.id;
@@ -186,7 +185,6 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
       }));
   })();
 
-  const favoriteMapArt = userProfile.favoriteMap ? mapArt(art, userProfile.favoriteMap) : null;
   const profileName = userProfile.displayName.trim() || account?.name || 'Guest Player';
   const riotHandle = userProfile.riotIdName.trim()
     ? `${userProfile.riotIdName.trim()}${userProfile.riotIdTagline.trim() ? `#${userProfile.riotIdTagline.trim()}` : ''}`
@@ -197,43 +195,95 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
   const refreshing = accountStatus === 'loading' || eventStatus === 'loading';
   const processLabel =
     status.phase === 'error'
-      ? 'Detector offline'
+      ? 'Detector unavailable'
       : checking
         ? 'Scanning…'
         : running
-          ? 'VALORANT Live'
-          : 'Standby';
+          ? 'In game'
+          : 'Game closed';
 
   const winRateNum = typeof stats.winRate === 'number' ? stats.winRate : null;
   const kdNum = typeof stats.kd === 'number' ? stats.kd : null;
 
+  const filtered = recent.filter((match) => {
+    if (filter === 'all') return true;
+    return String(match.result || '').toLowerCase() === filter;
+  });
+  const wins = recent.filter((m) => String(m.result || '').toLowerCase() === 'win').length;
+  const losses = recent.filter((m) => String(m.result || '').toLowerCase() === 'loss').length;
+  const today = new Date().toLocaleDateString(undefined, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
+  const syncNote = online
+    ? isDemo
+      ? 'Demo account; stats hidden'
+      : hasResults
+        ? `${numeric(games)} verified matches`
+        : 'Signed in · no matches yet'
+    : phase === 'signed-out'
+      ? 'Not signed in'
+      : 'Checking account';
+
+  const kpis = [
+    { label: 'Matches', value: numeric(games), tone: 'text-ink' },
+    {
+      label: 'Win rate',
+      value: numeric(stats.winRate, 1, '%'),
+      tone: winRateNum === null ? 'text-ink' : winRateNum >= 50 ? 'text-win' : 'text-loss',
+    },
+    {
+      label: 'K/D',
+      value: numeric(stats.kd, 2),
+      tone: kdNum === null ? 'text-ink' : kdNum >= 1 ? 'text-win' : 'text-ink',
+    },
+    { label: 'ACS', value: numeric(stats.acs), tone: 'text-ink' },
+    {
+      label: 'Headshot',
+      value: numeric(stats.headshotPct ?? stats.hsPct, 1, '%'),
+      tone: 'text-ink',
+    },
+  ];
+
   return (
-    <div className="page-stage space-y-5">
-      {/* Compact Tracker Home Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="page-kicker">Aventas / Tracker Home</p>
-          <h1 className="mt-1 font-display text-[22px] font-semibold tracking-[-.025em] text-ink">
-            Overview
-          </h1>
+    <div className="page-stage mx-auto max-w-[1180px] space-y-8">
+      {/* Page header: who you are, today, and the game state */}
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-4">
+          <AgentFace agent={userProfile.favoriteAgent} art={art} size={48} />
+          <div className="min-w-0">
+            <p className="text-[12px] text-ink-muted">{today}</p>
+            <h1 className="mt-0.5 truncate font-display text-[24px] font-semibold tracking-[-.02em] text-ink">
+              {profileName}
+              {riotHandle && (
+                <span className="ml-2 font-sans text-[14px] font-normal text-ink-muted">
+                  {riotHandle}
+                </span>
+              )}
+            </h1>
+            <p className="mt-0.5 text-[12.5px] text-ink-muted">
+              {userProfile.role} · {userProfile.favoriteAgent} · {syncNote}
+            </p>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span
-            className={
-              'inline-flex items-center gap-2 rounded-[10px] border px-3 py-1.5 text-[11px] font-medium ' +
-              (running
-                ? 'border-win/30 bg-win/10 text-win'
-                : 'border-white/[0.07] bg-panel text-ink-muted')
-            }
-          >
+        <div className="flex flex-wrap items-center gap-3">
+          {currentRank ? (
+            <RankBadge rank={currentRank} art={art} size="md" showRR />
+          ) : userProfile.showRankOnCard ? (
+            <span className="flex items-center gap-2 text-[12px] text-ink-muted">
+              <RankBadge tier={userProfile.showcaseRank} art={art} size="sm" />
+              <span aria-hidden="true">→</span>
+              <span className="sr-only">target</span>
+              <RankBadge tier={userProfile.targetRank} art={art} size="sm" />
+            </span>
+          ) : null}
+          <span className="h-5 w-px bg-white/[0.08]" aria-hidden="true" />
+          <span className="flex items-center gap-2 text-[12.5px] text-ink-muted">
             <span
               className={
-                'size-1.5 rounded-full ' +
-                (running
-                  ? 'animate-pulse bg-win'
-                  : status.phase === 'error'
-                    ? 'bg-warn'
-                    : 'bg-ink-muted/60')
+                'size-2 rounded-full ' +
+                (running ? 'bg-win' : status.phase === 'error' ? 'bg-warn' : 'bg-ink-muted/50')
               }
               aria-hidden="true"
             />
@@ -241,47 +291,37 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
           </span>
           <button
             type="button"
-            className="a-button !rounded-[10px] !py-1.5 !text-[12px] disabled:cursor-not-allowed disabled:opacity-60"
+            className="rounded-[8px] px-2.5 py-1.5 text-[12.5px] text-ink-muted transition-colors hover:bg-white/[0.05] hover:text-ink disabled:opacity-50"
             disabled={refreshing}
             aria-busy={refreshing}
             onClick={() => setRevision((value) => value + 1)}
           >
-            <svg
-              viewBox="0 0 24 24"
-              width="14"
-              height="14"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              aria-hidden="true"
-              className={refreshing ? 'animate-spin' : undefined}
-            >
-              <path d="M20 6v5h-5M4 18v-5h5" />
-              <path d="M5.5 10a7.5 7.5 0 0 1 12.8-3M18.5 14a7.5 7.5 0 0 1-12.8 3" />
-            </svg>
             {refreshing ? 'Syncing…' : 'Refresh'}
           </button>
+          <button
+            type="button"
+            className="rounded-[8px] border border-white/[0.1] px-3 py-1.5 text-[12.5px] font-medium text-ink transition-colors hover:bg-white/[0.05]"
+            onClick={() => onNavigate?.('profile')}
+          >
+            Edit profile
+          </button>
         </div>
-      </div>
+      </header>
 
       {(offline || accountError) && (
         <div
           role="status"
           aria-live="polite"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-warn/30 bg-warn/10 px-4 py-2.5 text-[12px] text-ink"
+          className="flex items-center justify-between gap-3 border-l-2 border-warn pl-3 text-[12.5px] text-ink-muted"
         >
-          <div className="flex items-center gap-2.5">
-            <span className="a-status-dot text-warn" aria-hidden="true" />
-            <p className="text-ink-muted">
-              <span className="font-semibold text-warn">
-                {offline ? 'Aventas website unreachable: ' : 'Account sync notice: '}
-              </span>
-              {accountError || 'Could not reach aventasgaming.com. Local views remain available.'}
-            </p>
-          </div>
+          <p>
+            {offline
+              ? 'Aventas website unreachable. Local views still work.'
+              : 'Account sync failed. Your matches will load once it reconnects.'}
+          </p>
           <button
             type="button"
-            className="a-button !rounded-[8px] !py-1 !text-[11px]"
+            className="shrink-0 text-[12.5px] font-medium text-ink hover:underline"
             onClick={() => {
               void refresh();
               setRevision((value) => value + 1);
@@ -292,470 +332,281 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
         </div>
       )}
 
-      {/* Player Identity & Rank Header */}
+      {/* KPI strip: one surface, hairline dividers */}
       <section
-        aria-label="Player identity and rank"
-        className="relative overflow-hidden rounded-[12px] border border-white/[0.07] bg-panel p-5"
+        aria-label="Career statistics"
+        className="grid grid-cols-2 overflow-hidden rounded-[12px] border border-white/[0.07] sm:grid-cols-5"
       >
-        {favoriteMapArt?.banner && (
-          <img
-            src={favoriteMapArt.banner}
-            alt=""
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 right-0 h-full w-1/2 object-cover opacity-[0.14] [mask-image:linear-gradient(90deg,transparent,black_75%)]"
-            draggable={false}
-          />
-        )}
-        <div
-          className="pointer-events-none absolute -left-20 -top-20 size-52 rounded-full opacity-[0.1]"
-          style={{
-            background: `radial-gradient(circle, ${currentRank?.color ?? userProfile.cardAccent}, transparent 70%)`,
-          }}
-          aria-hidden="true"
-        />
-
-        <div className="relative flex flex-wrap items-center justify-between gap-5">
-          <div className="flex min-w-0 items-center gap-4">
-            <div className="shrink-0 rounded-[10px] border border-white/[0.1] bg-app p-0.5">
-              <AgentFace agent={userProfile.favoriteAgent} art={art} size={52} />
-            </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="truncate font-display text-[19px] font-semibold tracking-[-.02em] text-ink">
-                  {profileName}
-                </h2>
-                {riotHandle && (
-                  <span className="rounded-[6px] border border-white/[0.07] bg-app/80 px-2 py-0.5 font-mono text-[11px] text-ink-muted">
-                    {riotHandle}
-                  </span>
-                )}
-                <span className="rounded-[6px] border border-white/[0.07] bg-white/[0.03] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[.05em] text-ink-muted">
-                  {userProfile.role}
-                </span>
-                {userProfile.region && (
-                  <span className="rounded-[6px] border border-white/[0.07] bg-white/[0.03] px-2 py-0.5 font-mono text-[10px] uppercase text-ink-muted">
-                    {userProfile.region}
-                  </span>
-                )}
-              </div>
-              <p className="mt-1 text-[12px] text-ink-muted">
-                Main <span className="font-medium text-ink">{userProfile.favoriteAgent}</span>
-                {' · '}
-                Home map <span className="font-medium text-ink">{userProfile.favoriteMap}</span>
-                {' · '}
-                <span className={hasResults ? 'text-win' : 'text-ink-muted'}>
-                  {online
-                    ? isDemo
-                      ? 'Demo hidden'
-                      : hasResults
-                        ? 'Website synced'
-                        : 'Awaiting matches'
-                    : phase === 'signed-out'
-                      ? 'Not signed in'
-                      : 'Checking sync'}
-                </span>
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-4">
-            {currentRank ? (
-              <div className="flex items-center gap-3 rounded-[10px] border border-white/[0.07] bg-app/70 px-3.5 py-2">
-                <RankBadge rank={currentRank} art={art} size="md" showRR />
-              </div>
-            ) : userProfile.showRankOnCard ? (
-              <div className="flex items-center gap-2.5 rounded-[10px] border border-white/[0.07] bg-app/70 px-3.5 py-2">
-                <div className="flex flex-col">
-                  <span className="text-[9px] font-semibold uppercase tracking-[.08em] text-ink-muted">
-                    Showcase
-                  </span>
-                  <RankBadge tier={userProfile.showcaseRank} art={art} size="sm" />
-                </div>
-                <span className="text-ink-muted" aria-hidden="true">
-                  →
-                </span>
-                <div className="flex flex-col">
-                  <span className="text-[9px] font-semibold uppercase tracking-[.08em] text-ink-muted">
-                    Target
-                  </span>
-                  <RankBadge tier={userProfile.targetRank} art={art} size="sm" />
-                </div>
-              </div>
-            ) : null}
-
-            <button
-              type="button"
-              className="a-button !rounded-[10px] !py-2 !text-[12px]"
-              onClick={() => onNavigate?.('profile')}
-            >
-              Edit card
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* 5 Crisp Career Stat Tiles */}
-      <section aria-label="Career statistics" className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        {[
-          {
-            label: 'Matches',
-            value: hasResults ? numeric(games) : '—',
-            sub: hasResults ? 'Verified' : 'Not synced',
-            tone: 'text-ink',
-          },
-          {
-            label: 'Win Rate',
-            value: hasResults ? numeric(stats.winRate, 1, '%') : '—',
-            sub: 'Competitive',
-            tone: winRateNum === null ? 'text-ink' : winRateNum >= 50 ? 'text-win' : 'text-loss',
-          },
-          {
-            label: 'K/D Ratio',
-            value: hasResults ? numeric(stats.kd, 2) : '—',
-            sub: 'Kills / Deaths',
-            tone: kdNum === null ? 'text-ink' : kdNum >= 1 ? 'text-win' : 'text-ink',
-          },
-          {
-            label: 'Avg ACS',
-            value: hasResults ? numeric(stats.acs) : '—',
-            sub: 'Combat score',
-            tone: 'text-ink',
-          },
-          {
-            label: 'Headshot %',
-            value: hasResults ? numeric(stats.headshotPercent, 1, '%') : '—',
-            sub: 'Accuracy',
-            tone: 'text-accent',
-          },
-        ].map((tile) => (
+        {kpis.map((kpi, index) => (
           <div
-            key={tile.label}
-            className="rounded-[11px] border border-white/[0.07] bg-panel px-4 py-3.5"
+            key={kpi.label}
+            className={
+              'px-5 py-4 ' +
+              (index > 0 ? 'sm:border-l sm:border-white/[0.07] ' : '') +
+              (index > 1 ? 'border-t border-white/[0.07] sm:border-t-0' : '')
+            }
           >
-            <p className="text-[10px] font-semibold uppercase tracking-[.08em] text-ink-muted">
-              {tile.label}
-            </p>
+            <p className="text-[12px] text-ink-muted">{kpi.label}</p>
             <p
-              className={`mt-1.5 font-display text-[22px] font-semibold tabular-nums leading-none ${tile.tone}`}
+              className={`mt-1 font-display text-[24px] font-semibold tabular-nums tracking-[-.02em] ${
+                hasResults ? kpi.tone : 'text-ink-muted/40'
+              }`}
             >
-              {tile.value}
+              {hasResults ? kpi.value : '–'}
             </p>
-            <p className="mt-1.5 text-[10px] text-ink-muted">{tile.sub}</p>
           </div>
         ))}
       </section>
 
-      {/* Direct Navigation Strip to Core Tracker Modules */}
-      <section aria-label="Quick navigation" className="grid gap-3 sm:grid-cols-3">
-        {[
-          {
-            id: 'live' as NavId,
-            title: 'Live Tracker',
-            detail: 'Full match archive, agent & map splits',
-            icon: CrosshairIcon,
-            accent: 'text-accent',
-          },
-          {
-            id: 'grind' as NavId,
-            title: 'The Grind',
-            detail: 'Session tracker, RR pace & rank targets',
-            icon: GrindIcon,
-            accent: 'text-win',
-          },
-          {
-            id: 'codex' as NavId,
-            title: 'Arsenal & Codex',
-            detail: 'Weapons, agents, maps & rank tiers',
-            icon: CodexIcon,
-            accent: 'text-info',
-          },
-        ].map((item) => {
-          const Icon = item.icon;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onNavigate?.(item.id)}
-              className="group flex items-center gap-3.5 rounded-[11px] border border-white/[0.07] bg-panel px-4 py-3.5 text-left transition-colors hover:border-white/[0.15] hover:bg-white/[0.025]"
-            >
-              <span
-                className={`flex size-9 shrink-0 items-center justify-center rounded-[9px] border border-white/[0.07] bg-app ${item.accent}`}
+      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_300px]">
+        {/* Recent matches: dense log table */}
+        <section aria-labelledby="recent-heading" className="min-w-0">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <h2 id="recent-heading" className="text-[15px] font-semibold text-ink">
+              Recent matches
+            </h2>
+            <div className="flex items-center gap-1" role="group" aria-label="Filter matches">
+              {(
+                [
+                  ['all', 'All', recent.length],
+                  ['win', 'Wins', wins],
+                  ['loss', 'Losses', losses],
+                ] as const
+              ).map(([id, label, count]) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={filter === id}
+                  onClick={() => setFilter(id)}
+                  className={
+                    'rounded-full px-3 py-1 text-[12px] transition-colors ' +
+                    (filter === id
+                      ? 'bg-ink font-medium text-app'
+                      : 'text-ink-muted hover:bg-white/[0.05] hover:text-ink')
+                  }
+                >
+                  {label} <span className="tabular-nums opacity-70">{count}</span>
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => onNavigate?.('live')}
+                className="ml-2 text-[12px] text-ink-muted hover:text-ink"
               >
-                <Icon width={18} height={18} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[13px] font-semibold text-ink group-hover:text-accent">
-                  {item.title}
-                </span>
-                <span className="mt-0.5 block truncate text-[11px] text-ink-muted">
-                  {item.detail}
-                </span>
-              </span>
-              <span className="text-[14px] text-ink-muted transition-transform group-hover:translate-x-0.5 group-hover:text-ink">
-                →
-              </span>
-            </button>
-          );
-        })}
-      </section>
-
-      {/* Main Content Split: Recent Matches + Right Rail (Top Agents & Tournaments) */}
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(290px,.8fr)]">
-        {/* Recent Matches */}
-        <section className="min-w-0 overflow-hidden rounded-[12px] border border-white/[0.07] bg-panel">
-          <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-3.5">
-            <div>
-              <h2 className="font-display text-[15px] font-semibold text-ink">Recent Matches</h2>
-              <p className="mt-0.5 text-[11px] text-ink-muted">
-                Latest verified matches from your Aventas account
-              </p>
+                View all →
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => onNavigate?.('live')}
-              className="text-[11px] font-semibold text-accent hover:underline"
-            >
-              Full history ↗
-            </button>
           </div>
 
-          {recent.length > 0 && hasResults ? (
-            <div className="divide-y divide-white/[0.05]">
-              {recent.map((match, index) => {
-                const outcome = String(match.result || '').toLowerCase();
-                const isWin = outcome === 'win';
-                const isLoss = outcome === 'loss';
-                const barTone = isWin ? 'bg-win' : isLoss ? 'bg-loss' : 'bg-white/20';
-                const textTone = isWin ? 'text-win' : isLoss ? 'text-loss' : 'text-ink-muted';
-                const matchMapArt = mapArt(art, String(match.map || ''));
-                const ratio = kdRatio(match.kills, match.deaths);
-                const rrDelta =
-                  typeof match.rrDelta === 'number'
-                    ? match.rrDelta
-                    : typeof match.rrChange === 'number'
-                      ? match.rrChange
-                      : null;
-
-                return (
-                  <div
-                    key={String(match.id || index)}
-                    className="relative flex items-center gap-3.5 overflow-hidden px-4 py-3 transition-colors hover:bg-white/[0.02]"
-                  >
-                    <span
-                      className={`absolute inset-y-1.5 left-0 w-[3px] rounded-r ${barTone}`}
-                      aria-hidden="true"
-                    />
-                    {matchMapArt?.banner && (
-                      <img
-                        src={matchMapArt.banner}
-                        alt=""
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-y-0 right-0 h-full w-[38%] object-cover opacity-[0.11] [mask-image:linear-gradient(90deg,transparent,black_80%)]"
-                        draggable={false}
-                        loading="lazy"
-                      />
-                    )}
-
-                    <div className="relative shrink-0 pl-1">
-                      <AgentFace
-                        agent={typeof match.agent === 'string' ? match.agent : null}
-                        art={art}
-                        size={40}
-                      />
-                    </div>
-
-                    <div className="relative min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <p className="truncate text-[13px] font-semibold text-ink">
-                          {String(match.map || 'Unknown Map')}
-                        </p>
-                        {typeof match.score === 'string' && match.score.trim() && (
-                          <span
-                            className={`font-mono text-[11px] font-semibold tabular-nums ${textTone}`}
-                          >
-                            {match.score}
+          <div className="overflow-hidden rounded-[12px] border border-white/[0.07]">
+            <table className="w-full text-left text-[13px]">
+              <thead className="bg-white/[0.025] text-[12px] text-ink-muted">
+                <tr>
+                  <th className="px-4 py-2.5 font-medium">Map</th>
+                  <th className="px-4 py-2.5 font-medium">Agent</th>
+                  <th className="px-4 py-2.5 font-medium">Result</th>
+                  <th className="hidden px-4 py-2.5 text-right font-medium md:table-cell">
+                    K / D / A
+                  </th>
+                  <th className="px-4 py-2.5 text-right font-medium">ACS</th>
+                  <th className="hidden px-4 py-2.5 text-right font-medium sm:table-cell">
+                    Played
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06]">
+                {filtered.length > 0 && hasResults ? (
+                  filtered.map((match, index) => {
+                    const outcome = String(match.result || '').toLowerCase();
+                    const tone =
+                      outcome === 'win'
+                        ? 'text-win'
+                        : outcome === 'loss'
+                          ? 'text-loss'
+                          : 'text-ink-muted';
+                    const ratio = kdRatio(match.kills, match.deaths);
+                    const rrDelta =
+                      typeof match.rrDelta === 'number'
+                        ? match.rrDelta
+                        : typeof match.rrChange === 'number'
+                          ? match.rrChange
+                          : null;
+                    return (
+                      <tr
+                        key={String(match.id || index)}
+                        className="transition-colors hover:bg-white/[0.025]"
+                      >
+                        <td className="px-4 py-2.5 font-medium text-ink">
+                          {String(match.map || 'Unknown')}
+                          {match.queue ? (
+                            <span className="ml-2 text-[12px] font-normal text-ink-muted">
+                              {String(match.queue)}
+                            </span>
+                          ) : null}
+                        </td>
+                        <td className="px-4 py-2.5">
+                          <span className="flex items-center gap-2 text-ink-muted">
+                            <AgentFace
+                              agent={typeof match.agent === 'string' ? match.agent : null}
+                              art={art}
+                              size={22}
+                            />
+                            {String(match.agent || '—')}
                           </span>
-                        )}
-                      </div>
-                      <p className="mt-0.5 truncate text-[11px] text-ink-muted">
-                        {String(match.agent || 'Agent')}
-                        {match.queue ? ` · ${String(match.queue)}` : ''}
-                        {' · '}
-                        {formatMatchTime(match.playedAt as number | undefined)}
+                        </td>
+                        <td className={`px-4 py-2.5 font-medium ${tone}`}>
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
+                            {outcome === 'win' ? 'Win' : outcome === 'loss' ? 'Loss' : 'Draw'}
+                            {typeof match.score === 'string' && match.score.trim() ? (
+                              <span className="font-mono text-[12px] font-normal text-ink-muted">
+                                {match.score}
+                              </span>
+                            ) : null}
+                            {rrDelta !== null ? (
+                              <span className="font-mono text-[12px] font-normal">
+                                {rrDelta >= 0 ? `+${rrDelta}` : rrDelta}
+                              </span>
+                            ) : null}
+                          </span>
+                        </td>
+                        <td className="hidden px-4 py-2.5 text-right font-mono text-[12.5px] tabular-nums text-ink md:table-cell">
+                          {[match.kills, match.deaths, match.assists]
+                            .map((value) => numeric(value))
+                            .join(' / ')}
+                          {ratio ? <span className="ml-2 text-ink-muted">{ratio}</span> : null}
+                        </td>
+                        <td className="px-4 py-2.5 text-right font-mono text-[12.5px] tabular-nums text-ink">
+                          {numeric(match.acs)}
+                        </td>
+                        <td className="hidden px-4 py-2.5 text-right text-[12px] tabular-nums text-ink-muted sm:table-cell">
+                          {formatMatchTime(match.playedAt as number | undefined)}
+                        </td>
+                      </tr>
+                    );
+                  })
+                ) : (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-10 text-center">
+                      <p className="text-[13px] text-ink">
+                        {hasResults ? 'No matches in this filter.' : 'No matches yet.'}
                       </p>
-                    </div>
-
-                    <div className="relative hidden text-right sm:block">
-                      <p className="font-mono text-[13px] font-semibold tabular-nums text-ink">
-                        {[match.kills, match.deaths, match.assists]
-                          .map((value) => numeric(value))
-                          .join(' / ')}
+                      <p className="mt-1 text-[12.5px] text-ink-muted">
+                        {phase === 'signed-out'
+                          ? 'Sign in to load your verified match history.'
+                          : 'Finished competitive matches appear here after they sync.'}
                       </p>
-                      <p className="text-[10px] tabular-nums text-ink-muted">
-                        {ratio ? `${ratio} K/D` : 'K / D / A'}
-                      </p>
-                    </div>
-
-                    <div className="relative min-w-[52px] text-right">
-                      <p className="font-mono text-[13px] font-semibold tabular-nums text-ink">
-                        {numeric(match.acs)}
-                      </p>
-                      <p className="text-[10px] text-ink-muted">ACS</p>
-                    </div>
-
-                    <div className="relative min-w-[56px] text-right">
-                      {rrDelta !== null ? (
-                        <span
-                          className={`inline-block rounded-[6px] border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
-                            rrDelta >= 0
-                              ? 'border-win/30 bg-win/10 text-win'
-                              : 'border-loss/30 bg-loss/10 text-loss'
-                          }`}
+                      {phase === 'signed-out' && (
+                        <button
+                          type="button"
+                          onClick={() => onNavigate?.('live')}
+                          className="mt-4 rounded-[8px] bg-ink px-3.5 py-1.5 text-[12.5px] font-medium text-app transition-opacity hover:opacity-90"
                         >
-                          {rrDelta >= 0 ? `+${rrDelta}` : rrDelta} RR
-                        </span>
-                      ) : (
-                        <span
-                          className={`inline-block rounded-[6px] border px-2 py-0.5 text-[10px] font-semibold uppercase ${
-                            isWin
-                              ? 'border-win/30 bg-win/10 text-win'
-                              : isLoss
-                                ? 'border-loss/30 bg-loss/10 text-loss'
-                                : 'border-white/[0.08] bg-white/[0.03] text-ink-muted'
-                          }`}
-                        >
-                          {isWin ? 'WIN' : isLoss ? 'LOSS' : '—'}
-                        </span>
+                          Sign in
+                        </button>
                       )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="m-4 rounded-[10px] border border-dashed border-white/[0.08] bg-app/50 p-6 text-center">
-              <p className="text-[13px] font-semibold text-ink">No verified matches synced</p>
-              <p className="mx-auto mt-1 max-w-[380px] text-[12px] leading-5 text-ink-muted">
-                {phase === 'signed-out'
-                  ? 'Sign in with your Aventas account in Live Tracker to load your Riot match history.'
-                  : 'Your Riot match history will appear here once synced with your Aventas account.'}
-              </p>
-              <button
-                type="button"
-                onClick={() => onNavigate?.('live')}
-                className="a-button a-button-primary mt-4 !rounded-[9px] !py-1.5 !text-[12px]"
-              >
-                Open Live Tracker
-              </button>
-            </div>
-          )}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </section>
 
-        {/* Right Rail: Top Agents + Tournaments */}
-        <div className="space-y-5">
-          {/* Top Agents */}
-          <section className="overflow-hidden rounded-[12px] border border-white/[0.07] bg-panel">
-            <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-3.5">
-              <h2 className="font-display text-[14px] font-semibold text-ink">Top Agents</h2>
-              <button
-                type="button"
-                onClick={() => onNavigate?.('live')}
-                className="text-[11px] font-semibold text-accent hover:underline"
-              >
-                Splits ↗
-              </button>
-            </div>
+        {/* Side lists: plain rows, no card chrome */}
+        <aside className="space-y-8">
+          <section aria-labelledby="agents-heading">
+            <h2 id="agents-heading" className="mb-3 text-[15px] font-semibold text-ink">
+              Top agents
+            </h2>
             {topAgents.length > 0 ? (
-              <div className="divide-y divide-white/[0.05]">
-                {topAgents.map((a) => (
-                  <div key={a.agent} className="flex items-center gap-3 px-4 py-3">
-                    <AgentFace agent={a.agent} art={art} size={36} />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13px] font-semibold text-ink">{a.agent}</p>
-                      <p className="text-[11px] tabular-nums text-ink-muted">
-                        {a.games} {a.games === 1 ? 'match' : 'matches'}
-                      </p>
-                    </div>
-                    <div className="text-right tabular-nums">
-                      <p
-                        className={`font-mono text-[12px] font-semibold ${
-                          a.winRate !== null && a.winRate >= 50 ? 'text-win' : 'text-ink'
-                        }`}
+              <ul className="divide-y divide-white/[0.06]">
+                {topAgents.map((agent) => (
+                  <li key={agent.agent} className="flex items-center gap-3 py-2.5">
+                    <AgentFace agent={agent.agent} art={art} size={28} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-medium text-ink">
+                        {agent.agent}
+                      </span>
+                      <span className="block text-[12px] text-ink-muted">
+                        {agent.games} {agent.games === 1 ? 'match' : 'matches'}
+                      </span>
+                    </span>
+                    <span className="text-right font-mono text-[12.5px] tabular-nums">
+                      <span
+                        className={
+                          'block ' +
+                          (agent.winRate !== null && agent.winRate >= 50 ? 'text-win' : 'text-ink')
+                        }
                       >
-                        {a.winRate !== null ? `${numeric(a.winRate, 0)}% WR` : '—'}
-                      </p>
-                      <p className="font-mono text-[11px] text-ink-muted">
-                        {a.kd !== null ? `${numeric(a.kd, 2)} K/D` : '—'}
-                      </p>
-                    </div>
-                  </div>
+                        {agent.winRate !== null ? `${agent.winRate.toFixed(0)}%` : '—'}
+                      </span>
+                      <span className="block text-[12px] text-ink-muted">
+                        {agent.kd !== null ? `${agent.kd.toFixed(2)} K/D` : ''}
+                      </span>
+                    </span>
+                  </li>
                 ))}
-              </div>
+              </ul>
             ) : (
-              <p className="px-5 py-5 text-[12px] text-ink-muted">
-                Agent breakdown appears after synced matches are recorded.
+              <p className="text-[12.5px] text-ink-muted">
+                Your most played agents show up after a few synced matches.
               </p>
             )}
           </section>
 
-          {/* Competition Board */}
-          <section className="overflow-hidden rounded-[12px] border border-white/[0.07] bg-panel">
-            <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-3.5">
-              <div className="flex items-center gap-2">
-                <TrophyIcon width={16} height={16} className="text-accent" />
-                <h2 className="font-display text-[14px] font-semibold text-ink">
-                  Aventas Tournaments
-                </h2>
-              </div>
+          <section aria-labelledby="events-heading">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 id="events-heading" className="text-[15px] font-semibold text-ink">
+                Tournaments
+              </h2>
               <button
                 type="button"
                 onClick={() => onNavigate?.('tournaments')}
-                className="text-[11px] font-semibold text-accent hover:underline"
+                className="text-[12px] text-ink-muted hover:text-ink"
               >
-                Brackets ↗
+                All →
               </button>
             </div>
-            {eventStatus === 'ready' && events.length ? (
-              <div className="divide-y divide-white/[0.05]">
-                {events.slice(0, 3).map((event) => (
-                  <button
-                    key={event.slug}
-                    type="button"
-                    onClick={() => onNavigate?.('tournaments')}
-                    className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-white/[0.02]"
-                  >
-                    <span
-                      className={`size-2 shrink-0 rounded-full ${
-                        event.status === 'live' ? 'animate-pulse bg-win' : 'bg-accent'
-                      }`}
-                      aria-hidden="true"
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] font-semibold text-ink">
-                        {event.name}
+            {events.length > 0 ? (
+              <ul className="divide-y divide-white/[0.06]">
+                {events.slice(0, 4).map((event) => (
+                  <li key={event.id}>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate?.('tournaments')}
+                      className="flex w-full items-center gap-3 py-2.5 text-left"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[13px] font-medium text-ink hover:underline">
+                          {event.name}
+                        </span>
+                        <span className="block text-[12px] text-ink-muted">
+                          {formatDate(event.startsAt)}
+                          {event.region ? ` · ${event.region}` : ''}
+                        </span>
                       </span>
-                      <span className="mt-0.5 block text-[11px] text-ink-muted">
-                        {event.status === 'live' ? 'Live now' : formatDate(event.startsAt)}
-                        {event.region ? ` · ${event.region}` : ''}
-                      </span>
-                    </span>
-                    <span className="text-[14px] text-ink-muted" aria-hidden="true">
-                      ›
-                    </span>
-                  </button>
+                      {event.status === 'live' && (
+                        <span className="flex items-center gap-1.5 text-[12px] text-win">
+                          <span className="size-1.5 rounded-full bg-win" aria-hidden="true" />
+                          Live
+                        </span>
+                      )}
+                    </button>
+                  </li>
                 ))}
-              </div>
+              </ul>
             ) : (
-              <p className="px-5 py-5 text-[12px] text-ink-muted">
+              <p className="text-[12.5px] text-ink-muted">
                 {eventStatus === 'loading'
-                  ? 'Loading brackets…'
+                  ? 'Loading…'
                   : eventStatus === 'unavailable'
-                    ? 'Could not reach tournament board.'
-                    : 'No active or upcoming tournaments.'}
+                    ? 'Tournament list unavailable right now.'
+                    : 'No upcoming tournaments.'}
               </p>
             )}
           </section>
-        </div>
+        </aside>
       </div>
     </div>
   );

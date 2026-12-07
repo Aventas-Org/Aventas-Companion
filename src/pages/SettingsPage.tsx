@@ -113,7 +113,7 @@ function Swatch({ color, label }: { color: string; label: string }) {
         style={{ backgroundColor: color }}
         aria-hidden="true"
       />
-      <span className="text-[10px] uppercase tracking-wider text-ink-muted">{label}</span>
+      <span className="text-[11.5px] text-ink-muted">{label}</span>
     </div>
   );
 }
