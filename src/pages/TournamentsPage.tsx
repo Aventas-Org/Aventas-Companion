@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { validTournament, validBracket } from '../services/tournamentContract.mjs';
+import { subscribeTournamentUpdates } from '../services/tournament-live.mjs';
 import type { Tournament, Match, Bracket } from '../services/tournamentContract.mjs';
 import {
   PageHeader,
@@ -342,6 +343,8 @@ export function TournamentsPage() {
   const [detail, setDetail] = useState<DetailState>({ phase: 'loading', data: null });
   const [lastSync, setLastSync] = useState<number | null>(null);
   const [revision, setRevision] = useState(0);
+  const [syncMode, setSyncMode] = useState<'connecting' | 'live' | 'polling'>('connecting');
+  const detailRefresh = useRef<() => Promise<void>>(async () => {});
   const listRequest = useRef(0);
   const filtered = useMemo(
     () =>
@@ -355,7 +358,7 @@ export function TournamentsPage() {
       ),
     [listing.rows, filter, search],
   );
-  const current = detail.data?.tournament;
+  const current = detail.data?.tournament.slug === selected ? detail.data?.tournament : undefined;
   const [opening, setOpening] = useState(false);
   const [openError, setOpenError] = useState(false);
   async function openOfficial(slug: string) {
@@ -391,17 +394,29 @@ export function TournamentsPage() {
 
   useEffect(() => {
     const request = listRequest;
+    const stop = subscribeTournamentUpdates({
+      url: 'wss://aventasgaming.com/api/live/tournaments',
+      onMode: setSyncMode,
+      refresh: async () => {
+        await Promise.all([refreshList(), detailRefresh.current()]);
+      },
+    });
     void refreshList();
-    const timer = window.setInterval(() => void refreshList(), 60000);
     return () => {
       ++request.current;
-      window.clearInterval(timer);
+      stop();
     };
+  }, [refreshList]);
+
+  useEffect(() => {
+    if (revision === 0) return;
+    void Promise.all([refreshList(), detailRefresh.current()]);
   }, [refreshList, revision]);
 
   useEffect(() => {
     if (!selected) {
       setDetail({ phase: 'loading', data: null });
+      detailRefresh.current = async () => {};
       return;
     }
     const slug = selected;
@@ -415,16 +430,20 @@ export function TournamentsPage() {
         if (!validBracket(response, slug)) throw Error('Invalid official bracket');
         if (!cancelled && epoch === id) setDetail({ phase: 'ready', data: response });
       } catch {
-        if (!cancelled && epoch === id) setDetail({ phase: 'error', data: null });
+        if (!cancelled && epoch === id)
+          setDetail((previous) => ({
+            phase: 'error',
+            data: previous.data?.tournament.slug === slug ? previous.data : null,
+          }));
       }
     }
+    detailRefresh.current = load;
     void load();
-    const timer = window.setInterval(() => void load(), 60000);
     return () => {
       cancelled = true;
-      window.clearInterval(timer);
+      detailRefresh.current = async () => {};
     };
-  }, [selected, revision]);
+  }, [selected]);
 
   return (
     <div className="page-stage space-y-7">
@@ -454,9 +473,15 @@ export function TournamentsPage() {
           label="Tournament event status"
         />
         <span className="text-[11px] text-ink-muted">
-          {lastSync
-            ? 'Last website check · ' + new Date(lastSync).toLocaleTimeString()
-            : 'Connecting to Aventas website'}
+          {(syncMode === 'live'
+            ? 'Live feed'
+            : syncMode === 'connecting'
+              ? 'Connecting'
+              : 'Auto refresh') +
+            ' · ' +
+            (lastSync
+              ? 'Last website check ' + new Date(lastSync).toLocaleTimeString()
+              : 'Waiting for website')}
         </span>
       </div>
       {listing.phase === 'loading' && (
@@ -525,15 +550,20 @@ export function TournamentsPage() {
                   website.
                 </p>
               </div>
-            ) : detail.phase === 'loading' ? (
+            ) : detail.phase === 'loading' || (detail.data !== null && !current) ? (
               <LoadingWorkspace label="Fetching the official bracket…" />
-            ) : detail.phase === 'error' ? (
+            ) : detail.phase === 'error' && !current ? (
               <ErrorWorkspace
                 detail="Unable to verify this tournament snapshot. Try refreshing to fetch the newest version."
                 onRetry={() => setRevision((v) => v + 1)}
               />
             ) : (
               <div className="space-y-4">
+                {detail.phase === 'error' && (
+                  <p role="status" className="text-[11px] text-warn">
+                    Last update failed · showing previously verified data.
+                  </p>
+                )}
                 <Signal tone={current?.status === 'live' ? 'live' : 'neutral'}>
                   {current?.status === 'live' ? 'Tournament live' : 'Official tournament'}
                 </Signal>
@@ -580,12 +610,16 @@ export function TournamentsPage() {
           </div>
         </div>
       )}
-      {selected && detail.phase === 'ready' && detail.data && (
+      {selected && current && detail.data && (
         <div className="space-y-3">
           <SectionHeading
             title="Match progression"
             detail="Brackets and results update from the website, never generated by the desktop app."
-            trailing={<span className="text-[11px] text-ink-muted">60 second auto-refresh</span>}
+            trailing={
+              <span className="text-[11px] text-ink-muted">
+                {syncMode === 'live' ? 'Live updates · 30s fallback' : '30 second auto-refresh'}
+              </span>
+            }
           />
           <OfficialBracket bracket={detail.data} />
         </div>
