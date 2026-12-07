@@ -83,9 +83,7 @@ function WeaponCard({ weapon }: { weapon: WeaponArt }) {
     <article className="group flex flex-col justify-between gap-3.5 rounded-[10px] border border-white/[0.07] bg-panel p-4 transition-colors hover:border-white/[0.16] hover:bg-white/[0.02]">
       <div className="flex items-baseline justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-ink-muted">
-            {categoryLabel}
-          </p>
+          <p className="text-[11.5px] font-semibold text-ink-muted">{categoryLabel}</p>
           <h3 className="mt-0.5 truncate font-display text-[16px] font-semibold tracking-tight text-ink">
             {weapon.name}
           </h3>
@@ -112,19 +110,19 @@ function WeaponCard({ weapon }: { weapon: WeaponArt }) {
 
       <dl className="grid grid-cols-3 divide-x divide-white/[0.06] rounded-[8px] border border-white/[0.06] bg-[#090D14]/55 py-2 text-center text-[11px]">
         <div className="px-2">
-          <dt className="text-[10px] uppercase tracking-[0.08em] text-ink-muted">Fire rate</dt>
+          <dt className="text-[11.5px] text-ink-muted">Fire rate</dt>
           <dd className="mt-0.5 font-display text-[13px] font-semibold tabular-nums text-ink">
             {weapon.fireRate !== null ? `${weapon.fireRate.toFixed(1)}/s` : '—'}
           </dd>
         </div>
         <div className="px-2">
-          <dt className="text-[10px] uppercase tracking-[0.08em] text-ink-muted">Magazine</dt>
+          <dt className="text-[11.5px] text-ink-muted">Magazine</dt>
           <dd className="mt-0.5 font-display text-[13px] font-semibold tabular-nums text-ink">
             {weapon.magazineSize !== null ? weapon.magazineSize : '—'}
           </dd>
         </div>
         <div className="px-2">
-          <dt className="text-[10px] uppercase tracking-[0.08em] text-ink-muted">Reload</dt>
+          <dt className="text-[11.5px] text-ink-muted">Reload</dt>
           <dd className="mt-0.5 font-display text-[13px] font-semibold tabular-nums text-ink">
             {weapon.reloadTimeSeconds !== null ? `${weapon.reloadTimeSeconds.toFixed(2)}s` : '—'}
           </dd>
@@ -133,7 +131,7 @@ function WeaponCard({ weapon }: { weapon: WeaponArt }) {
 
       {weapon.damageRanges.length > 0 ? (
         <div>
-          <div className="mb-1.5 flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+          <div className="mb-1.5 flex items-center justify-between text-[11.5px] font-semibold text-ink-muted">
             <span>Range</span>
             <span>Head / Body / Leg</span>
           </div>
@@ -684,9 +682,7 @@ function MapsTab({ assets }: { assets: AssetIndex | null }) {
                           className="flex items-center justify-between rounded-[7px] border border-white/[0.06] bg-[#090D14]/55 px-3 py-2 text-xs"
                         >
                           <span className="font-medium text-ink">{c.region}</span>
-                          <span className="text-[10px] uppercase tracking-[0.06em] text-ink-muted">
-                            {c.superRegion}
-                          </span>
+                          <span className="text-[11.5px] text-ink-muted">{c.superRegion}</span>
                         </div>
                       ))}
                     </div>
@@ -711,7 +707,7 @@ function MapsTab({ assets }: { assets: AssetIndex | null }) {
                     className="flex items-center justify-between rounded-[7px] border border-white/[0.06] bg-[#090D14]/55 px-3 py-2 text-xs"
                   >
                     <span className="truncate font-medium text-ink">{c.region}</span>
-                    <span className="ml-2 shrink-0 text-[10px] uppercase tracking-[0.06em] text-ink-muted">
+                    <span className="ml-2 shrink-0 text-[11.5px] text-ink-muted">
                       {c.superRegion}
                     </span>
                   </div>
@@ -770,7 +766,7 @@ function RanksTab({ assets }: { assets: AssetIndex | null }) {
                     {tier.tier}
                   </h3>
                   {isDiamond && (
-                    <span className="rounded-[4px] border border-accent/35 bg-accent/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-accent">
+                    <span className="rounded-[4px] border border-accent/35 bg-accent/10 px-2 py-0.5 text-[11.5px] font-semibold text-accent">
                       High-elo gate
                     </span>
                   )}

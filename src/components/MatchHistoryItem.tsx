@@ -93,7 +93,7 @@ export function MatchHistoryItem({
                 <div className="flex items-center gap-2">
                   <span
                     className={[
-                      'text-[10px] font-bold uppercase tracking-[0.08em]',
+                      'text-[11.5px] font-bold',
                       isVictory ? 'text-win' : 'text-loss',
                     ].join(' ')}
                   >
@@ -125,7 +125,7 @@ export function MatchHistoryItem({
                 <p className="font-display text-sm font-semibold tabular-nums text-ink">
                   {match.score}
                 </p>
-                <p className="text-[10px] uppercase tracking-wider text-ink-muted">Score</p>
+                <p className="text-[11.5px] text-ink-muted">Score</p>
               </div>
 
               {/* K/D/A + K/D */}
@@ -148,7 +148,7 @@ export function MatchHistoryItem({
                   <p className="font-display text-sm font-semibold tabular-nums text-ink">
                     {match.acs}
                   </p>
-                  <p className="text-[10px] uppercase tracking-wider text-ink-muted">ACS</p>
+                  <p className="text-[11.5px] text-ink-muted">ACS</p>
                 </div>
               )}
 
@@ -159,7 +159,7 @@ export function MatchHistoryItem({
                     <p className="font-display text-sm font-semibold tabular-nums text-ink">
                       {Math.round(match.headshotPercent)}%
                     </p>
-                    <p className="text-[10px] uppercase tracking-wider text-ink-muted">HS%</p>
+                    <p className="text-[11.5px] text-ink-muted">HS%</p>
                   </div>
                 )}
 

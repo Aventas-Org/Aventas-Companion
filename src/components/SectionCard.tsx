@@ -12,11 +12,13 @@ interface SectionCardProps {
 /** Panel wrapper shared by the analysis views. Matches the app's card styling. */
 export function SectionCard({ title, subtitle, action, children, className }: SectionCardProps) {
   return (
-    <section className={['rounded-lg border border-line bg-panel p-5', className ?? ''].join(' ')}>
+    <section
+      className={['rounded-[12px] border border-white/[0.07] p-5', className ?? ''].join(' ')}
+    >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold uppercase tracking-wider text-ink-muted">{title}</h3>
-          {subtitle && <p className="mt-0.5 text-xs text-ink-muted">{subtitle}</p>}
+          <h3 className="text-[15px] font-semibold text-ink">{title}</h3>
+          {subtitle && <p className="mt-0.5 text-[12.5px] text-ink-muted">{subtitle}</p>}
         </div>
         {action}
       </div>

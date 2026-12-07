@@ -103,9 +103,7 @@ function AccountLogin() {
       <div className="overflow-hidden rounded-[12px] border border-white/[0.08] bg-panel p-6 sm:p-7">
         <div className="flex items-center justify-between gap-3">
           <Signal tone="accent">Aventas Account</Signal>
-          <span className="font-mono text-[10px] uppercase tracking-[.08em] text-ink-muted">
-            Read-only sync
-          </span>
+          <span className="font-mono text-[10px] text-ink-muted">Read-only sync</span>
         </div>
 
         <h2 className="mt-4 font-display text-[22px] font-semibold tracking-[-.025em] text-ink">
@@ -135,14 +133,14 @@ function AccountLogin() {
 
         <div className="my-5 flex items-center gap-3">
           <div className="h-px flex-1 bg-white/[0.07]" />
-          <span className="text-[10px] font-semibold uppercase tracking-[.1em] text-ink-muted">
+          <span className="text-[11.5px] font-semibold text-ink-muted">
             Or email &amp; password
           </span>
           <div className="h-px flex-1 bg-white/[0.07]" />
         </div>
 
         <form className="space-y-4" onSubmit={(event) => void submit(event)}>
-          <label className="block text-[11px] font-semibold uppercase tracking-[.06em] text-ink-muted">
+          <label className="block text-[11px] font-semibold text-ink-muted">
             Email address
             <input
               className="a-input mt-1.5 !rounded-[10px]"
@@ -154,7 +152,7 @@ function AccountLogin() {
               onChange={(event) => setEmail(event.target.value)}
             />
           </label>
-          <label className="block text-[11px] font-semibold uppercase tracking-[.06em] text-ink-muted">
+          <label className="block text-[11px] font-semibold text-ink-muted">
             Password
             <input
               className="a-input mt-1.5 !rounded-[10px]"
@@ -378,7 +376,7 @@ function MatchList({ matches, art }: { matches: Game[]; art: AssetIndex | null }
                     </span>
                   ) : (
                     <span
-                      className={`inline-block rounded-[6px] border px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                      className={`inline-block rounded-[6px] border px-2 py-0.5 text-[10px] font-semibold ${
                         isWin
                           ? 'border-win/30 bg-win/10 text-win'
                           : isLoss
@@ -423,7 +421,7 @@ function Breakdown({
     <div className="overflow-hidden rounded-[12px] border border-white/[0.07] bg-panel">
       <div className="overflow-x-auto">
         <div className="min-w-[460px]">
-          <div className="grid grid-cols-[1.3fr_70px_140px_75px_75px_75px] gap-3 border-b border-white/[0.07] px-5 py-3 text-[10px] font-semibold uppercase tracking-[.08em] text-ink-muted">
+          <div className="grid grid-cols-[1.3fr_70px_140px_75px_75px_75px] gap-3 border-b border-white/[0.07] px-5 py-3 text-[11.5px] font-semibold text-ink-muted">
             <span>{type === 'agent' ? 'Agent' : 'Map'}</span>
             <span className="text-right">Games</span>
             <span>Win Rate</span>
@@ -584,9 +582,7 @@ function TrackerContent({
             className="rounded-[12px] border border-white/[0.07] bg-panel p-5"
             key={String(item.id || i)}
           >
-            <p className="page-kicker uppercase">
-              {String(item.category || 'Performance insight')}
-            </p>
+            <p className="page-kicker">{String(item.category || 'Performance insight')}</p>
             <h3 className="mt-3 font-display text-[17px] font-semibold text-ink">
               {String(item.title || 'Analysis')}
             </h3>

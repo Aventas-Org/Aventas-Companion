@@ -218,25 +218,19 @@ export function StatisticsPage() {
                     <p className="font-display text-2xl font-semibold tabular-nums text-win">
                       {stats.totalKills}
                     </p>
-                    <p className="mt-1 text-[10px] font-medium uppercase tracking-wider text-ink-muted">
-                      Kills
-                    </p>
+                    <p className="mt-1 text-[11.5px] font-medium text-ink-muted">Kills</p>
                   </div>
                   <div>
                     <p className="font-display text-2xl font-semibold tabular-nums text-loss">
                       {stats.totalDeaths}
                     </p>
-                    <p className="mt-1 text-[10px] font-medium uppercase tracking-wider text-ink-muted">
-                      Deaths
-                    </p>
+                    <p className="mt-1 text-[11.5px] font-medium text-ink-muted">Deaths</p>
                   </div>
                   <div>
                     <p className="font-display text-2xl font-semibold tabular-nums text-ink">
                       {stats.totalAssists}
                     </p>
-                    <p className="mt-1 text-[10px] font-medium uppercase tracking-wider text-ink-muted">
-                      Assists
-                    </p>
+                    <p className="mt-1 text-[11.5px] font-medium text-ink-muted">Assists</p>
                   </div>
                 </div>
               </div>
@@ -470,9 +464,7 @@ export function StatisticsPage() {
                                 {row.weapon}
                               </p>
                               {meta && (
-                                <p className="truncate text-[10px] uppercase tracking-wider text-ink-muted">
-                                  {meta}
-                                </p>
+                                <p className="truncate text-[11.5px] text-ink-muted">{meta}</p>
                               )}
                             </div>
                           </div>
@@ -586,7 +578,7 @@ function MapBannerThumb({ name, src }: { name: string; src: string | null }) {
           onError={() => setFailed(true)}
         />
       ) : (
-        <span className="font-display text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+        <span className="font-display text-[11.5px] font-semibold text-ink-muted">
           {name.slice(0, 3)}
         </span>
       )}

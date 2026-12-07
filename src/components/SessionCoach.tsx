@@ -46,7 +46,7 @@ export function SessionCoach({ rows }: { rows: unknown[] }) {
       </div>
 
       <div className="flex shrink-0 items-center gap-3 text-[12px]">
-        <span className="text-[11px] uppercase tracking-[0.08em] text-ink-muted">Today</span>
+        <span className="text-[11px] text-ink-muted">Today</span>
         {c.live ? (
           <>
             <span className="font-mono font-semibold tabular-nums text-ink">

@@ -361,7 +361,7 @@ function EventRow({
       </span>
       <span
         className={
-          'rounded-[5px] border px-2 py-1 text-[10px] font-semibold uppercase tracking-[.03em] ' +
+          'rounded-[5px] border px-2 py-1 text-[11.5px] font-semibold ' +
           (event.status === 'live'
             ? 'border-win/30 bg-win/5 text-win'
             : event.status === 'completed'
@@ -495,7 +495,7 @@ export function TournamentsPage() {
     <div className="page-stage space-y-7">
       <PageHeader
         eyebrow="Aventas / Competition"
-        title="Tournament control."
+        title="Tournaments"
         description="Explore the official event calendar, inspect full brackets, and follow results published by Aventas."
         action={
           <button
@@ -587,7 +587,7 @@ export function TournamentsPage() {
           <div className="a-panel-soft flex min-h-[220px] flex-col justify-center p-6">
             {!selected ? (
               <div>
-                <p className="page-kicker uppercase">Event details</p>
+                <p className="page-kicker">Event details</p>
                 <h2 className="mt-4 font-display text-[24px] font-semibold text-ink">
                   Select a tournament.
                 </h2>

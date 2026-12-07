@@ -103,10 +103,10 @@ function Gauge({
   return (
     <div className="workspace-panel p-6">
       <div className="flex items-center justify-between">
-        <p className="a-eyebrow uppercase">{title}</p>
+        <p className="a-eyebrow">{title}</p>
         <span className="size-1.5 rounded-full bg-accent/70" aria-hidden="true" />
       </div>
-      <p className="a-number mt-5 text-[42px] leading-none text-ink">{value}</p>
+      <p className="a-number mt-3 text-[24px] leading-none text-ink">{value}</p>
       <div className="workspace-progress mt-5">
         <span style={{ width: Math.min(100, Math.max(0, meter ?? 0)) + '%' }} />
       </div>
@@ -194,80 +194,32 @@ export function GamingUtilitiesPage() {
     <div className="page-stage space-y-7">
       <PageHeader
         eyebrow="Aventas / Device"
-        title="Your system, in view."
-        description="Lightweight Windows performance readings and safe game-session tools. No process injection, no opponent scanning."
+        title="Gaming Utilities"
+        description="Windows performance readings and game-session tools."
       />
-      <section className="a-hero grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(240px,.85fr)]">
-        <div className="flex flex-col justify-between p-7 sm:p-9">
+      <section className="flex flex-wrap items-center justify-between gap-4 rounded-[12px] border border-white/[0.07] px-5 py-4">
+        <div className="min-w-0">
+          <Signal tone={running ? 'live' : game.phase === 'error' ? 'warning' : 'neutral'}>
+            {headline}
+          </Signal>
+          <p className="mt-1 text-[12.5px] text-ink-muted">
+            {running
+              ? 'The game executable is running.'
+              : 'Checks the Windows process list every five seconds. It never reads in-game state.'}
+          </p>
+        </div>
+        <dl className="flex flex-wrap gap-8 text-[12.5px]">
           <div>
-            <Signal tone={running ? 'live' : game.phase === 'error' ? 'warning' : 'neutral'}>
-              {running
-                ? 'Game process detected'
-                : game.phase === 'error'
-                  ? 'Detector unavailable'
-                  : 'On standby'}
-            </Signal>
-            <h2 className="mt-7 font-display text-[32px] font-semibold leading-[1.12] tracking-[-.035em] text-ink sm:text-[39px]">
-              {headline}
-            </h2>
-            <p className="mt-3 text-[12px] leading-6 text-ink-muted">
-              {running
-                ? 'Read-only Windows process detection confirms the game executable is active.'
-                : 'The Companion checks the Windows process list every five seconds. It does not inspect in-game state.'}
-            </p>
+            <dt className="text-ink-muted">Process</dt>
+            <dd className="mt-0.5 font-mono text-ink">
+              {game.phase === 'ready' ? game.response.processName || 'Not detected' : '—'}
+            </dd>
           </div>
-          <div className="mt-8 flex flex-wrap gap-6 border-t border-line pt-5">
-            <div>
-              <p className="a-eyebrow">PROCESS</p>
-              <p className="mt-1 font-mono text-[12px] text-ink">
-                {game.phase === 'ready' ? game.response.processName || 'Not detected' : '—'}
-              </p>
-            </div>
-            <div>
-              <p className="a-eyebrow">SAMPLING</p>
-              <p className="mt-1 font-mono text-[12px] text-ink">5 second intervals</p>
-            </div>
-            <div>
-              <p className="a-eyebrow">METHOD</p>
-              <p className="mt-1 font-mono text-[12px] text-ink">Windows ToolHelp</p>
-            </div>
+          <div>
+            <dt className="text-ink-muted">Sampling</dt>
+            <dd className="mt-0.5 text-ink">Every 5 s</dd>
           </div>
-        </div>
-        <div className="flex items-center justify-center border-t border-line p-6 lg:border-l lg:border-t-0">
-          <div
-            className="relative flex size-[205px] items-center justify-center"
-            aria-hidden="true"
-          >
-            <div
-              className={
-                'absolute inset-0 rounded-full border border-dashed ' +
-                (running ? 'border-win/50' : 'border-accent/30')
-              }
-            />
-            <div
-              className={
-                'absolute inset-[21px] rounded-full border ' +
-                (running ? 'border-win/35 bg-win/5' : 'border-line bg-app/50')
-              }
-            />
-            <svg
-              className={running ? 'relative text-win' : 'relative text-accent'}
-              width="78"
-              height="78"
-              fill="none"
-              viewBox="0 0 80 80"
-              stroke="currentColor"
-              strokeWidth="1.6"
-            >
-              <circle cx="40" cy="40" r="23" />
-              <circle cx="40" cy="40" r="9" />
-              <path d="M40 2v15M40 63v15M2 40h15M63 40h15M17 17l9 9M54 54l9 9M17 63l9-9M54 26l9-9" />
-            </svg>
-            <span className="absolute bottom-[-12px] font-mono text-[10px] text-ink-muted">
-              LOCAL TELEMETRY
-            </span>
-          </div>
-        </div>
+        </dl>
       </section>
       <section className="space-y-3">
         <SectionHeading
@@ -306,8 +258,8 @@ export function GamingUtilitiesPage() {
             }
           />
           <div className="workspace-panel p-6">
-            <p className="a-eyebrow uppercase">Observed game runtime</p>
-            <p className="a-number mt-5 text-[40px] leading-none text-ink">
+            <p className="a-eyebrow">Observed game runtime</p>
+            <p className="a-number mt-3 text-[24px] leading-none text-ink">
               {elapsed(running ? seconds : 0)}
             </p>
             <p className="mt-5 text-[11px] leading-6 text-ink-muted">

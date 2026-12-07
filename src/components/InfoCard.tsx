@@ -26,7 +26,7 @@ interface InfoCardProps {
 
 export function InfoCard({ title, description, icon, tone = 'neutral', footer }: InfoCardProps) {
   return (
-    <div className="flex flex-col rounded-lg border border-line bg-panel p-5">
+    <div className="flex flex-col rounded-[12px] border border-white/[0.07] p-5">
       <div className="flex items-center gap-3">
         <span className={`flex h-9 w-9 items-center justify-center rounded-md ${ICON_TONES[tone]}`}>
           {icon}

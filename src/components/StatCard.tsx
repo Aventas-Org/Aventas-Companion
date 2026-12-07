@@ -18,10 +18,8 @@ const VALUE_TONES: Record<NonNullable<StatCardProps['tone']>, string> = {
  */
 export function StatCard({ label, value, helper, tone = 'default' }: StatCardProps) {
   return (
-    <div className="rounded-lg border border-line bg-panel px-4 py-3.5">
-      <p className="text-[11px] font-medium uppercase leading-none tracking-[0.05em] text-ink-muted">
-        {label}
-      </p>
+    <div className="rounded-[12px] border border-white/[0.07] px-4 py-3.5">
+      <p className="text-[12px] leading-none text-ink-muted">{label}</p>
       <p className={`mt-2 text-2xl font-semibold leading-none ${VALUE_TONES[tone]}`}>{value}</p>
       <p className="mt-2 text-xs leading-none text-ink-muted">{helper}</p>
     </div>
