@@ -60,17 +60,13 @@ export function EconomyImpactChart({ economy }: EconomyImpactChartProps) {
           <p className="text-[10px] font-medium uppercase tracking-wider text-ink-muted">
             Over-buys on eco
           </p>
-          <p className="a-number mt-1.5 text-2xl leading-none text-warn">
-            {economy.overbuyCount}
-          </p>
+          <p className="a-number mt-1.5 text-2xl leading-none text-warn">{economy.overbuyCount}</p>
         </div>
         <div className="workspace-panel p-3.5">
           <p className="text-[10px] font-medium uppercase tracking-wider text-ink-muted">
             Under-buys on full
           </p>
-          <p className="a-number mt-1.5 text-2xl leading-none text-loss">
-            {economy.underbuyCount}
-          </p>
+          <p className="a-number mt-1.5 text-2xl leading-none text-loss">{economy.underbuyCount}</p>
         </div>
         <div className="workspace-panel p-3.5">
           <p className="text-[10px] font-medium uppercase tracking-wider text-ink-muted">
@@ -96,9 +92,7 @@ export function EconomyImpactChart({ economy }: EconomyImpactChartProps) {
                 <span
                   className={[
                     'mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider',
-                    flag.kind === 'overbuy'
-                      ? 'bg-warn/15 text-warn'
-                      : 'bg-loss/15 text-loss',
+                    flag.kind === 'overbuy' ? 'bg-warn/15 text-warn' : 'bg-loss/15 text-loss',
                   ].join(' ')}
                 >
                   {flag.kind === 'overbuy' ? 'Over-buy' : 'Under-buy'}

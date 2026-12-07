@@ -1,7 +1,7 @@
 //! Reads the player's own live game state from the Riot Client running on
 //! this PC (the local API on 127.0.0.1, unlocked by the client's lockfile).
 //! Only the signed-in player's presence is read: no other players' hidden
-//! names, ranks or lobby data, and nothing is sent to remote Riot servers.
+//! names or ranks. Optional agent enrichment is handled separately.
 use base64::Engine;
 use serde::Serialize;
 use serde_json::Value;
@@ -15,19 +15,23 @@ pub struct LiveGame {
     pub queue: Option<String>,
     pub ally_score: Option<i64>,
     pub enemy_score: Option<i64>,
+    pub agent: Option<String>,
+    pub provisioning_flow: Option<String>,
+    pub matchmaking: bool,
 }
 
 impl LiveGame {
-    fn offline() -> Self {
-        Self { phase: "offline".into(), map: None, queue: None, ally_score: None, enemy_score: None }
+    pub fn offline() -> Self {
+        Self { phase: "offline".into(), map: None, queue: None, ally_score: None, enemy_score: None, agent: None, provisioning_flow: None, matchmaking: false }
     }
 }
 
 /// `name:pid:port:password:protocol`
 pub fn parse_lockfile(text: &str) -> Option<(u16, String)> {
     let parts: Vec<&str> = text.trim().split(':').collect();
-    if parts.len() < 5 { return None; }
+    if parts.len() != 5 || parts[4] != "https" || parts[3].is_empty() { return None; }
     let port = parts[2].parse().ok()?;
+    if port == 0 { return None; }
     Some((port, parts[3].to_owned()))
 }
 
@@ -42,37 +46,44 @@ pub fn parse_presence(private_b64: &str) -> Option<LiveGame> {
     let data: Value = serde_json::from_slice(&bytes).ok()?;
     let matched = data.get("matchPresenceData").unwrap_or(&data);
     let party = data.get("partyPresenceData").unwrap_or(&data);
-    let loop_state = text(matched.get("sessionLoopState"))?;
+    let loop_state = text(matched.get("sessionLoopState").or_else(|| data.get("sessionLoopState")))?;
     let phase = match loop_state.as_str() {
         "INGAME" => "ingame",
         "PREGAME" => "pregame",
-        _ => "menus",
+        "MENUS" => "menus",
+        _ => return None,
     };
     let playing = phase != "menus";
     Some(LiveGame {
         phase: phase.into(),
         map: if playing { text(matched.get("matchMap")) } else { None },
-        queue: text(matched.get("queueId")),
-        ally_score: if phase == "ingame" { party.get("partyOwnerMatchScoreAllyTeam").and_then(Value::as_i64) } else { None },
-        enemy_score: if phase == "ingame" { party.get("partyOwnerMatchScoreEnemyTeam").and_then(Value::as_i64) } else { None },
+        queue: text(matched.get("queueId").or_else(|| party.get("queueId"))),
+        ally_score: if phase == "ingame" { matched.get("partyOwnerMatchScoreAllyTeam").or_else(|| party.get("partyOwnerMatchScoreAllyTeam")).and_then(Value::as_i64).filter(|n| *n >= 0) } else { None },
+        enemy_score: if phase == "ingame" { matched.get("partyOwnerMatchScoreEnemyTeam").or_else(|| party.get("partyOwnerMatchScoreEnemyTeam")).and_then(Value::as_i64).filter(|n| *n >= 0) } else { None },
+        agent: None,
+        provisioning_flow: if playing { text(matched.get("provisioningFlow")) } else { None },
+        matchmaking: phase == "menus" && party.get("partyState").and_then(Value::as_str) == Some("MATCHMAKING"),
     })
 }
 
 #[cfg(windows)]
-async fn read_live_game() -> Option<LiveGame> {
+pub async fn read_live_game() -> Option<LiveGame> {
+    if crate::process::check_valorant_process().status == crate::process::ValorantProcessStatus::NotRunning { return None; }
     let base = std::env::var("LOCALAPPDATA").ok()?;
     let lockfile = std::path::Path::new(&base).join("Riot Games").join("Riot Client").join("Config").join("lockfile");
     let (port, password) = parse_lockfile(&std::fs::read_to_string(lockfile).ok()?)?;
     // The Riot Client serves a self-signed certificate on loopback only.
     let client = reqwest::Client::builder()
         .danger_accept_invalid_certs(true)
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
         .timeout(std::time::Duration::from_secs(3))
         .build().ok()?;
     let base = format!("https://127.0.0.1:{port}");
     let get = |path: &str| client.get(format!("{base}{path}")).basic_auth("riot", Some(&password)).send();
-    let session: Value = get("/chat/v1/session").await.ok()?.json().await.ok()?;
+    let session = crate::riot_agent::bounded_json(get("/chat/v1/session").await.ok()?).await?;
     let puuid = text(session.get("puuid"))?;
-    let presences: Value = get("/chat/v4/presences").await.ok()?.json().await.ok()?;
+    let presences = crate::riot_agent::bounded_json(get("/chat/v4/presences").await.ok()?).await?;
     let mine = presences.get("presences")?.as_array()?.iter().find(|p| {
         p.get("puuid").and_then(Value::as_str) == Some(puuid.as_str())
             && p.get("product").and_then(Value::as_str) == Some("valorant")
@@ -81,13 +92,13 @@ async fn read_live_game() -> Option<LiveGame> {
 }
 
 #[cfg(not(windows))]
-async fn read_live_game() -> Option<LiveGame> { None }
+pub async fn read_live_game() -> Option<LiveGame> { None }
 
 #[tauri::command]
-pub async fn live_game_state(window: tauri::WebviewWindow) -> Result<LiveGame, String> {
+pub async fn live_game_state(window: tauri::WebviewWindow, state: tauri::State<'_, crate::discord::PresenceState>) -> Result<LiveGame, String> {
     crate::platform_api::require_main_window(&window)?;
     // A missing client, lockfile or presence is simply "not playing".
-    Ok(read_live_game().await.unwrap_or_else(LiveGame::offline))
+    Ok(state.snapshot().game)
 }
 
 #[cfg(test)]
@@ -139,4 +150,24 @@ mod tests {
         assert_eq!(parse_presence("%%%"), None);
         assert_eq!(parse_presence(&encode(json!({ "nothing": true }))), None);
     }
+    #[test]
+    fn nested_match_scores_and_range_are_preserved() {
+        let game = parse_presence(&encode(json!({
+            "matchPresenceData": {"sessionLoopState":"INGAME", "matchMap":"/Game/Maps/PovegliaV2/RangeV2", "provisioningFlow":"ShootingRange", "partyOwnerMatchScoreAllyTeam":3, "partyOwnerMatchScoreEnemyTeam":2},
+            "partyPresenceData": {"queueId":"swiftplay", "partyOwnerMatchScoreAllyTeam":99}
+        }))).unwrap();
+        assert_eq!(game.ally_score, Some(3));
+        assert_eq!(game.enemy_score, Some(2));
+        assert_eq!(game.queue.as_deref(), Some("swiftplay"));
+        assert_eq!(game.provisioning_flow.as_deref(), Some("ShootingRange"));
+    }
+    #[test]
+    fn queue_and_unknown_states() {
+        let g = parse_presence(&encode(json!({"sessionLoopState":"MENUS", "partyState":"MATCHMAKING", "queueId":"swiftplay"}))).unwrap();
+        assert!(g.matchmaking);
+        assert!(parse_presence(&encode(json!({"sessionLoopState":"UNKNOWN"}))).is_none());
+        assert!(parse_lockfile("riot:1:0:secret:https").is_none());
+        assert!(parse_lockfile("riot:1:123:secret:http").is_none());
+    }
+
 }

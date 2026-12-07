@@ -2,7 +2,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod cache;
+mod crash;
 mod live;
+mod discord;
+mod discord_ipc;
+mod riot_agent;
 mod overlay;
 mod process;
 mod platform_api;
@@ -53,6 +57,8 @@ fn main() {
             platform_api::desktop_login,
             platform_api::desktop_browser_login_start,
             live::live_game_state,
+            discord::discord_presence_status,
+            discord::set_discord_presence,
             platform_api::desktop_account,
             platform_api::desktop_companion_data,
             platform_api::desktop_logout,
@@ -61,6 +67,9 @@ fn main() {
             platform_api::fetch_public_player,
             check_valorant_process,
             tray::set_close_to_tray,
+            crash::record_ui_error,
+            crash::crash_reports,
+            crash::clear_crash_reports,
             system_metrics::read_system_metrics,
             set_overlay_visible,
             set_overlay_click_through
@@ -68,7 +77,14 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .setup(|app| {
+            app.manage(discord::PresenceState::new(app.path().app_config_dir().ok().map(|p| p.join("discord-presence.json"))));
+            discord::start(app.handle().clone());
+            if let Ok(dir) = app.path().app_log_dir() {
+                crash::install(dir.join("reports"));
+            }
             if let Ok(dir) = app.path().app_cache_dir() {
                 app.state::<platform_api::ApiState>().set_cache_root(dir.join("companion"));
             }
