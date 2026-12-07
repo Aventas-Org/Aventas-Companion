@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability (Private Report)
+    url: https://github.com/Aventas-Org/Aventas-Companion/security/advisories/new
+    about: Report security vulnerabilities privately without exposing tokens or secrets.
+  - name: Getting Started Guide
+    url: https://github.com/Aventas-Org/Aventas-Companion/blob/main/docs/getting-started.md
+    about: Walkthrough of guest mode, Practice lab, Aventas account connection, Live Tracker, and Overlay.
+  - name: Troubleshooting Guide
+    url: https://github.com/Aventas-Org/Aventas-Companion/blob/main/docs/troubleshooting.md
+    about: Solutions for SmartScreen, WebView2, Riot RSO pending status, session resets, and process detection.

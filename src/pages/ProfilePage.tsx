@@ -29,8 +29,26 @@ const REGIONS = [
   { value: 'tr', label: 'Turkey (TR)' },
 ] as const;
 
-const PREVIEW_AGENTS = ['Jett', 'Reyna', 'Omen', 'Sova', 'Killjoy', 'Clove', 'Iso', 'Cypher'] as const;
-const PREVIEW_MAPS = ['Ascent', 'Bind', 'Haven', 'Split', 'Lotus', 'Sunset', 'Abyss', 'Corrode'] as const;
+const PREVIEW_AGENTS = [
+  'Jett',
+  'Reyna',
+  'Omen',
+  'Sova',
+  'Killjoy',
+  'Clove',
+  'Iso',
+  'Cypher',
+] as const;
+const PREVIEW_MAPS = [
+  'Ascent',
+  'Bind',
+  'Haven',
+  'Split',
+  'Lotus',
+  'Sunset',
+  'Abyss',
+  'Corrode',
+] as const;
 const PREVIEW_RANKS = [
   { label: 'Silver 3', tier: 'Silver', division: 3, rr: 64 },
   { label: 'Gold 2', tier: 'Gold', division: 2, rr: 48 },
@@ -82,8 +100,7 @@ function validateProfile(data: ProfileData): ProfileErrors {
   if (!name) {
     errors.riotIdName = 'Riot ID name is required.';
   } else if (!/^[\p{L}\p{N} _.-]{3,16}$/u.test(name)) {
-    errors.riotIdName =
-      'Riot ID name must be 3–16 characters (letters, numbers, spaces, _, ., -).';
+    errors.riotIdName = 'Riot ID name must be 3–16 characters (letters, numbers, spaces, _, ., -).';
   }
 
   const tagline = data.riotIdTagline.trim();
@@ -164,10 +181,7 @@ export function ProfilePage() {
   };
 
   const inputClass = (hasError: boolean) =>
-    [
-      'a-input w-full',
-      hasError ? '!border-loss/60' : '',
-    ].join(' ');
+    ['a-input w-full', hasError ? '!border-loss/60' : ''].join(' ');
 
   const displayName = form.riotIdName.trim() || 'PhoenixMain';
   const displayTag = form.riotIdTagline.trim() || 'NA1';
@@ -198,7 +212,9 @@ export function ProfilePage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <UserIcon className="text-accent" />
-              <h2 className="font-display text-[15px] font-semibold text-accent">Profile saved locally</h2>
+              <h2 className="font-display text-[15px] font-semibold text-accent">
+                Profile saved locally
+              </h2>
             </div>
             <Signal tone="accent">Session storage only</Signal>
           </div>
@@ -222,11 +238,7 @@ export function ProfilePage() {
       )}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(320px,430px)] lg:items-start">
-        <form
-          noValidate
-          onSubmit={handleSubmit}
-          className="workspace-panel p-6"
-        >
+        <form noValidate onSubmit={handleSubmit} className="workspace-panel p-6">
           <SectionHeading
             title="Riot ID & region"
             detail="Enter a Riot ID to update your local profile and live card preview."
@@ -315,7 +327,10 @@ export function ProfilePage() {
 
             <div className="grid gap-3 border-t border-line pt-4 sm:grid-cols-3">
               <div>
-                <label htmlFor="preview-agent" className="block text-[11px] font-medium text-ink-muted">
+                <label
+                  htmlFor="preview-agent"
+                  className="block text-[11px] font-medium text-ink-muted"
+                >
                   Card agent
                 </label>
                 <select
@@ -325,12 +340,17 @@ export function ProfilePage() {
                   className="a-input mt-1.5 w-full text-[12px]"
                 >
                   {PREVIEW_AGENTS.map((agent) => (
-                    <option key={agent} value={agent}>{agent}</option>
+                    <option key={agent} value={agent}>
+                      {agent}
+                    </option>
                   ))}
                 </select>
               </div>
               <div>
-                <label htmlFor="preview-map" className="block text-[11px] font-medium text-ink-muted">
+                <label
+                  htmlFor="preview-map"
+                  className="block text-[11px] font-medium text-ink-muted"
+                >
                   Card backdrop
                 </label>
                 <select
@@ -340,12 +360,17 @@ export function ProfilePage() {
                   className="a-input mt-1.5 w-full text-[12px]"
                 >
                   {PREVIEW_MAPS.map((map) => (
-                    <option key={map} value={map}>{map}</option>
+                    <option key={map} value={map}>
+                      {map}
+                    </option>
                   ))}
                 </select>
               </div>
               <div>
-                <label htmlFor="preview-rank" className="block text-[11px] font-medium text-ink-muted">
+                <label
+                  htmlFor="preview-rank"
+                  className="block text-[11px] font-medium text-ink-muted"
+                >
                   Card rank
                 </label>
                 <select
@@ -355,22 +380,24 @@ export function ProfilePage() {
                   className="a-input mt-1.5 w-full text-[12px]"
                 >
                   {PREVIEW_RANKS.map((r, idx) => (
-                    <option key={r.label} value={idx}>{r.label}</option>
+                    <option key={r.label} value={idx}>
+                      {r.label}
+                    </option>
                   ))}
                 </select>
               </div>
             </div>
 
-            <button
-              type="submit"
-              className="a-button a-button-primary mt-1 self-start !px-5"
-            >
+            <button type="submit" className="a-button a-button-primary mt-1 self-start !px-5">
               Save Profile
             </button>
           </div>
         </form>
 
-        <aside className="workspace-panel overflow-hidden" aria-label="Live Valorant Player Card preview">
+        <aside
+          className="workspace-panel overflow-hidden"
+          aria-label="Live Valorant Player Card preview"
+        >
           <div className="relative h-36 w-full overflow-hidden border-b border-line bg-app">
             {cardBackdrop ? (
               <img
@@ -401,9 +428,7 @@ export function ProfilePage() {
                   {displayName}
                   <span className="text-ink-muted">#{displayTag}</span>
                 </h2>
-                <p className="mt-0.5 truncate text-[11px] text-ink-muted">
-                  {displayRegion}
-                </p>
+                <p className="mt-0.5 truncate text-[11px] text-ink-muted">{displayRegion}</p>
               </div>
             </div>
 
@@ -411,7 +436,11 @@ export function ProfilePage() {
               <div>
                 <p className="a-eyebrow mb-1.5">COMPETITIVE RANK</p>
                 <RankBadge
-                  rank={{ tier: previewRank.tier, division: previewRank.division, rr: previewRank.rr }}
+                  rank={{
+                    tier: previewRank.tier,
+                    division: previewRank.division,
+                    rr: previewRank.rr,
+                  }}
                   art={art}
                   size="md"
                   showRR
@@ -427,7 +456,8 @@ export function ProfilePage() {
             </div>
 
             <p className="border-t border-line pt-3 text-[11px] leading-5 text-ink-muted">
-              Visual preview only. Connect your official Riot account on the Aventas website to sync verified rank and match history.
+              Visual preview only. Connect your official Riot account on the Aventas website to sync
+              verified rank and match history.
             </p>
           </div>
         </aside>

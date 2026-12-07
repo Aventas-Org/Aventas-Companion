@@ -3,7 +3,9 @@
  * and resetting all local companion data.
  */
 
-const ASSET_CACHE_KEY = 'aventas.valorant-assets.v2';
+const ASSET_CACHE_KEY = 'aventas.valorant-assets.v3';
+const LEGACY_ASSET_CACHE_KEY = 'aventas.valorant-assets.v2';
+const ASSET_CACHE_KEYS = [LEGACY_ASSET_CACHE_KEY, ASSET_CACHE_KEY] as const;
 
 const KNOWN_USER_KEYS = [
   'aventas.checkins',
@@ -45,7 +47,12 @@ export function exportLocalCompanionData(): string {
       const keys = new Set<string>(KNOWN_USER_KEYS);
       for (let i = 0; i < storage.length; i += 1) {
         const key = storage.key(i);
-        if (key && key.startsWith('aventas.') && key !== ASSET_CACHE_KEY) {
+        if (
+          key &&
+          key.startsWith('aventas.') &&
+          key !== ASSET_CACHE_KEY &&
+          key !== LEGACY_ASSET_CACHE_KEY
+        ) {
           keys.add(key);
         }
       }
@@ -72,12 +79,14 @@ export function exportLocalCompanionData(): string {
 }
 
 /**
- * Removes the cached VALORANT asset index (`aventas.valorant-assets.v2`).
+ * Removes the cached VALORANT asset index (`aventas.valorant-assets.v2` and `v3`).
  */
 export function clearAssetCache(): void {
   try {
     const storage = getStorage();
-    storage?.removeItem(ASSET_CACHE_KEY);
+    for (const key of ASSET_CACHE_KEYS) {
+      storage?.removeItem(key);
+    }
   } catch {
     // Ignore storage access errors.
   }
@@ -92,7 +101,7 @@ export function resetAllLocalData(): void {
     const storage = getStorage();
     if (!storage) return;
 
-    const keysToRemove = new Set<string>([...KNOWN_USER_KEYS, ASSET_CACHE_KEY]);
+    const keysToRemove = new Set<string>([...KNOWN_USER_KEYS, ...ASSET_CACHE_KEYS]);
     for (let i = 0; i < storage.length; i += 1) {
       const key = storage.key(i);
       if (key && key.startsWith('aventas.')) {

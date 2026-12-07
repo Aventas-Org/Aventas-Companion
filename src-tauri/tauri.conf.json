@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Aventas Companion",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "com.aventas.companion",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -54,18 +54,26 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "icon": [
-      "icons/icon.ico",
-      "icons/icon.icns",
-      "icons/icon.png"
-    ]
+    "publisher": "Aventas",
+    "copyright": "Copyright © 2026 Aventas",
+    "category": "Game",
+    "shortDescription": "Tactical Valorant desktop companion",
+    "longDescription": "Aventas Companion is a read-only tactical Valorant desktop companion for rank progression, match analytics, and tournament tracking.",
+    "icon": ["icons/icon.ico", "icons/icon.icns", "icons/icon.png"]
   },
   "plugins": {
     "deep-link": {
       "desktop": {
-        "schemes": [
-          "aventas"
-        ]
+        "schemes": ["aventas"]
+      }
+    },
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDU1NTM0MThENUYyNTRCQjEKUldTeFN5VmZqVUZUVlo3SUszeU9nTzBkNFpOVlIwSEUzbnQySVNlcGRJT21kaW9UbjBJNU11eGsK",
+      "endpoints": [
+        "https://github.com/Aventas-Org/Aventas-Companion/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
       }
     }
   }

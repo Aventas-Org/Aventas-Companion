@@ -39,7 +39,10 @@ export function ClutchBreakdown({ clutch }: ClutchBreakdownProps) {
           <span className="text-xs text-ink-muted">{verdict.blurb}</span>
         </div>
         <span className="text-xs text-ink-muted">
-          <span className="a-number text-ink">{clutch.wins}/{clutch.attempts}</span> situations won
+          <span className="a-number text-ink">
+            {clutch.wins}/{clutch.attempts}
+          </span>{' '}
+          situations won
           {clutch.winRate !== null && clutch.expectedRate !== null && (
             <>
               {' · '}

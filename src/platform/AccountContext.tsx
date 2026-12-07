@@ -1,4 +1,13 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 
@@ -28,8 +37,9 @@ const Context = createContext<AccountContextValue | null>(null);
 function validAccount(value: unknown): value is AventasAccount {
   if (!value || typeof value !== 'object') return false;
   const data = value as Record<string, unknown>;
-  return typeof data.id === 'string' && typeof data.name === 'string' &&
-    typeof data.email === 'string';
+  return (
+    typeof data.id === 'string' && typeof data.name === 'string' && typeof data.email === 'string'
+  );
 }
 
 function errorMessage(err: unknown): string {
@@ -84,7 +94,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
 
   const [browserError, setBrowserError] = useState('');
   useEffect(() => {
@@ -99,14 +111,25 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       } else {
         setBrowserError(payload.error || 'Browser sign-in did not finish. Try again.');
       }
-    }).then(unlisten => { if (cancelled) unlisten(); else stop = unlisten; }).catch(() => {});
-    return () => { cancelled = true; stop?.(); };
+    })
+      .then((unlisten) => {
+        if (cancelled) unlisten();
+        else stop = unlisten;
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
   }, []);
 
   const loginWithBrowser = useCallback(async () => {
     setBrowserError('');
-    try { await invoke('desktop_browser_login_start'); }
-    catch (error) { setBrowserError(String(error)); }
+    try {
+      await invoke('desktop_browser_login_start');
+    } catch (error) {
+      setBrowserError(String(error));
+    }
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {
@@ -128,12 +151,27 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     setOffline(false);
     setError(null);
     setPhase('signed-out');
-    try { await invoke('desktop_logout'); } catch { /* local sign-out still wins */ }
+    try {
+      await invoke('desktop_logout');
+    } catch {
+      /* local sign-out still wins */
+    }
   }, []);
 
-  const value = useMemo<AccountContextValue>(() => ({
-    phase, account, offline, error, login, logout, refresh, loginWithBrowser, browserError,
-  }), [phase, account, offline, error, login, logout, refresh, loginWithBrowser, browserError]);
+  const value = useMemo<AccountContextValue>(
+    () => ({
+      phase,
+      account,
+      offline,
+      error,
+      login,
+      logout,
+      refresh,
+      loginWithBrowser,
+      browserError,
+    }),
+    [phase, account, offline, error, login, logout, refresh, loginWithBrowser, browserError],
+  );
 
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

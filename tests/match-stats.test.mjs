@@ -38,7 +38,15 @@ describe('Corrode map layout', () => {
     assert.equal(layout.map, 'Corrode');
 
     const labels = layout.zones.map((z) => z.label);
-    for (const expected of ['Def Spawn', 'A Site', 'A Main', 'B Site', 'B Main', 'Mid', 'Atk Spawn']) {
+    for (const expected of [
+      'Def Spawn',
+      'A Site',
+      'A Main',
+      'B Site',
+      'B Main',
+      'Mid',
+      'Atk Spawn',
+    ]) {
       assert.ok(labels.includes(expected), `Missing zone ${expected}`);
     }
 
@@ -72,7 +80,10 @@ describe('demo match dataset', () => {
       );
       assert.ok(m.topWeapon, `Expected topWeapon for ${m.id}`);
       assert.ok(m.multikills, `Expected multikills for ${m.id}`);
-      assert.ok(Array.isArray(m.roundEvents) && m.roundEvents.length > 0, `Expected roundEvents for ${m.id}`);
+      assert.ok(
+        Array.isArray(m.roundEvents) && m.roundEvents.length > 0,
+        `Expected roundEvents for ${m.id}`,
+      );
 
       const [left, right] = m.score.split('-').map((s) => Number(s.trim()));
       const wins = m.roundEvents.filter((r) => r.outcome === 'win').length;
@@ -107,9 +118,16 @@ describe('matchStats helpers', () => {
   it('computes hit distribution safely for populated and empty arrays', () => {
     const dist = matchStats.computeHitDistribution(sampleMatches);
     assert.equal(dist.sampleCount, sampleMatches.length);
-    assert.ok(dist.headshotPercent !== null && dist.headshotPercent > 15 && dist.headshotPercent < 40);
     assert.ok(
-      Math.abs((dist.headshotPercent ?? 0) + (dist.bodyshotPercent ?? 0) + (dist.legshotPercent ?? 0) - 100) < 0.01,
+      dist.headshotPercent !== null && dist.headshotPercent > 15 && dist.headshotPercent < 40,
+    );
+    assert.ok(
+      Math.abs(
+        (dist.headshotPercent ?? 0) +
+          (dist.bodyshotPercent ?? 0) +
+          (dist.legshotPercent ?? 0) -
+          100,
+      ) < 0.01,
     );
 
     const empty = matchStats.computeHitDistribution([]);
