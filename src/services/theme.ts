@@ -58,7 +58,10 @@ function readSettings(): ThemeSettings {
     return {
       presetId: parsed.presetId ? getPreset(parsed.presetId).id : DEFAULT_SETTINGS.presetId,
       style:
-        parsed.style === '3d' || parsed.style === 'shine' || parsed.style === 'flat'
+        parsed.style === '3d' ||
+        parsed.style === 'shine' ||
+        parsed.style === 'glass' ||
+        parsed.style === 'flat'
           ? parsed.style
           : DEFAULT_SETTINGS.style,
       accentOverride: sanitizeAccentOverride(parsed.accentOverride),

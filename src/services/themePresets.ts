@@ -8,12 +8,13 @@
  */
 
 /** Look-and-feel variants that decorate panels on top of any palette. */
-export type ThemeStyle = 'flat' | '3d' | 'shine';
+export type ThemeStyle = 'flat' | '3d' | 'shine' | 'glass';
 
 export const THEME_STYLES: ReadonlyArray<{ value: ThemeStyle; label: string }> = [
   { value: 'flat', label: 'Flat' },
   { value: '3d', label: '3D' },
   { value: 'shine', label: 'Shine' },
+  { value: 'glass', label: 'Glass' },
 ];
 
 /** What the All / Dark / Light filter matches. */
@@ -50,7 +51,11 @@ export type PresetId =
   | 'orbit'
   | 'after-rain'
   | 'ember'
-  | 'kanagawa';
+  | 'kanagawa'
+  | 'obsidian-glass'
+  | 'arctic-glass'
+  | 'crimson-glass'
+  | 'radiant-glass';
 
 export interface ThemePreset {
   id: PresetId;
@@ -261,6 +266,74 @@ export const THEME_PRESETS: ThemePreset[] = [
       background:
         'radial-gradient(85% 60% at 82% 0%, rgba(126, 156, 216, 0.18), transparent 62%), linear-gradient(180deg, #24242F 0%, #1F1F28 60%, #1A1A22 100%)',
       scheme: 'dark',
+    },
+  },
+  {
+    id: 'obsidian-glass',
+    label: 'Obsidian Glass',
+    description: 'Smoked obsidian slate over cool steel-blue ambient depth.',
+    kind: 'dark',
+    dark: {
+      app: '#070B12',
+      panel: '#101826',
+      line: '#233047',
+      ink: '#F1F5F9',
+      inkMuted: '#94A3B8',
+      accent: '#38BDF8',
+      background:
+        'radial-gradient(75% 55% at 15% 8%, rgba(56, 189, 248, 0.24), transparent 60%), radial-gradient(65% 50% at 88% 85%, rgba(99, 102, 241, 0.20), transparent 62%), radial-gradient(50% 45% at 52% 45%, rgba(14, 165, 233, 0.08), transparent 65%), linear-gradient(165deg, #0B1220 0%, #070B12 55%, #05080E 100%)',
+      scheme: 'dark',
+    },
+  },
+  {
+    id: 'crimson-glass',
+    label: 'Crimson Glass',
+    description: 'Tactical Aventas charcoal with deep crimson and ember depth.',
+    kind: 'dark',
+    dark: {
+      app: '#0B0709',
+      panel: '#171015',
+      line: '#2E1F27',
+      ink: '#FAF5F6',
+      inkMuted: '#A8949D',
+      accent: '#FF4655',
+      background:
+        'radial-gradient(70% 55% at 82% 6%, rgba(255, 70, 85, 0.26), transparent 58%), radial-gradient(60% 50% at 12% 90%, rgba(214, 56, 60, 0.18), transparent 62%), radial-gradient(45% 40% at 45% 50%, rgba(244, 63, 94, 0.08), transparent 65%), linear-gradient(160deg, #140B10 0%, #0B0709 55%, #070507 100%)',
+      scheme: 'dark',
+    },
+  },
+  {
+    id: 'arctic-glass',
+    label: 'Arctic Glass',
+    description: 'Frosted glacier-white surfaces over cool ice-blue gradients.',
+    kind: 'light',
+    dark: {
+      app: '#E6EEF6',
+      panel: '#FFFFFF',
+      line: '#CBD8E6',
+      ink: '#0F172A',
+      inkMuted: '#475569',
+      accent: '#0284C7',
+      background:
+        'radial-gradient(75% 55% at 18% 0%, rgba(56, 189, 248, 0.28), transparent 58%), radial-gradient(65% 50% at 86% 92%, rgba(99, 102, 241, 0.18), transparent 60%), radial-gradient(55% 45% at 60% 35%, rgba(255, 255, 255, 0.65), transparent 65%), linear-gradient(170deg, #F0F6FC 0%, #E6EEF6 55%, #DCE7F3 100%)',
+      scheme: 'light',
+    },
+  },
+  {
+    id: 'radiant-glass',
+    label: 'Radiant Glass',
+    description: 'Warm alabaster glass with champagne and amber ambient light.',
+    kind: 'light',
+    dark: {
+      app: '#F3ECE2',
+      panel: '#FFFDF9',
+      line: '#E2D5C3',
+      ink: '#1F1914',
+      inkMuted: '#6E6053',
+      accent: '#D97706',
+      background:
+        'radial-gradient(75% 55% at 80% 4%, rgba(245, 158, 11, 0.24), transparent 58%), radial-gradient(65% 50% at 14% 88%, rgba(234, 88, 12, 0.16), transparent 60%), radial-gradient(50% 45% at 48% 42%, rgba(255, 255, 255, 0.6), transparent 65%), linear-gradient(165deg, #F8F3EB 0%, #F3ECE2 55%, #EAE0D2 100%)',
+      scheme: 'light',
     },
   },
 ];

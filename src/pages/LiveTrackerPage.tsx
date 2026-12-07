@@ -91,28 +91,26 @@ function AccountLogin() {
   }
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(320px,.85fr)]">
-      <div className="a-hero flex flex-col justify-between p-8 sm:p-10">
+      <div className="a-hero flex flex-col justify-between p-7 sm:p-9">
         <div>
-          <Signal tone="accent">Website account required</Signal>
-          <h2 className="mt-8 max-w-[530px] font-display text-[35px] font-semibold leading-[1.08] tracking-[-.045em] text-ink sm:text-[46px]">
-            Your game.
-            <br />
-            <span className="text-accent">Your numbers.</span>
+          <Signal tone="accent">Aventas account</Signal>
+          <h2 className="mt-6 max-w-[480px] font-display text-[30px] font-semibold leading-[1.1] tracking-[-.04em] text-ink sm:text-[38px]">
+            Official match history &amp; rank sync.
           </h2>
-          <p className="mt-5 max-w-[460px] text-[13px] leading-7 text-ink-muted">
-            One Aventas identity for your tracker and tournaments. The app only displays official
-            account records the website has actually synchronized.
+          <p className="mt-4 max-w-[460px] text-[13px] leading-6 text-ink-muted">
+            Sign in with your Aventas account to load verified Riot match records, agent and map
+            splits, and tournament standings from aventasgaming.com.
           </p>
         </div>
-        <div className="mt-12 grid gap-5 border-t border-line pt-6 sm:grid-cols-3">
+        <div className="mt-8 grid gap-4 border-t border-line/80 pt-5 sm:grid-cols-3">
           {[
-            ['01', 'Secure sign-in'],
-            ['02', 'Website sync'],
-            ['03', 'Riot approval'],
-          ].map(([number, label]) => (
-            <div key={number}>
-              <p className="a-number text-[24px] text-accent/75">{number}</p>
-              <p className="mt-1 text-[11px] font-semibold text-ink-muted">{label}</p>
+            ['Match Archive', 'Competitive & unrated history'],
+            ['Agent & Map Splits', 'Win rate, ACS, K/D & HS%'],
+            ['Read-Only Sync', 'No game memory access'],
+          ].map(([title, detail]) => (
+            <div key={title}>
+              <p className="font-display text-[13px] font-semibold text-ink">{title}</p>
+              <p className="mt-0.5 text-[11px] text-ink-muted">{detail}</p>
             </div>
           ))}
         </div>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { getVersion } from '@tauri-apps/api/app';
 import { BrandLogo } from './BrandLogo';
 import { useAventasAccount } from '../platform/AccountContext';
+import { useProfile } from '../services/profile';
 import { NAV_ITEMS, type NavId } from './nav';
 import {
   BenchmarkIcon,
@@ -106,10 +107,11 @@ function NavButton({
   );
 }
 
-export function Sidebar({ active, onNavigate, onSearch }: SidebarProps) {
+export function Sidebar({ active, onNavigate }: SidebarProps) {
   const [labExpanded, setLabExpanded] = useState(() => labIds.includes(active));
   const [version, setVersion] = useState('0.1.0');
   const { phase, account } = useAventasAccount();
+  const profile = useProfile();
   useEffect(() => {
     if (labIds.includes(active)) setLabExpanded(true);
   }, [active]);
@@ -127,44 +129,23 @@ export function Sidebar({ active, onNavigate, onSearch }: SidebarProps) {
     };
   }, []);
 
-  const accountLabel = account ? 'View connected Aventas account' : 'Connect Aventas account';
+  const guestName = profile.displayName.trim() || profile.riotIdName.trim() || 'Guest workspace';
+  const guestSub =
+    profile.riotIdName.trim() && profile.riotIdTagline.trim()
+      ? `${profile.riotIdName.trim()}#${profile.riotIdTagline.trim()}`
+      : profile.displayName.trim()
+        ? 'Local profile'
+        : 'Customize profile';
+  const accountLabel = account ? 'View connected Aventas account' : 'Customize local profile';
 
   return (
     <aside
       aria-label="Primary navigation"
       className="app-sidebar flex h-full w-[74px] shrink-0 flex-col overflow-y-auto border-r px-3 py-5 xl:w-[252px] xl:px-4"
     >
-      <div className="mb-9 flex items-center justify-center xl:justify-start xl:px-1">
+      <div className="mb-8 flex items-center justify-center xl:justify-start xl:px-1">
         <BrandLogo />
       </div>
-      <button
-        type="button"
-        onClick={onSearch}
-        title="Search pages (Ctrl+K)"
-        className="mb-6 flex min-h-[39px] items-center gap-2 rounded-[8px] border border-line bg-app/50 px-2.5 text-ink-muted transition-colors hover:border-ink-muted/60 hover:text-ink"
-      >
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          width="17"
-          height="17"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          aria-hidden="true"
-        >
-          <circle cx="10.8" cy="10.8" r="6.5" />
-          <path d="M16 16l5 5" />
-        </svg>
-        <span className="sr-only flex-1 text-left text-[12px] xl:not-sr-only xl:block">
-          Find a page
-        </span>
-        <kbd
-          aria-hidden="true"
-          className="hidden rounded border border-line px-1.5 py-0.5 font-mono text-[10px] xl:inline"
-        >
-          Ctrl K
-        </kbd>
-      </button>
       <nav className="flex flex-col gap-6" aria-label="Companion sections">
         {groups.map((group) => (
           <div key={group.label}>
@@ -225,20 +206,20 @@ export function Sidebar({ active, onNavigate, onSearch }: SidebarProps) {
         <NavButton id="settings" active={active === 'settings'} onNavigate={onNavigate} />
         <button
           type="button"
-          onClick={() => onNavigate('live')}
+          onClick={() => onNavigate(account ? 'live' : 'profile')}
           className="group flex w-full items-center gap-2 rounded-[8px] bg-app/70 p-2 text-left hover:bg-line/50 xl:p-3"
           title={accountLabel}
         >
           <span className="flex size-8 shrink-0 items-center justify-center rounded-[6px] border border-line bg-panel font-display text-[13px] font-semibold text-ink">
-            <span aria-hidden="true">{account?.name?.slice(0, 1).toUpperCase() || 'A'}</span>
+            <span aria-hidden="true">{(account?.name || guestName).slice(0, 1).toUpperCase()}</span>
           </span>
           <span className="sr-only xl:hidden">{accountLabel}</span>
           <span className="hidden min-w-0 flex-1 xl:block">
             <span className="block truncate text-[11px] font-medium text-ink">
-              {account?.name || 'Guest workspace'}
+              {account?.name || guestName}
             </span>
-            <span className="mt-0.5 block text-[10px] text-ink-muted">
-              {phase === 'signed-in' ? 'Website connected' : 'Connect account'}
+            <span className="mt-0.5 block truncate text-[10px] text-ink-muted">
+              {phase === 'signed-in' ? 'Website connected' : guestSub}
             </span>
           </span>
           <span
