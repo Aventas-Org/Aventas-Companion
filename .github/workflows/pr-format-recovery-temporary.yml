@@ -1,0 +1,41 @@
+name: Temporary PR formatting recovery (read only)
+on:
+  push:
+    branches: ['feat/core-live-tournament-client']
+    paths: ['.github/workflows/pr-format-recovery-temporary.yml']
+permissions:
+  contents: read
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '4e3d2bcb05092051f20c9d4ab78360186dcb8532'
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Format pinned public source files
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const cp = require('node:child_process');
+          const prettier = require('prettier');
+          const targets = [["100","4e3d2bcb05092051f20c9d4ab78360186dcb8532",["scripts/signed-update-manifest.mjs","tests/signed-update-manifest.test.mjs"]]];
+          (async () => {
+            for (const [id, sha, paths] of targets) {
+              for (const path of paths) {
+                const original = cp.execFileSync('git', ['show', sha + ':' + path], {encoding: 'utf8', maxBuffer: 1024*1024});
+                const config = JSON.parse(cp.execFileSync('git', ['show', sha + ':.prettierrc.json'], {encoding: 'utf8'}));
+                const formatted = await prettier.format(original, {...config, filepath:path});
+                const encoded = Buffer.from(formatted, 'utf8').toString('base64');
+                for (let i=0;i<encoded.length;i+=3000) console.log('AVFORMAT|'+id+'|'+path+'|'+i+'|'+encoded.slice(i,i+3000));
+                console.log('AVFORMATEND|'+id+'|'+path+'|'+encoded.length);
+              }
+            }
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          NODE
