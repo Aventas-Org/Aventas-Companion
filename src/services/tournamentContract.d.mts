@@ -31,10 +31,11 @@ export interface Match {
   bestOf?: number;
 }
 export interface Bracket {
+  provisional?: boolean;
   tournament: Tournament;
   matches: Match[];
   teams: Array<{ id: string; name: string }>;
 }
 export function validTournament(value: unknown): value is Tournament;
-export function validMatch(value: unknown): value is Match;
+export function validMatch(value: unknown, maxRound?: number): value is Match;
 export function validBracket(value: unknown, expectedSlug: string): value is Bracket;

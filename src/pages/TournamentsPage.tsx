@@ -122,6 +122,52 @@ function MatchCard({
  * parent slots only for display. The app never generates a matchup or score. */
 function OfficialBracket({ bracket }: { bracket: Bracket }) {
   const [selected, setSelected] = useState<string | null>(null);
+  if (bracket.tournament.format === 'round_robin') {
+    const rounds = Array.from(new Set(bracket.matches.map((m) => m.round))).sort((a, b) => a - b);
+    const matchDetails = bracket.matches.find((m) => m.id === selected);
+    return (
+      <section className="space-y-4" aria-label="Official round robin fixtures">
+        <div className="a-panel p-5">
+          <h3 className="font-display text-[17px] font-semibold text-ink">
+            {bracket.provisional
+              ? 'Provisional round-robin fixtures'
+              : 'Official round-robin fixtures'}
+          </h3>
+          <p className="mt-1 text-[11px] text-ink-muted">
+            {bracket.provisional
+              ? 'Website preview · Pairings can change until registration closes.'
+              : 'Website pairings and confirmed scores.'}
+          </p>
+          {!rounds.length && (
+            <p className="mt-4 text-[12px] text-ink-muted">No fixtures published yet.</p>
+          )}
+          {rounds.map((round) => (
+            <div key={round} className="mt-5">
+              <h4 className="mb-3 font-semibold text-ink">Round {round}</h4>
+              <div className="flex flex-wrap gap-3">
+                {bracket.matches
+                  .filter((m) => m.round === round)
+                  .sort((a, b) => a.slot - b.slot)
+                  .map((match) => (
+                    <MatchCard
+                      key={match.id}
+                      match={match}
+                      active={selected === match.id}
+                      onSelect={() => setSelected(match.id)}
+                    />
+                  ))}
+              </div>
+            </div>
+          ))}
+          {matchDetails && (
+            <p className="mt-4 text-[12px] text-ink-muted">
+              Selected match · {humanDate(matchDetails.scheduledAt)}
+            </p>
+          )}
+        </div>
+      </section>
+    );
+  }
   if (bracket.tournament.format && bracket.tournament.format !== 'single_elimination') {
     return (
       <div className="a-empty">
