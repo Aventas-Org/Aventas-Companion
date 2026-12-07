@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { useValorantStatus } from '../hooks/useValorantStatus';
 import { OverlayControl } from '../components/OverlayControl';
+import { ConnectionDiagnostics } from '../components/ConnectionDiagnostics';
 import { PageHeader, SectionHeading, Signal } from '../components/WorkspaceUI';
 
 interface Metrics {
@@ -320,6 +321,7 @@ export function GamingUtilitiesPage() {
           </div>
         </div>
       </section>
+      <ConnectionDiagnostics />
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,.85fr)]">
         <section className="workspace-panel p-6">
           <SectionHeading

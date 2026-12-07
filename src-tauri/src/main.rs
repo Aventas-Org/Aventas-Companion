@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod cache;
+mod network_probe;
 mod crash;
 mod live;
 mod discord;
@@ -50,6 +51,7 @@ fn main() {
         ))
         .manage(platform_api::ApiState::new())
         .manage(system_metrics::MetricSamples::default())
+        .manage(network_probe::ProbeState::new())
         .invoke_handler(tauri::generate_handler![
             platform_api::fetch_public_tournaments,
             platform_api::fetch_public_tournament_detail,
@@ -71,6 +73,7 @@ fn main() {
             crash::crash_reports,
             crash::clear_crash_reports,
             system_metrics::read_system_metrics,
+            network_probe::probe_aventas_connection,
             set_overlay_visible,
             set_overlay_click_through
         ])
