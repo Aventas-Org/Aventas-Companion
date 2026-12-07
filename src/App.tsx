@@ -150,49 +150,48 @@ function Workbench() {
     <div className="app-shell flex h-screen w-screen min-w-[320px] overflow-hidden text-ink">
       <Sidebar active={active} onNavigate={setActive} onSearch={() => setSearchOpen(true)} />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="app-topbar z-20 flex h-[64px] shrink-0 items-center justify-between gap-4 px-5 backdrop-blur-xl xl:px-10">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="hidden text-[12px] font-semibold text-ink-muted md:inline">
+        <header className="app-topbar z-20 flex h-[56px] shrink-0 items-center justify-between gap-4 border-b border-white/[0.06] bg-[#090D14]/90 px-5 backdrop-blur-xl xl:px-8">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="hidden text-[11.5px] font-medium text-ink-muted/80 md:inline">
               Companion
             </span>
-            <span className="hidden h-[13px] w-px bg-line/70 md:inline" aria-hidden="true" />
-            <span className="truncate font-display text-[14px] font-semibold text-ink">
+            <span className="hidden h-3 w-px bg-white/[0.1] md:inline" aria-hidden="true" />
+            <span className="truncate font-display text-[13.5px] font-semibold tracking-[-0.01em] text-ink">
               {item.label.startsWith('Demo: ') ? item.label.replace('Demo: ', '') : item.label}
             </span>
             {isDemo && (
-              <span className="a-chip hidden md:inline-flex" data-tone="warning">
+              <span
+                className="a-chip hidden !rounded-[5px] !px-2 !py-0.5 md:inline-flex"
+                data-tone="warning"
+              >
                 Sample data
               </span>
             )}
           </div>
-          <div className="flex shrink-0 items-center gap-3 xl:gap-5">
+          <div className="flex shrink-0 items-center gap-3 xl:gap-4">
             <LiveStrip game={game} />
-            <span className="hidden items-center gap-2 text-[11px] text-ink-muted sm:flex">
+            <span className="hidden items-center gap-2 text-[11px] font-medium text-ink-muted sm:flex">
               <span
                 className={
-                  'a-status-dot ' + (phase === 'signed-in' ? 'text-win' : 'text-ink-muted')
+                  'a-status-dot ' + (phase === 'signed-in' ? 'text-win' : 'text-ink-muted/70')
                 }
               />
-              {phase === 'signed-in'
-                ? 'Account connected'
-                : phase === 'checking'
-                  ? 'Connecting…'
-                  : 'Guest session'}
+              {phase === 'signed-in' ? 'Connected' : phase === 'checking' ? 'Connecting…' : 'Guest'}
             </span>
-            <span className="hidden h-5 w-px bg-line/70 md:block" />
+            <span className="hidden h-4 w-px bg-white/[0.08] md:block" />
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              className="a-button !px-3 !py-1.5"
+              className="flex items-center gap-2 rounded-[7px] border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-[12px] font-medium text-ink-muted transition-colors hover:border-white/[0.14] hover:bg-white/[0.06] hover:text-ink"
               title="Find a page (Ctrl+K)"
             >
               <svg
-                width="15"
-                height="15"
+                width="14"
+                height="14"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="1.8"
+                strokeWidth="1.9"
                 aria-hidden="true"
               >
                 <circle cx="10.8" cy="10.8" r="6.5" />
@@ -201,7 +200,7 @@ function Workbench() {
               <span className="sr-only sm:not-sr-only sm:inline">Quick jump</span>
               <kbd
                 aria-hidden="true"
-                className="ml-1 hidden font-mono text-[10px] text-ink-muted lg:inline"
+                className="ml-1 hidden rounded border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] leading-none text-ink-muted lg:inline"
               >
                 Ctrl K
               </kbd>

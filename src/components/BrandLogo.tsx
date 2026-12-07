@@ -4,14 +4,14 @@ interface BrandLogoProps {
 
 export function BrandLogo({ collapsed = false }: BrandLogoProps) {
   return (
-    <div className="flex min-w-0 items-center gap-3">
+    <div className="flex min-w-0 items-center gap-2.5">
       <div
-        className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-[9px] border border-accent/30 bg-accent/10"
+        className="relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-[8px] border border-accent/30 bg-accent/10"
         aria-hidden="true"
       >
         <svg
-          width="29"
-          height="28"
+          width="20"
+          height="20"
           viewBox="0 0 29 28"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
@@ -27,11 +27,11 @@ export function BrandLogo({ collapsed = false }: BrandLogoProps) {
       </div>
       {!collapsed && (
         <div className="hidden min-w-0 flex-col xl:flex">
-          <span className="font-display text-[16px] font-semibold leading-none tracking-[-0.035em] text-ink">
+          <span className="font-display text-[14px] font-bold leading-none tracking-[-0.02em] text-ink">
             AVENTAS
           </span>
-          <span className="mt-1 text-[10px] font-medium tracking-[0.03em] text-ink-muted">
-            Companion / Windows
+          <span className="mt-1 text-[9.5px] font-semibold uppercase tracking-[0.09em] text-ink-muted/80">
+            Companion
           </span>
         </div>
       )}

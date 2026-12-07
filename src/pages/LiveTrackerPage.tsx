@@ -48,6 +48,7 @@ interface Game {
   adr?: number;
   headshotPercent?: number;
   score?: string;
+  rrDelta?: number;
 }
 interface Ranked {
   agent?: string;
@@ -60,12 +61,19 @@ interface Ranked {
 }
 type View = { phase: 'loading' | 'ready' | 'error'; data: Data | null; message: string };
 
+function kdString(kills?: number, deaths?: number): string | null {
+  if (typeof kills !== 'number' || typeof deaths !== 'number') return null;
+  if (!Number.isFinite(kills) || !Number.isFinite(deaths)) return null;
+  return (deaths > 0 ? kills / deaths : kills).toFixed(2);
+}
+
 function AccountLogin() {
   const { login, loginWithBrowser, browserError } = useAventasAccount();
-  const [email, setEmail] = useState(''),
-    [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false),
-    [error, setError] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -82,71 +90,62 @@ function AccountLogin() {
             : '';
       setError(
         detail ||
-          'We could not verify those credentials with the Aventas website. Check your email, password and connection.',
+          'Could not verify those credentials with Aventas. Check your email, password, and connection.',
       );
     } finally {
       setBusy(false);
       setPassword('');
     }
   }
+
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(320px,.85fr)]">
-      <div className="a-hero flex flex-col justify-between p-7 sm:p-9">
-        <div>
-          <Signal tone="accent">Aventas account</Signal>
-          <h2 className="mt-6 max-w-[480px] font-display text-[30px] font-semibold leading-[1.1] tracking-[-.04em] text-ink sm:text-[38px]">
-            Official match history &amp; rank sync.
-          </h2>
-          <p className="mt-4 max-w-[460px] text-[13px] leading-6 text-ink-muted">
-            Sign in with your Aventas account to load verified Riot match records, agent and map
-            splits, and tournament standings from aventasgaming.com.
-          </p>
+    <div className="mx-auto max-w-[460px] pt-2">
+      <div className="overflow-hidden rounded-[12px] border border-white/[0.08] bg-panel p-6 sm:p-7">
+        <div className="flex items-center justify-between gap-3">
+          <Signal tone="accent">Aventas Account</Signal>
+          <span className="font-mono text-[10px] uppercase tracking-[.08em] text-ink-muted">
+            Read-only sync
+          </span>
         </div>
-        <div className="mt-8 grid gap-4 border-t border-line/80 pt-5 sm:grid-cols-3">
-          {[
-            ['Match Archive', 'Competitive & unrated history'],
-            ['Agent & Map Splits', 'Win rate, ACS, K/D & HS%'],
-            ['Read-Only Sync', 'No game memory access'],
-          ].map(([title, detail]) => (
-            <div key={title}>
-              <p className="font-display text-[13px] font-semibold text-ink">{title}</p>
-              <p className="mt-0.5 text-[11px] text-ink-muted">{detail}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-      <div className="a-panel flex flex-col justify-center p-7 sm:p-9">
-        <p className="page-kicker uppercase tracking-[.13em]">Existing members</p>
-        <h2 className="mt-3 font-display text-[25px] font-semibold tracking-[-.03em] text-ink">
-          Welcome back.
+
+        <h2 className="mt-4 font-display text-[22px] font-semibold tracking-[-.025em] text-ink">
+          Sign in to Live Tracker
         </h2>
-        <p className="mt-2 text-[12px] leading-6 text-ink-muted">
-          Sign in through your browser (works with Discord accounts and 2FA), or use your Aventas
-          email and password below.
+        <p className="mt-1.5 text-[12px] leading-5 text-ink-muted">
+          Connect your Aventas account to load verified Riot match history, rank rating, and agent
+          &amp; map splits.
         </p>
+
         <button
           type="button"
-          className="a-button a-button-primary mt-6 w-full justify-center"
+          className="a-button a-button-primary mt-5 w-full justify-center !rounded-[10px] !py-2.5"
           onClick={() => void loginWithBrowser()}
         >
-          Sign in with browser
+          Sign in with browser (Discord / 2FA)
         </button>
+
         {browserError && (
           <p
             role="alert"
-            className="mt-3 rounded-[7px] border border-warn/30 bg-warn/5 p-3 text-[12px] leading-5 text-warn"
+            className="mt-3 rounded-[9px] border border-warn/30 bg-warn/10 px-3 py-2.5 text-[12px] leading-5 text-warn"
           >
             {browserError}
           </p>
         )}
-        <p className="mt-6 text-[11px] font-semibold uppercase tracking-[.13em] text-ink-muted">
-          Or use email and password
-        </p>
-        <form className="mt-5 space-y-5" onSubmit={(event) => void submit(event)}>
-          <label className="block text-[11px] font-semibold text-ink-muted">
-            EMAIL ADDRESS
+
+        <div className="my-5 flex items-center gap-3">
+          <div className="h-px flex-1 bg-white/[0.07]" />
+          <span className="text-[10px] font-semibold uppercase tracking-[.1em] text-ink-muted">
+            Or email &amp; password
+          </span>
+          <div className="h-px flex-1 bg-white/[0.07]" />
+        </div>
+
+        <form className="space-y-4" onSubmit={(event) => void submit(event)}>
+          <label className="block text-[11px] font-semibold uppercase tracking-[.06em] text-ink-muted">
+            Email address
             <input
-              className="a-input mt-2"
+              className="a-input mt-1.5 !rounded-[10px]"
               required
               type="email"
               autoComplete="email"
@@ -155,10 +154,10 @@ function AccountLogin() {
               onChange={(event) => setEmail(event.target.value)}
             />
           </label>
-          <label className="block text-[11px] font-semibold text-ink-muted">
-            PASSWORD
+          <label className="block text-[11px] font-semibold uppercase tracking-[.06em] text-ink-muted">
+            Password
             <input
-              className="a-input mt-2"
+              className="a-input mt-1.5 !rounded-[10px]"
               required
               type="password"
               autoComplete="current-password"
@@ -170,32 +169,33 @@ function AccountLogin() {
           {error && (
             <p
               role="alert"
-              className="rounded-[7px] border border-warn/30 bg-warn/5 p-3 text-[12px] leading-5 text-warn"
+              className="rounded-[9px] border border-warn/30 bg-warn/10 px-3 py-2.5 text-[12px] leading-5 text-warn"
             >
               {error}
             </p>
           )}
-          <button className="a-button a-button-primary w-full !py-3" type="submit" disabled={busy}>
-            {busy ? 'Checking account…' : 'Connect Aventas account'}
+          <button
+            className="a-button w-full justify-center !rounded-[10px] !py-2.5"
+            type="submit"
+            disabled={busy}
+          >
+            {busy ? 'Checking account…' : 'Sign in with email'}
           </button>
         </form>
-        <p className="mt-4 text-center text-[11px] text-ink-muted">
-          New to Aventas?{' '}
-          <a
-            href="https://aventasgaming.com"
-            target="_blank"
-            rel="noreferrer"
-            className="font-medium text-accent hover:underline"
-          >
-            Create account on aventasgaming.com
-          </a>
-        </p>
-        <div className="mt-6 flex gap-3 border-t border-line pt-5">
-          <span className="a-status-dot mt-1 text-win" />
-          <p className="text-[11px] leading-6 text-ink-muted">
-            Session token stays in native app memory and is cleared on sign-out. No game credentials
-            are stored here.
-          </p>
+
+        <div className="mt-5 flex items-center justify-between border-t border-white/[0.07] pt-4 text-[11px] text-ink-muted">
+          <span>
+            New here?{' '}
+            <a
+              href="https://aventasgaming.com"
+              target="_blank"
+              rel="noreferrer"
+              className="font-medium text-accent hover:underline"
+            >
+              Create account
+            </a>
+          </span>
+          <span>Session cleared on sign-out</span>
         </div>
       </div>
     </div>
@@ -203,8 +203,9 @@ function AccountLogin() {
 }
 
 function MatchList({ matches, art }: { matches: Game[]; art: AssetIndex | null }) {
-  const [search, setSearch] = useState(''),
-    [outcome, setOutcome] = useState<Outcome>('all');
+  const [search, setSearch] = useState('');
+  const [outcome, setOutcome] = useState<Outcome>('all');
+
   const filtered = useMemo(
     () =>
       matches.filter((m) => {
@@ -222,110 +223,176 @@ function MatchList({ matches, art }: { matches: Game[]; art: AssetIndex | null }
     [matches, search, outcome],
   );
 
-  if (!matches.length)
+  if (!matches.length) {
     return (
       <EmptyWorkspace
         kicker="Match archive"
         title="Your match record is waiting."
-        detail="No verified matches are available on the website yet. Once Riot access and account linking are approved, synced matches will appear here without placeholder results."
+        detail="No verified matches are available on the website yet. Once Riot access and account linking are approved, synced matches will appear here."
       />
     );
+  }
+
   return (
-    <section className="workspace-panel">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
+    <section className="overflow-hidden rounded-[12px] border border-white/[0.07] bg-panel">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] px-5 py-3.5">
         <div>
-          <p className="font-display text-[15px] font-semibold text-ink">Match archive</p>
-          <p className="mt-1 text-[11px] text-ink-muted">
-            {filtered.length} of {matches.length} recorded matches
+          <p className="font-display text-[15px] font-semibold text-ink">Match Archive</p>
+          <p className="mt-0.5 text-[11px] tabular-nums text-ink-muted">
+            {filtered.length} of {matches.length} matches
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <input
-            className="a-input !min-h-[35px] !w-[190px] !py-1.5"
+            className="a-input !min-h-[34px] !w-[185px] !rounded-[9px] !py-1 text-[12px]"
             type="search"
             aria-label="Filter matches by map, agent or queue"
-            placeholder="Find map or agent…"
+            placeholder="Filter map or agent…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-          <select
-            className="a-input !min-h-[35px] !w-auto !py-1.5"
+          <div
+            className="inline-flex rounded-[9px] border border-white/[0.07] bg-app p-0.5"
+            role="group"
             aria-label="Filter match result"
-            value={outcome}
-            onChange={(e) => setOutcome(e.target.value as Outcome)}
           >
-            <option value="all">All results</option>
-            <option value="win">Wins</option>
-            <option value="loss">Losses</option>
-          </select>
+            {(
+              [
+                { id: 'all', label: 'All' },
+                { id: 'win', label: 'Wins' },
+                { id: 'loss', label: 'Losses' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={outcome === opt.id}
+                onClick={() => setOutcome(opt.id)}
+                className={
+                  'rounded-[7px] px-2.5 py-1 text-[11px] font-medium transition-colors ' +
+                  (outcome === opt.id
+                    ? 'bg-panel text-ink shadow-sm'
+                    : 'text-ink-muted hover:text-ink')
+                }
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
+
       {filtered.length === 0 ? (
-        <p className="p-7 text-[12px] text-ink-muted">No recorded matches match these filters.</p>
+        <p className="px-5 py-8 text-center text-[12px] text-ink-muted">
+          No recorded matches match these filters.
+        </p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="a-table !text-[12px]">
-            <thead>
-              <tr>
-                {['RESULT', 'MAP / AGENT', 'QUEUE', 'PLAYED', 'K / D / A', 'ACS', 'HS%'].map(
-                  (h) => (
-                    <th key={h}>{h}</th>
-                  ),
+        <div className="divide-y divide-white/[0.05]">
+          {filtered.map((m, i) => {
+            const result = String(m.result || '').toLowerCase();
+            const isWin = result === 'win';
+            const isLoss = result === 'loss';
+            const barTone = isWin ? 'bg-win' : isLoss ? 'bg-loss' : 'bg-white/20';
+            const textTone = isWin ? 'text-win' : isLoss ? 'text-loss' : 'text-ink-muted';
+            const mArt = mapArt(art, m.map);
+            const kd = kdString(m.kills, m.deaths);
+
+            return (
+              <div
+                key={m.id || i}
+                className="relative flex flex-wrap items-center gap-3.5 overflow-hidden px-4 py-3 transition-colors hover:bg-white/[0.02] sm:flex-nowrap"
+              >
+                <span
+                  className={`absolute inset-y-1.5 left-0 w-[3px] rounded-r ${barTone}`}
+                  aria-hidden="true"
+                />
+                {mArt?.banner && (
+                  <img
+                    src={mArt.banner}
+                    alt=""
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 right-0 h-full w-[34%] object-cover opacity-[0.1] [mask-image:linear-gradient(90deg,transparent,black_80%)]"
+                    draggable={false}
+                    loading="lazy"
+                  />
                 )}
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((m, i) => {
-                const result = String(m.result || '').toLowerCase();
-                const mArt = mapArt(art, m.map);
-                return (
-                  <tr key={m.id || i}>
-                    <td>
+
+                <div className="relative shrink-0 pl-1">
+                  <AgentFace agent={m.agent || null} art={art} size={40} />
+                </div>
+
+                <div className="relative min-w-[140px] flex-1">
+                  <div className="flex items-center gap-2">
+                    <p className="truncate text-[13px] font-semibold text-ink">
+                      {m.map || 'Unknown map'}
+                    </p>
+                    {m.score && (
                       <span
-                        className={
-                          'a-chip ' +
-                          (result === 'win' ? '!text-win' : result === 'loss' ? '!text-loss' : '')
-                        }
+                        className={`font-mono text-[11px] font-semibold tabular-nums ${textTone}`}
                       >
-                        {result === 'win' ? 'VICTORY' : result === 'loss' ? 'DEFEAT' : 'UNRECORDED'}
+                        {m.score}
                       </span>
-                    </td>
-                    <td>
-                      <div className="flex items-center gap-3">
-                        <AgentFace agent={m.agent || null} art={art} size={36} />
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <p className="truncate font-semibold text-ink">
-                              {m.map || 'Unknown map'}
-                            </p>
-                            {mArt?.banner && (
-                              <img
-                                src={mArt.banner}
-                                alt=""
-                                className="hidden h-4 w-11 rounded-[3px] border border-line/70 object-cover opacity-80 sm:inline-block"
-                                draggable={false}
-                                loading="lazy"
-                              />
-                            )}
-                          </div>
-                          <p className="mt-0.5 truncate text-[11px] text-ink-muted">
-                            {m.agent || 'Unknown agent'}
-                          </p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="text-ink-muted">{m.queue || '—'}</td>
-                    <td className="whitespace-nowrap text-ink-muted">{formatStamp(m.playedAt)}</td>
-                    <td className="whitespace-nowrap a-number text-[14px]">
-                      {[m.kills, m.deaths, m.assists].map((v) => formatMetric(v)).join(' / ')}
-                    </td>
-                    <td className="a-number text-[15px]">{formatMetric(m.acs)}</td>
-                    <td>{formatMetric(m.headshotPercent, 1, '%')}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                    )}
+                  </div>
+                  <p className="mt-0.5 truncate text-[11px] text-ink-muted">
+                    {m.agent || 'Unknown agent'}
+                    {m.queue ? ` · ${m.queue}` : ''}
+                    {' · '}
+                    {formatStamp(m.playedAt)}
+                  </p>
+                </div>
+
+                <div className="relative min-w-[96px] text-right">
+                  <p className="font-mono text-[13px] font-semibold tabular-nums text-ink">
+                    {[m.kills, m.deaths, m.assists].map((v) => formatMetric(v)).join(' / ')}
+                  </p>
+                  <p className="text-[10px] tabular-nums text-ink-muted">
+                    {kd ? `${kd} K/D` : 'K / D / A'}
+                  </p>
+                </div>
+
+                <div className="relative min-w-[50px] text-right">
+                  <p className="font-mono text-[13px] font-semibold tabular-nums text-ink">
+                    {formatMetric(m.acs)}
+                  </p>
+                  <p className="text-[10px] text-ink-muted">ACS</p>
+                </div>
+
+                <div className="relative hidden min-w-[48px] text-right sm:block">
+                  <p className="font-mono text-[13px] tabular-nums text-ink">
+                    {formatMetric(m.headshotPercent, 1, '%')}
+                  </p>
+                  <p className="text-[10px] text-ink-muted">HS%</p>
+                </div>
+
+                <div className="relative min-w-[60px] text-right">
+                  {typeof m.rrDelta === 'number' ? (
+                    <span
+                      className={`inline-block rounded-[6px] border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
+                        m.rrDelta >= 0
+                          ? 'border-win/30 bg-win/10 text-win'
+                          : 'border-loss/30 bg-loss/10 text-loss'
+                      }`}
+                    >
+                      {m.rrDelta >= 0 ? `+${m.rrDelta}` : m.rrDelta} RR
+                    </span>
+                  ) : (
+                    <span
+                      className={`inline-block rounded-[6px] border px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                        isWin
+                          ? 'border-win/30 bg-win/10 text-win'
+                          : isLoss
+                            ? 'border-loss/30 bg-loss/10 text-loss'
+                            : 'border-white/[0.08] bg-white/[0.03] text-ink-muted'
+                      }`}
+                    >
+                      {isWin ? 'WIN' : isLoss ? 'LOSS' : '—'}
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
     </section>
@@ -342,72 +409,99 @@ function Breakdown({
   art: AssetIndex | null;
 }) {
   const sorted = [...data].sort((a, b) => (b.games || 0) - (a.games || 0));
-  if (!sorted.length)
+  if (!sorted.length) {
     return (
       <EmptyWorkspace
         kicker="Performance breakdown"
         title={'No ' + type + ' records yet.'}
-        detail="These performance breakdowns are computed by the Aventas website from verified match history. There is no local substitute for missing data."
+        detail="These performance breakdowns are computed by the Aventas website from verified match history."
       />
     );
+  }
+
   return (
-    <div className="workspace-panel overflow-x-auto">
-      <div className="min-w-[360px]">
-        <div className="grid grid-cols-[1fr_80px_110px_80px] gap-3 border-b border-line px-5 py-3 text-[10px] font-semibold text-ink-muted sm:grid-cols-[1fr_100px_150px_90px_90px]">
-          <span>{type === 'agent' ? 'AGENT' : 'MAP'}</span>
-          <span>GAMES</span>
-          <span>WIN RATE</span>
-          <span>ACS</span>
-          <span className="hidden sm:inline">K/D</span>
+    <div className="overflow-hidden rounded-[12px] border border-white/[0.07] bg-panel">
+      <div className="overflow-x-auto">
+        <div className="min-w-[460px]">
+          <div className="grid grid-cols-[1.3fr_70px_140px_75px_75px_75px] gap-3 border-b border-white/[0.07] px-5 py-3 text-[10px] font-semibold uppercase tracking-[.08em] text-ink-muted">
+            <span>{type === 'agent' ? 'Agent' : 'Map'}</span>
+            <span className="text-right">Games</span>
+            <span>Win Rate</span>
+            <span className="text-right">ACS</span>
+            <span className="text-right">K/D</span>
+            <span className="text-right">HS%</span>
+          </div>
+          <div className="divide-y divide-white/[0.05]">
+            {sorted.map((entry, i) => {
+              const mArt = type === 'map' ? mapArt(art, entry.map) : null;
+              const wr = typeof entry.winRate === 'number' ? entry.winRate : 0;
+              const barColor = wr >= 50 ? 'bg-win' : 'bg-accent';
+              return (
+                <div
+                  className="grid grid-cols-[1.3fr_70px_140px_75px_75px_75px] items-center gap-3 px-5 py-3 transition-colors hover:bg-white/[0.02]"
+                  key={String(entry[type] || i)}
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    {type === 'agent' ? (
+                      <AgentFace agent={entry.agent ?? null} art={art} size={36} />
+                    ) : mArt?.banner || mArt?.splash ? (
+                      <span className="inline-flex h-9 w-14 shrink-0 overflow-hidden rounded-[7px] border border-white/[0.08] bg-app">
+                        <img
+                          src={mArt.banner ?? mArt.splash ?? ''}
+                          alt=""
+                          className="h-full w-full object-cover"
+                          draggable={false}
+                          loading="lazy"
+                        />
+                      </span>
+                    ) : (
+                      <span className="workspace-avatar !size-9">
+                        {String(entry[type] || '?')
+                          .slice(0, 1)
+                          .toUpperCase()}
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <p className="truncate text-[13px] font-semibold text-ink">
+                        {entry[type] || 'Unknown'}
+                      </p>
+                      <p className="text-[10px] text-ink-muted">Competitive split</p>
+                    </div>
+                  </div>
+                  <span className="text-right font-mono text-[13px] tabular-nums text-ink">
+                    {formatMetric(entry.games)}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex items-center justify-between text-[12px]">
+                      <span
+                        className={`font-mono font-semibold tabular-nums ${
+                          wr >= 50 ? 'text-win' : 'text-ink'
+                        }`}
+                      >
+                        {formatMetric(entry.winRate, 1, '%')}
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
+                      <div
+                        className={`h-full rounded-full ${barColor}`}
+                        style={{ width: `${Math.max(0, Math.min(100, wr))}%` }}
+                      />
+                    </div>
+                  </div>
+                  <span className="text-right font-mono text-[13px] tabular-nums text-ink">
+                    {formatMetric(entry.acs)}
+                  </span>
+                  <span className="text-right font-mono text-[13px] tabular-nums text-ink">
+                    {formatMetric(entry.kd, 2)}
+                  </span>
+                  <span className="text-right font-mono text-[13px] tabular-nums text-ink-muted">
+                    {formatMetric(entry.headshotPercent, 1, '%')}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
         </div>
-        {sorted.map((entry, i) => {
-          const mArt = type === 'map' ? mapArt(art, entry.map) : null;
-          return (
-            <div
-              className="grid grid-cols-[1fr_80px_110px_80px] items-center gap-3 border-b border-line/60 px-5 py-4 last:border-0 sm:grid-cols-[1fr_100px_150px_90px_90px]"
-              key={String(entry[type] || i)}
-            >
-              <div className="flex min-w-0 items-center gap-3">
-                {type === 'agent' ? (
-                  <AgentFace agent={entry.agent ?? null} art={art} size={36} />
-                ) : mArt?.banner || mArt?.splash ? (
-                  <span className="inline-flex h-9 w-14 shrink-0 overflow-hidden rounded-[7px] border border-line bg-app">
-                    <img
-                      src={mArt.banner ?? mArt.splash ?? ''}
-                      alt=""
-                      className="h-full w-full object-cover"
-                      draggable={false}
-                      loading="lazy"
-                    />
-                  </span>
-                ) : (
-                  <span className="workspace-avatar !size-9">
-                    {String(entry[type] || '?')
-                      .slice(0, 1)
-                      .toUpperCase()}
-                  </span>
-                )}
-                <div className="min-w-0">
-                  <p className="truncate text-[12px] font-semibold text-ink">
-                    {entry[type] || 'Unknown'}
-                  </p>
-                  <p className="text-[10px] text-ink-muted">Recorded history</p>
-                </div>
-              </div>
-              <span className="a-number text-[15px]">{formatMetric(entry.games)}</span>
-              <div className="min-w-0">
-                <p className="a-number text-[13px]">{formatMetric(entry.winRate, 1, '%')}</p>
-                <div className="workspace-progress mt-2">
-                  <span style={{ width: Math.max(0, Math.min(100, entry.winRate || 0)) + '%' }} />
-                </div>
-              </div>
-              <span className="a-number text-[15px]">{formatMetric(entry.acs)}</span>
-              <span className="a-number hidden text-[15px] sm:inline">
-                {formatMetric(entry.kd, 2)}
-              </span>
-            </div>
-          );
-        })}
       </div>
     </div>
   );
@@ -468,7 +562,7 @@ function TrackerContent({
         <EmptyWorkspace
           kicker="Progress"
           title="Your improvement, not a guess."
-          detail="The website computes comparisons from your own finished matches. Until there are enough samples, comparisons may be unavailable; no synthetic trend line will be shown."
+          detail="The website computes comparisons from your own finished matches. Until there are enough samples, comparisons may be unavailable."
         />
       </div>
     );
@@ -480,22 +574,25 @@ function TrackerContent({
         <EmptyWorkspace
           kicker="Coaching notes"
           title="Not enough match evidence."
-          detail="Evidence-backed insights will appear after your website has sufficient authorized match and round history. This is not an AI-generated prediction of your performance."
+          detail="Evidence-backed insights will appear after your website has sufficient authorized match and round history."
         />
       );
     return (
       <div className="grid gap-4 lg:grid-cols-2">
         {insights.map((item, i) => (
-          <article className="workspace-panel p-6" key={String(item.id || i)}>
+          <article
+            className="rounded-[12px] border border-white/[0.07] bg-panel p-5"
+            key={String(item.id || i)}
+          >
             <p className="page-kicker uppercase">
               {String(item.category || 'Performance insight')}
             </p>
-            <h3 className="mt-5 font-display text-[19px] font-semibold text-ink">
+            <h3 className="mt-3 font-display text-[17px] font-semibold text-ink">
               {String(item.title || 'Analysis')}
             </h3>
-            <p className="mt-3 text-[12px] leading-6 text-ink-muted">{String(item.body || '')}</p>
+            <p className="mt-2 text-[12px] leading-6 text-ink-muted">{String(item.body || '')}</p>
             {item.stat != null && (
-              <div className="mt-5 border-t border-line pt-4 font-mono text-[13px] text-accent">
+              <div className="mt-4 border-t border-white/[0.07] pt-3 font-mono text-[12px] text-accent">
                 {String(item.stat)}
               </div>
             )}
@@ -504,16 +601,18 @@ function TrackerContent({
       </div>
     );
   }
+
   const stats = asRecord(data.statistics),
     rank = asRecord(asRecord(data.rank).current);
   const games = Number(stats.games || 0);
   const parsedRank = verified && games ? (readRank(data) ?? readRank(rank)) : null;
+
   return (
-    <div className="space-y-6">
-      <section className="workspace-panel relative overflow-hidden p-5 sm:p-6">
+    <div className="space-y-5">
+      <section className="relative overflow-hidden rounded-[12px] border border-white/[0.07] bg-panel p-5">
         {parsedRank && (
           <div
-            className="pointer-events-none absolute -right-12 -top-12 size-44 rounded-full opacity-[.12]"
+            className="pointer-events-none absolute -right-12 -top-12 size-44 rounded-full opacity-[0.12]"
             style={{ background: `radial-gradient(circle, ${parsedRank.color}, transparent 70%)` }}
             aria-hidden="true"
           />
@@ -527,7 +626,7 @@ function TrackerContent({
               <div className="flex items-center gap-3">
                 <RankBadge rank={null} art={art} size="md" />
                 <div>
-                  <p className="font-display text-[16px] font-semibold text-ink">
+                  <p className="font-display text-[15px] font-semibold text-ink">
                     {verified ? 'Unranked / awaiting calibration' : 'Riot link pending'}
                   </p>
                   <p className="text-[11px] text-ink-muted">
@@ -549,7 +648,7 @@ function TrackerContent({
             {parsedRank && (
               <div>
                 <p className="a-eyebrow">RANK RATING</p>
-                <p className="a-number mt-1 text-[18px] text-ink">
+                <p className="mt-1 font-mono text-[17px] font-semibold tabular-nums text-ink">
                   {parsedRank.radiant ? `${parsedRank.rr} RR` : `${parsedRank.rr} / 100 RR`}
                 </p>
               </div>
@@ -589,6 +688,7 @@ function TrackerContent({
           },
         ]}
       />
+
       <div className="space-y-3">
         <SectionHeading
           title="Latest performances"
@@ -667,12 +767,13 @@ export function LiveTrackerPage() {
   const profileRank = verified ? readRank(profile) : null;
   const tagline = typeof player.tagline === 'string' ? player.tagline.trim() : '';
   const refreshing = view.phase === 'loading';
+
   return (
-    <div className="page-stage space-y-7">
+    <div className="page-stage space-y-5">
       <PageHeader
-        eyebrow="Aventas / Intelligence"
-        title="Player intelligence."
-        description="A private view of your competitive history, connected to the same account as Aventas tournaments."
+        eyebrow="Aventas / Live Tracker"
+        title="Live Tracker"
+        description="Verified competitive history, agent & map splits, and rank rating synced with Aventas."
         action={
           phase === 'signed-in' ? (
             <div className="flex items-center gap-2">
@@ -680,26 +781,31 @@ export function LiveTrackerPage() {
                 <Signal tone="warning">{offlineLabel(offlineSince(view.data)!)}</Signal>
               )}
               <button
-                className="a-button disabled:cursor-not-allowed disabled:opacity-60"
+                className="a-button !rounded-[10px] !py-1.5 !text-[12px] disabled:cursor-not-allowed disabled:opacity-60"
                 type="button"
                 disabled={refreshing}
                 aria-busy={refreshing}
                 onClick={() => setRevision((n) => n + 1)}
               >
-                {refreshing ? '↻ Refreshing…' : '↻ Refresh'}
+                {refreshing ? 'Refreshing…' : 'Refresh'}
               </button>
-              <button className="a-button" type="button" onClick={() => void logout()}>
+              <button
+                className="a-button !rounded-[10px] !py-1.5 !text-[12px]"
+                type="button"
+                onClick={() => void logout()}
+              >
                 Sign out
               </button>
             </div>
           ) : undefined
         }
       />
+
       {(offline || accountError) && (
         <div
           role="status"
           aria-live="polite"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-warn/30 bg-warn/10 px-4 py-3 text-[12px] text-ink"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-warn/30 bg-warn/10 px-4 py-2.5 text-[12px] text-ink"
         >
           <div className="flex items-center gap-2.5">
             <span className="a-status-dot text-warn" aria-hidden="true" />
@@ -713,56 +819,57 @@ export function LiveTrackerPage() {
           </div>
           <button
             type="button"
-            className="a-button !py-1.5 !text-[11px]"
+            className="a-button !rounded-[8px] !py-1 !text-[11px]"
             onClick={() => void refresh()}
           >
-            Retry connection
+            Retry
           </button>
         </div>
       )}
-      {phase === 'checking' && <LoadingWorkspace label="Verifying the Aventas account session…" />}
+
+      {phase === 'checking' && <LoadingWorkspace label="Verifying Aventas account session…" />}
       {phase === 'signed-out' && <AccountLogin />}
       {phase === 'signed-in' && (
         <>
-          <section className="a-hero flex flex-wrap items-center justify-between gap-6 p-6 sm:p-8">
-            <div className="flex items-center gap-5">
-              <span className="workspace-avatar !size-[68px] !rounded-[12px] !text-[27px]">
+          <section className="flex flex-wrap items-center justify-between gap-5 rounded-[12px] border border-white/[0.07] bg-panel p-5">
+            <div className="flex items-center gap-4">
+              <span className="workspace-avatar !size-14 !rounded-[11px] !text-[22px]">
                 {String(player.riotId || account?.name || 'A')
                   .slice(0, 1)
                   .toUpperCase()}
               </span>
               <div>
-                <p className="page-kicker uppercase">Your Aventas profile</p>
-                <h2 className="mt-1 font-display text-[25px] font-semibold tracking-[-.035em] text-ink">
-                  {String(player.riotId || account?.name || 'Player')}
-                  {meta.hasRiotLink === true && tagline && (
-                    <span className="text-ink-muted">#{tagline}</span>
-                  )}
-                </h2>
-                <p className="mt-2 text-[12px] text-ink-muted">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-display text-[20px] font-semibold tracking-[-.02em] text-ink">
+                    {String(player.riotId || account?.name || 'Player')}
+                    {meta.hasRiotLink === true && tagline && (
+                      <span className="font-mono text-ink-muted">#{tagline}</span>
+                    )}
+                  </h2>
+                  <Signal tone={verified ? 'live' : 'warning'}>
+                    {verified ? 'Riot linked' : 'Riot link pending'}
+                  </Signal>
+                </div>
+                <p className="mt-1 text-[12px] text-ink-muted">
                   {account?.email || 'Account connected'}
-                  {lastSync && ' · Checked ' + new Date(lastSync).toLocaleTimeString()}
+                  {lastSync && ' · Synced ' + new Date(lastSync).toLocaleTimeString()}
                 </p>
               </div>
             </div>
-            <div className="flex flex-col items-start gap-2.5 sm:items-end">
-              <div className="flex flex-wrap items-center gap-2.5">
-                {profileRank && <RankBadge rank={profileRank} art={art} size="sm" showRR />}
-                <Signal tone={verified ? 'live' : 'warning'}>
-                  {verified ? 'Riot identity linked' : 'Riot access pending'}
-                </Signal>
-              </div>
-              <p className="max-w-[270px] text-[11px] leading-5 text-ink-muted sm:text-right">
-                {verified
-                  ? 'Stats are loaded from your website account.'
-                  : 'Riot account approval is required for live match ingestion.'}
-              </p>
+            <div className="flex flex-wrap items-center gap-3">
+              {profileRank && (
+                <div className="rounded-[10px] border border-white/[0.07] bg-app/70 px-3 py-1.5">
+                  <RankBadge rank={profileRank} art={art} size="sm" showRR />
+                </div>
+              )}
             </div>
           </section>
+
           <div className="flex flex-wrap items-center justify-between gap-3">
             <WorkspaceTabs items={TABS} value={tab} onChange={setTab} label="Tracker sections" />
-            <span className="text-[11px] text-ink-muted">Account-scoped · Automatic 60s sync</span>
+            <span className="font-mono text-[11px] text-ink-muted">Auto-sync 60s</span>
           </div>
+
           {view.phase === 'loading' && (
             <LoadingWorkspace label="Fetching authenticated Aventas records…" />
           )}

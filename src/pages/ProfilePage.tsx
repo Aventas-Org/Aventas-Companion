@@ -55,10 +55,10 @@ const RANK_OPTIONS: string[] = RANK_TIERS.flatMap(({ tier }) =>
 );
 
 const ACCENT_SWATCHES = [
+  { label: 'Crimson', hex: '#FF4655' },
   { label: 'Sky', hex: '#38BDF8' },
-  { label: 'Crimson', hex: '#E11D48' },
-  { label: 'Emerald', hex: '#34D399' },
-  { label: 'Amber', hex: '#F59E0B' },
+  { label: 'Emerald', hex: '#16E5B4' },
+  { label: 'Amber', hex: '#FBBF24' },
   { label: 'Violet', hex: '#A78BFA' },
   { label: 'Coral', hex: '#FB7185' },
 ] as const;
@@ -86,7 +86,7 @@ function validateForm(data: PlayerProfile): ProfileErrors {
   }
 
   if (!isValidHexColor(data.cardAccent)) {
-    errors.cardAccent = 'Use a valid 3- or 6-digit hex color (e.g. #38BDF8).';
+    errors.cardAccent = 'Use a valid 3- or 6-digit hex color (e.g. #FF4655).';
   }
 
   return errors;
@@ -156,7 +156,7 @@ export function ProfilePage() {
   };
 
   const inputClass = (hasError: boolean) =>
-    ['a-input w-full', hasError ? '!border-loss/60' : ''].join(' ');
+    ['a-input w-full !rounded-[10px]', hasError ? '!border-loss/60' : ''].join(' ');
 
   const cardAccent = isValidHexColor(draft.cardAccent)
     ? draft.cardAccent.trim()
@@ -174,24 +174,25 @@ export function ProfilePage() {
   const agentRole = agentArt(art, draft.favoriteAgent)?.role ?? draft.role;
 
   return (
-    <div className="page-stage space-y-7">
+    <div className="page-stage space-y-5">
       <PageHeader
         eyebrow="Aventas / Identity"
-        title="Profile Studio"
-        description="Customize your local player card, preferred role, favorite agent, map banner, and competitive rank targets."
+        title="Player Card Studio"
+        description="Customize your local player card, preferred role, main agent, map banner, and rank targets."
       />
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(340px,430px)] lg:items-start">
-        <form noValidate onSubmit={handleSubmit} className="space-y-6">
-          <section className="workspace-panel p-6">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(330px,410px)] lg:items-start">
+        <form noValidate onSubmit={handleSubmit} className="space-y-5">
+          {/* Identity & Riot ID */}
+          <section className="rounded-[12px] border border-white/[0.07] bg-panel p-5">
             <SectionHeading
               title="Identity & Riot ID"
               detail="Display name appears across your local workspace; Riot ID and region are optional."
             />
 
-            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
-                <label htmlFor="display-name" className="block text-[13px] font-medium text-ink">
+                <label htmlFor="display-name" className="block text-[12px] font-medium text-ink">
                   Display name
                 </label>
                 <input
@@ -211,7 +212,7 @@ export function ProfilePage() {
               </div>
 
               <div>
-                <label htmlFor="riot-id-name" className="block text-[13px] font-medium text-ink">
+                <label htmlFor="riot-id-name" className="block text-[12px] font-medium text-ink">
                   Riot ID name
                 </label>
                 <input
@@ -232,7 +233,7 @@ export function ProfilePage() {
               </div>
 
               <div>
-                <label htmlFor="riot-id-tagline" className="block text-[13px] font-medium text-ink">
+                <label htmlFor="riot-id-tagline" className="block text-[12px] font-medium text-ink">
                   Tagline
                 </label>
                 <input
@@ -254,14 +255,14 @@ export function ProfilePage() {
               </div>
 
               <div className="sm:col-span-2">
-                <label htmlFor="region" className="block text-[13px] font-medium text-ink">
+                <label htmlFor="region" className="block text-[12px] font-medium text-ink">
                   Region
                 </label>
                 <select
                   id="region"
                   value={draft.region}
                   onChange={(e) => updateField('region', e.target.value)}
-                  className="a-input mt-1.5 w-full"
+                  className="a-input mt-1.5 w-full !rounded-[10px]"
                 >
                   <option value="">Select a region…</option>
                   {REGIONS.map((region) => (
@@ -274,10 +275,12 @@ export function ProfilePage() {
 
               <div className="sm:col-span-2">
                 <div className="flex items-center justify-between">
-                  <label htmlFor="profile-bio" className="block text-[13px] font-medium text-ink">
+                  <label htmlFor="profile-bio" className="block text-[12px] font-medium text-ink">
                     Player bio
                   </label>
-                  <span className="text-[11px] text-ink-muted">{draft.bio.length}/160</span>
+                  <span className="font-mono text-[11px] tabular-nums text-ink-muted">
+                    {draft.bio.length}/160
+                  </span>
                 </div>
                 <textarea
                   id="profile-bio"
@@ -285,21 +288,24 @@ export function ProfilePage() {
                   maxLength={160}
                   value={draft.bio}
                   onChange={(e) => updateField('bio', e.target.value)}
-                  className="a-input mt-1.5 w-full resize-none"
+                  className="a-input mt-1.5 w-full resize-none !rounded-[10px]"
                   placeholder="Short note, playstyle, or duo queue goal…"
                 />
               </div>
             </div>
           </section>
 
-          <section className="workspace-panel p-6">
+          {/* Role & Favorite Agent */}
+          <section className="rounded-[12px] border border-white/[0.07] bg-panel p-5">
             <SectionHeading
-              title="Role & favorite agent"
-              detail="Pick your main role and featured agent for your player card."
+              title="Role & Main Agent"
+              detail="Pick your primary role and featured agent for your player card."
             />
 
             <div className="mt-4">
-              <p className="mb-2 text-[12px] font-medium text-ink-muted">Preferred role</p>
+              <p className="mb-2 text-[11px] font-semibold uppercase tracking-[.06em] text-ink-muted">
+                Preferred role
+              </p>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {ROLES.map((r) => {
                   const role = r as ProfileRole;
@@ -311,10 +317,10 @@ export function ProfilePage() {
                       onClick={() => updateField('role', role)}
                       aria-pressed={active}
                       className={[
-                        'flex items-center gap-2 rounded-[8px] border px-3 py-2 text-[12px] font-medium transition-colors',
+                        'flex items-center gap-2 rounded-[10px] border px-3 py-2 text-[12px] font-medium transition-colors',
                         active
                           ? 'border-accent/60 bg-accent/15 text-ink'
-                          : 'border-line bg-app/50 text-ink-muted hover:border-ink-muted/50 hover:text-ink',
+                          : 'border-white/[0.07] bg-app/60 text-ink-muted hover:border-white/[0.16] hover:text-ink',
                       ].join(' ')}
                     >
                       <RoleMark role={role} art={art} size={15} />
@@ -327,7 +333,9 @@ export function ProfilePage() {
 
             <div className="mt-5">
               <div className="mb-2 flex items-center justify-between">
-                <p className="text-[12px] font-medium text-ink-muted">Favorite agent</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[.06em] text-ink-muted">
+                  Featured agent
+                </p>
                 <span className="text-[12px] font-semibold text-ink">{draft.favoriteAgent}</span>
               </div>
               <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
@@ -341,10 +349,10 @@ export function ProfilePage() {
                       aria-pressed={active}
                       title={agent}
                       className={[
-                        'flex flex-col items-center gap-1.5 rounded-[8px] border p-2 text-center transition-colors',
+                        'flex flex-col items-center gap-1.5 rounded-[10px] border p-2 text-center transition-colors',
                         active
                           ? 'border-accent/70 bg-accent/15 text-ink'
-                          : 'border-line bg-app/45 text-ink-muted hover:border-ink-muted/50 hover:text-ink',
+                          : 'border-white/[0.07] bg-app/50 text-ink-muted hover:border-white/[0.16] hover:text-ink',
                       ].join(' ')}
                     >
                       <AgentFace agent={agent} art={art} size={32} />
@@ -356,15 +364,18 @@ export function ProfilePage() {
             </div>
           </section>
 
-          <section className="workspace-panel p-6">
+          {/* Map Banner & Rank Targets */}
+          <section className="rounded-[12px] border border-white/[0.07] bg-panel p-5">
             <SectionHeading
-              title="Map banner & rank targets"
-              detail="Choose your card backdrop and track where you are aiming this act."
+              title="Map Banner & Rank Targets"
+              detail="Choose your card backdrop and set your showcase and target ranks."
             />
 
             <div className="mt-4">
               <div className="mb-2 flex items-center justify-between">
-                <p className="text-[12px] font-medium text-ink-muted">Favorite map / banner</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[.06em] text-ink-muted">
+                  Home map banner
+                </p>
                 <span className="text-[12px] font-semibold text-ink">{draft.favoriteMap}</span>
               </div>
               <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
@@ -379,10 +390,10 @@ export function ProfilePage() {
                       onClick={() => updateField('favoriteMap', map)}
                       aria-pressed={active}
                       className={[
-                        'group relative h-14 overflow-hidden rounded-[8px] border text-left transition-all',
+                        'group relative h-14 overflow-hidden rounded-[10px] border text-left transition-all',
                         active
                           ? 'border-accent ring-1 ring-accent/40'
-                          : 'border-line hover:border-ink-muted/60',
+                          : 'border-white/[0.07] hover:border-white/[0.18]',
                       ].join(' ')}
                     >
                       {thumb ? (
@@ -395,7 +406,7 @@ export function ProfilePage() {
                       ) : (
                         <div className="h-full w-full bg-app/80" />
                       )}
-                      <div className="absolute inset-0 bg-gradient-to-t from-panel/90 via-panel/35 to-transparent" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-panel/95 via-panel/40 to-transparent" />
                       <span className="absolute bottom-1.5 left-2 text-[11px] font-semibold text-ink">
                         {map}
                       </span>
@@ -405,16 +416,16 @@ export function ProfilePage() {
               </div>
             </div>
 
-            <div className="mt-5 grid gap-4 border-t border-line pt-5 sm:grid-cols-2">
+            <div className="mt-5 grid gap-4 border-t border-white/[0.07] pt-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="showcase-rank" className="block text-[13px] font-medium text-ink">
+                <label htmlFor="showcase-rank" className="block text-[12px] font-medium text-ink">
                   Showcase rank
                 </label>
                 <select
                   id="showcase-rank"
                   value={draft.showcaseRank}
                   onChange={(e) => updateField('showcaseRank', e.target.value)}
-                  className="a-input mt-1.5 w-full"
+                  className="a-input mt-1.5 w-full !rounded-[10px]"
                 >
                   {RANK_OPTIONS.map((rank) => (
                     <option key={rank} value={rank}>
@@ -428,14 +439,14 @@ export function ProfilePage() {
               </div>
 
               <div>
-                <label htmlFor="target-rank" className="block text-[13px] font-medium text-ink">
+                <label htmlFor="target-rank" className="block text-[12px] font-medium text-ink">
                   Target rank
                 </label>
                 <select
                   id="target-rank"
                   value={draft.targetRank}
                   onChange={(e) => updateField('targetRank', e.target.value)}
-                  className="a-input mt-1.5 w-full"
+                  className="a-input mt-1.5 w-full !rounded-[10px]"
                 >
                   {RANK_OPTIONS.map((rank) => (
                     <option key={rank} value={rank}>
@@ -450,10 +461,11 @@ export function ProfilePage() {
             </div>
           </section>
 
-          <section className="workspace-panel p-6">
+          {/* Card Appearance */}
+          <section className="rounded-[12px] border border-white/[0.07] bg-panel p-5">
             <SectionHeading
-              title="Card appearance"
-              detail="Pick an accent color and choose what details appear on your card."
+              title="Card Appearance"
+              detail="Pick an accent color and toggle what appears on your card."
             />
 
             <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -468,7 +480,7 @@ export function ProfilePage() {
                     aria-pressed={active}
                     title={swatch.label}
                     className={[
-                      'flex h-8 w-8 items-center justify-center rounded-full border-2 transition-transform',
+                      'flex h-7 w-7 items-center justify-center rounded-full border-2 transition-transform',
                       active ? 'scale-110 border-ink' : 'border-transparent hover:scale-105',
                     ].join(' ')}
                     style={{ backgroundColor: swatch.hex }}
@@ -478,7 +490,7 @@ export function ProfilePage() {
 
               <div className="ml-auto flex items-center gap-2">
                 <label htmlFor="card-accent-hex" className="text-[12px] text-ink-muted">
-                  Custom hex
+                  Hex
                 </label>
                 <input
                   id="card-accent-hex"
@@ -487,7 +499,7 @@ export function ProfilePage() {
                   value={draft.cardAccent}
                   onChange={(e) => updateField('cardAccent', e.target.value)}
                   className={`w-24 font-mono text-[12px] ${inputClass(!!errors.cardAccent)}`}
-                  placeholder="#38BDF8"
+                  placeholder="#FF4655"
                 />
               </div>
             </div>
@@ -497,8 +509,8 @@ export function ProfilePage() {
               </p>
             )}
 
-            <div className="mt-5 grid gap-3 border-t border-line pt-4 sm:grid-cols-2">
-              <label className="flex cursor-pointer items-center justify-between rounded-[8px] border border-line bg-app/45 px-3.5 py-2.5 text-[12px] text-ink">
+            <div className="mt-4 grid gap-3 border-t border-white/[0.07] pt-4 sm:grid-cols-2">
+              <label className="flex cursor-pointer items-center justify-between rounded-[10px] border border-white/[0.07] bg-app/50 px-3.5 py-2.5 text-[12px] text-ink">
                 <span>Show ranks on card</span>
                 <input
                   type="checkbox"
@@ -507,7 +519,7 @@ export function ProfilePage() {
                   className="h-4 w-4 accent-accent"
                 />
               </label>
-              <label className="flex cursor-pointer items-center justify-between rounded-[8px] border border-line bg-app/45 px-3.5 py-2.5 text-[12px] text-ink">
+              <label className="flex cursor-pointer items-center justify-between rounded-[10px] border border-white/[0.07] bg-app/50 px-3.5 py-2.5 text-[12px] text-ink">
                 <span>Show bio on card</span>
                 <input
                   type="checkbox"
@@ -518,12 +530,16 @@ export function ProfilePage() {
               </label>
             </div>
 
-            <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-line pt-5">
-              <button type="submit" className="a-button a-button-primary !px-5">
+            <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-white/[0.07] pt-4">
+              <button type="submit" className="a-button a-button-primary !rounded-[10px] !px-5">
                 Save profile
               </button>
-              <button type="button" onClick={handleReset} className="a-button !px-4">
-                Reset to defaults
+              <button
+                type="button"
+                onClick={handleReset}
+                className="a-button !rounded-[10px] !px-4"
+              >
+                Reset defaults
               </button>
               {statusNote === 'saved' && !isDirty && <Signal tone="accent">Saved locally</Signal>}
               {statusNote === 'reset' && !isDirty && (
@@ -534,12 +550,17 @@ export function ProfilePage() {
           </section>
         </form>
 
+        {/* Refined Obsidian Player Card Preview */}
         <aside
-          className="workspace-panel sticky top-6 overflow-hidden"
+          className="sticky top-6 overflow-hidden rounded-[12px] border bg-panel"
           style={{ borderColor: `${cardAccent}55` }}
           aria-label="Live Valorant Player Card preview"
         >
-          <div className="relative h-36 w-full overflow-hidden border-b border-line bg-app">
+          {/* Subtle Top Accent Hairline */}
+          <div className="h-[2px] w-full" style={{ backgroundColor: cardAccent }} />
+
+          {/* Map Banner */}
+          <div className="relative h-36 w-full overflow-hidden border-b border-white/[0.07] bg-app">
             {cardBackdrop ? (
               <img
                 src={cardBackdrop}
@@ -551,14 +572,14 @@ export function ProfilePage() {
               <div
                 className="h-full w-full"
                 style={{
-                  background: `linear-gradient(135deg, ${cardAccent}33 0%, transparent 70%)`,
+                  background: `linear-gradient(135deg, ${cardAccent}2E 0%, transparent 70%)`,
                 }}
               />
             )}
-            <div className="absolute inset-0 bg-gradient-to-t from-panel via-panel/45 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-panel via-panel/50 to-transparent" />
             <div className="absolute left-4 right-4 top-3 flex items-center justify-between gap-2">
               <span
-                className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold backdrop-blur-sm"
+                className="inline-flex items-center gap-1.5 rounded-[7px] border px-2.5 py-0.5 text-[10px] font-semibold backdrop-blur-sm"
                 style={{
                   borderColor: `${cardAccent}66`,
                   backgroundColor: `${cardAccent}22`,
@@ -568,38 +589,39 @@ export function ProfilePage() {
                 <RoleMark role={draft.role} art={art} size={11} />
                 {draft.role}
               </span>
-              <span className="rounded bg-app/75 px-2 py-0.5 text-[10px] font-medium text-ink-muted backdrop-blur-sm">
+              <span className="rounded-[7px] border border-white/[0.1] bg-app/80 px-2 py-0.5 font-mono text-[10px] font-medium text-ink-muted backdrop-blur-sm">
                 {draft.favoriteMap}
               </span>
             </div>
           </div>
 
           <div className="space-y-4 p-5">
-            <div className="relative -mt-11 flex items-end gap-3.5">
+            {/* Avatar + Name */}
+            <div className="relative -mt-12 flex items-end gap-3.5">
               <div
-                className="rounded-[10px] border-2 bg-app p-0.5 shadow-lg"
+                className="shrink-0 rounded-[11px] border-2 bg-app p-0.5 shadow-lg"
                 style={{ borderColor: cardAccent }}
               >
-                <AgentFace agent={draft.favoriteAgent} art={art} size={56} />
+                <AgentFace agent={draft.favoriteAgent} art={art} size={58} />
               </div>
               <div className="min-w-0 pb-0.5">
-                <h2 className="truncate font-display text-[20px] font-semibold tracking-[-.025em] text-ink">
+                <h2 className="truncate font-display text-[19px] font-semibold tracking-[-.02em] text-ink">
                   {cardTitle}
                 </h2>
-                <p className="mt-0.5 truncate text-[11px] text-ink-muted">
+                <p className="mt-0.5 truncate font-mono text-[11px] text-ink-muted">
                   {cardRiotId} · {cardRegion}
                 </p>
               </div>
             </div>
 
             {draft.showBioOnCard && draft.bio.trim() && (
-              <p className="rounded-[8px] border border-line/80 bg-app/45 px-3 py-2.5 text-[12px] leading-relaxed text-ink-muted">
+              <p className="rounded-[10px] border border-white/[0.07] bg-app/55 px-3.5 py-2.5 text-[12px] leading-relaxed text-ink-muted">
                 {draft.bio.trim()}
               </p>
             )}
 
             {draft.showRankOnCard && (
-              <div className="grid grid-cols-2 gap-3 rounded-[8px] border border-line bg-app/55 p-3.5">
+              <div className="grid grid-cols-2 gap-2.5 rounded-[10px] border border-white/[0.07] bg-app/60 p-3">
                 <div>
                   <p className="a-eyebrow mb-1.5">SHOWCASE</p>
                   <RankBadge rank={draft.showcaseRank} art={art} size="sm" />
@@ -611,7 +633,7 @@ export function ProfilePage() {
               </div>
             )}
 
-            <div className="flex items-center justify-between rounded-[8px] border border-line/80 bg-app/40 px-3.5 py-2.5">
+            <div className="flex items-center justify-between rounded-[10px] border border-white/[0.07] bg-app/45 px-3.5 py-2.5">
               <span className="a-eyebrow">FEATURED AGENT</span>
               <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-ink">
                 {agentRole && <RoleMark role={agentRole} art={art} size={13} />}
@@ -619,9 +641,9 @@ export function ProfilePage() {
               </span>
             </div>
 
-            <p className="border-t border-line pt-3 text-[11px] leading-5 text-ink-muted">
-              Saved locally in this browser. Connect your official Riot account on the Aventas
-              website to sync verified rank and match history.
+            <p className="border-t border-white/[0.07] pt-3 text-[11px] leading-5 text-ink-muted">
+              Saved locally. Connect your Riot account on aventasgaming.com to sync verified rank
+              and match history.
             </p>
           </div>
         </aside>

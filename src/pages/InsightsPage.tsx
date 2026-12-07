@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { DemoDataNotice } from '../components/DemoDataNotice';
 import { INSIGHT_CATEGORY_LABELS, InsightCard } from '../components/InsightCard';
-import { SectionCard } from '../components/SectionCard';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { PageHeader } from '../components/WorkspaceUI';
 import { useAnalysis } from '../hooks/useAnalysis';
@@ -63,7 +62,7 @@ export function InsightsPage() {
   const remaining = view.allInsights.filter((insight) => !headlineIds.has(insight.id));
 
   return (
-    <div className="page-stage space-y-7">
+    <div className="page-stage space-y-5">
       <PageHeader
         eyebrow="Aventas / Intelligence"
         title="Insights"
@@ -82,14 +81,14 @@ export function InsightsPage() {
 
       <section
         aria-label="Insight slice filters"
-        className="workspace-panel flex flex-wrap items-center justify-between gap-3 p-4"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-white/[0.07] bg-panel px-4 py-3"
       >
         <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2 text-xs text-ink-muted">
-            <span className="a-eyebrow">Agent</span>
+            <span className="av-eyebrow">Agent</span>
             <select
               aria-label="Filter insights by agent"
-              className="a-input !min-h-[35px] !w-auto !py-1.5"
+              className="rounded-[7px] border border-white/[0.08] bg-[#090D14]/80 px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
               value={effectiveAgent}
               onChange={(e) => setSelectedAgent(e.target.value)}
             >
@@ -103,10 +102,10 @@ export function InsightsPage() {
           </label>
 
           <label className="flex items-center gap-2 text-xs text-ink-muted">
-            <span className="a-eyebrow">Map</span>
+            <span className="av-eyebrow">Map</span>
             <select
               aria-label="Filter insights by map"
-              className="a-input !min-h-[35px] !w-auto !py-1.5"
+              className="rounded-[7px] border border-white/[0.08] bg-[#090D14]/80 px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
               value={effectiveMap}
               onChange={(e) => setSelectedMap(e.target.value)}
             >
@@ -122,7 +121,7 @@ export function InsightsPage() {
           {isFiltered && (
             <button
               type="button"
-              className="a-button"
+              className="a-button !py-1.5"
               onClick={() => {
                 setSelectedAgent('all');
                 setSelectedMap('all');
@@ -133,63 +132,73 @@ export function InsightsPage() {
           )}
         </div>
 
-        <p className="text-xs text-ink-muted">
-          <span className="a-number text-ink">{view.record.matches}</span>{' '}
+        <p className="font-mono text-xs tabular-nums text-ink-muted">
+          <span className="font-semibold text-ink">{view.record.matches}</span>{' '}
           {view.record.matches === 1 ? 'match' : 'matches'} ·{' '}
-          <span className="a-number text-ink">{view.rounds.length}</span> rounds
+          <span className="font-semibold text-ink">{view.rounds.length}</span> rounds
         </p>
       </section>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="workspace-panel p-5">
-          <p className="a-eyebrow">Record</p>
-          <p className="a-number mt-2 text-[28px] leading-none text-ink">
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+        <div className="rounded-[10px] border border-white/[0.07] bg-panel px-4 py-3.5">
+          <p className="av-eyebrow">Record</p>
+          <p className="mt-2 font-display text-2xl font-semibold leading-none tabular-nums text-ink">
             {view.record.wins}
             <span className="text-ink-muted">W</span> {view.record.losses}
             <span className="text-ink-muted">L</span>
           </p>
-          <p className="mt-2 text-[11px] text-ink-muted">
+          <p className="mt-2 text-xs tabular-nums text-ink-muted">
             {pct(view.record.winRate)} win rate over {view.record.matches} matches
           </p>
         </div>
-        <div className="workspace-panel p-5">
-          <p className="a-eyebrow">Rounds analysed</p>
-          <p className="a-number mt-2 text-[28px] leading-none text-accent">{view.rounds.length}</p>
-          <p className="mt-2 text-[11px] text-ink-muted">
+        <div className="rounded-[10px] border border-white/[0.07] bg-panel px-4 py-3.5">
+          <p className="av-eyebrow">Rounds analysed</p>
+          <p className="mt-2 font-display text-2xl font-semibold leading-none tabular-nums text-accent">
+            {view.rounds.length}
+          </p>
+          <p className="mt-2 text-xs tabular-nums text-ink-muted">
             {view.utility.flashAssists} teammate kills created by your flashes
           </p>
         </div>
-        <div className="workspace-panel p-5">
-          <p className="a-eyebrow">Top focus right now</p>
+        <div className="rounded-[10px] border border-white/[0.07] bg-panel px-4 py-3.5">
+          <p className="av-eyebrow">Top focus right now</p>
           <p className="mt-2 text-sm font-semibold leading-snug text-warn">
             {view.insights[0]?.title ?? 'No standout issue — keep grinding.'}
           </p>
         </div>
       </div>
 
-      <SectionCard
-        title="This week's takeaways"
-        subtitle="The three highest-impact findings, ranked by how much they are costing you."
-      >
-        {view.insights.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-line bg-panel px-4 py-10 text-center text-sm text-ink-muted">
-            Not enough data in this slice to generate takeaways yet.
+      <section className="rounded-[10px] border border-white/[0.07] bg-panel p-5">
+        <div>
+          <h3 className="av-eyebrow">This week&apos;s takeaways</h3>
+          <p className="mt-1 text-xs text-ink-muted">
+            The three highest-impact findings, ranked by how much they are costing you.
           </p>
-        ) : (
-          <div className="flex flex-col gap-3">
-            {view.insights.map((insight) => (
-              <InsightCard key={insight.id} insight={insight} />
-            ))}
-          </div>
-        )}
-      </SectionCard>
+        </div>
+        <div className="mt-4">
+          {view.insights.length === 0 ? (
+            <p className="rounded-[8px] border border-dashed border-white/[0.1] bg-[#090D14]/45 px-4 py-10 text-center text-sm text-ink-muted">
+              Not enough data in this slice to generate takeaways yet.
+            </p>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {view.insights.map((insight) => (
+                <InsightCard key={insight.id} insight={insight} />
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
 
       {remaining.length > 0 && (
-        <SectionCard
-          title={`All signals (${remaining.length})`}
-          subtitle="Everything else the analysis noticed, in case you want to dig deeper."
-        >
-          <div className="flex flex-col gap-3">
+        <section className="rounded-[10px] border border-white/[0.07] bg-panel p-5">
+          <div>
+            <h3 className="av-eyebrow">All signals ({remaining.length})</h3>
+            <p className="mt-1 text-xs text-ink-muted">
+              Everything else the analysis noticed, in case you want to dig deeper.
+            </p>
+          </div>
+          <div className="mt-4 flex flex-col gap-3">
             {remaining.map((insight) => (
               <InsightCard key={insight.id} insight={insight} />
             ))}
@@ -197,7 +206,7 @@ export function InsightsPage() {
           <p className="mt-4 text-[11px] text-ink-muted">
             Categories: {Object.values(INSIGHT_CATEGORY_LABELS).join(' · ')}
           </p>
-        </SectionCard>
+        </section>
       )}
     </div>
   );

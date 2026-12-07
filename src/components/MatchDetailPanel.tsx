@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { AssetIndex } from '../services/valorant-assets.d.mts';
 import { agentArt, mapArt, weaponArt } from '../services/valorant-assets.mjs';
-import type { Match, MatchResult } from '../types/match';
+import type { Match } from '../types/match';
 import { AgentFace, RoleMark, WeaponArt } from './ValorantGrind';
 
 interface MatchDetailPanelProps {
@@ -32,32 +32,19 @@ function kdRatio(kills: number, deaths: number): number {
   return kills / deaths;
 }
 
-function ResultBadge({ result }: { result: MatchResult }) {
-  const isVictory = result === 'victory';
-  return (
-    <span
-      className={[
-        'inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide',
-        isVictory ? 'bg-win/20 text-win' : 'bg-loss/20 text-loss',
-      ].join(' ')}
-    >
-      {isVictory ? 'Victory' : 'Defeat'}
-    </span>
-  );
-}
-
 function StatRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between border-b border-line/70 py-2.5 last:border-b-0 last:pb-0">
+    <div className="flex items-center justify-between border-b border-white/[0.06] py-2 last:border-b-0 last:pb-0">
       <span className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
         {label}
       </span>
-      <span className="font-mono text-xs text-ink">{value}</span>
+      <span className="text-xs font-medium tabular-nums text-ink">{value}</span>
     </div>
   );
 }
 
 export function MatchDetailPanel({ match, onClose, art = null }: MatchDetailPanelProps) {
+  const isVictory = match.result === 'victory';
   const ratio = kdRatio(match.kills, match.deaths);
   const mapInfo = mapArt(art, match.map);
   const bannerUrl = mapInfo?.splash ?? mapInfo?.banner ?? null;
@@ -80,46 +67,61 @@ export function MatchDetailPanel({ match, onClose, art = null }: MatchDetailPane
   const hasLs = isNum(match.legshotPercent);
 
   return (
-    <div className="a-panel sticky top-6 overflow-hidden">
+    <div className="sticky top-6 overflow-hidden rounded-[10px] border border-white/[0.07] bg-panel">
+      {/* Top 3px outcome bar */}
+      <div className={`h-[3px] w-full ${isVictory ? 'bg-win' : 'bg-loss'}`} aria-hidden="true" />
+
       {/* Map banner header */}
-      <div className="relative overflow-hidden border-b border-line bg-app/70 px-5 pb-4 pt-5">
+      <div className="relative overflow-hidden border-b border-white/[0.07] bg-[#090D14]/80 px-5 pb-4 pt-4">
         {bannerUrl && !bannerFailed && (
           <img
             src={bannerUrl}
             alt=""
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-30"
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-25"
             draggable={false}
             onError={() => setBannerFailed(true)}
           />
         )}
         <div
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-panel via-panel/75 to-transparent"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-panel via-panel/80 to-panel/30"
           aria-hidden="true"
         />
         <div className="relative flex items-start justify-between gap-3">
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center gap-2">
-              <ResultBadge result={match.result} />
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.08em]">
+              <span className={isVictory ? 'text-win' : 'text-loss'}>
+                {isVictory ? 'Victory' : 'Defeat'}
+              </span>
               {match.mode && (
-                <span className="rounded bg-panel/80 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-ink-muted">
-                  {match.mode}
-                </span>
+                <>
+                  <span className="text-white/20" aria-hidden="true">
+                    ·
+                  </span>
+                  <span className="font-medium text-ink-muted">{match.mode}</span>
+                </>
               )}
             </div>
-            <h3 className="font-display text-xl font-semibold tracking-tight text-ink">
-              {match.map}
-            </h3>
+            <div className="mt-1 flex items-baseline gap-2.5">
+              <h3 className="truncate font-display text-xl font-bold tracking-tight text-ink">
+                {match.map}
+              </h3>
+              <span className="font-display text-lg font-semibold tabular-nums text-ink-muted">
+                {match.score}
+              </span>
+            </div>
+            <p className="mt-0.5 text-[11px] text-ink-muted">{formatDate(match.date)}</p>
           </div>
+
           <button
             type="button"
             onClick={onClose}
             aria-label="Close match details"
-            className="rounded-md bg-panel/70 p-1.5 text-ink-muted transition-colors hover:bg-line hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+            className="rounded-[6px] border border-white/[0.08] bg-[#090D14]/75 p-1.5 text-ink-muted transition-colors hover:border-white/[0.18] hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             <svg
-              width="16"
-              height="16"
+              width="15"
+              height="15"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -135,8 +137,8 @@ export function MatchDetailPanel({ match, onClose, art = null }: MatchDetailPane
         </div>
       </div>
 
-      <div className="p-5">
-        {/* Agent & Score */}
+      <div className="space-y-4 p-5">
+        {/* Agent & RR / KDA strip */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <AgentFace agent={match.agent ?? null} art={art} size={44} />
@@ -152,61 +154,76 @@ export function MatchDetailPanel({ match, onClose, art = null }: MatchDetailPane
               )}
             </div>
           </div>
-          <div className="text-right">
-            <p className="av-eyebrow">Score</p>
-            <p className="a-number mt-0.5 text-xl text-ink">{match.score}</p>
-          </div>
-        </div>
 
-        {/* K / D / A */}
-        <div className="mt-4 grid grid-cols-3 gap-2 rounded-lg border border-line/70 bg-app/70 p-3">
-          <div className="text-center">
-            <p className="a-number text-lg text-win">{match.kills}</p>
-            <p className="text-[10px] font-medium uppercase tracking-wider text-ink-muted">Kills</p>
-          </div>
-          <div className="text-center">
-            <p className="a-number text-lg text-loss">{match.deaths}</p>
-            <p className="text-[10px] font-medium uppercase tracking-wider text-ink-muted">
-              Deaths
-            </p>
-          </div>
-          <div className="text-center">
-            <p className="a-number text-lg text-ink">{match.assists}</p>
-            <p className="text-[10px] font-medium uppercase tracking-wider text-ink-muted">
-              Assists
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-4 flex items-center justify-between rounded-lg border border-line/60 bg-app/40 px-3.5 py-2.5">
-          <span className="text-xs font-medium uppercase tracking-wider text-ink-muted">
-            K/D Ratio
-          </span>
-          <span className="a-number text-xl text-accent">{ratio.toFixed(2)}</span>
-        </div>
-
-        <div className="mt-4">
-          <StatRow label="Date / Time" value={formatDate(match.date)} />
-          {match.mode && <StatRow label="Mode" value={match.mode} />}
-          {match.agent && <StatRow label="Agent" value={match.agent} />}
-          {isNum(match.acs) && <StatRow label="ACS" value={match.acs.toString()} />}
           {isNum(match.rrChange) && (
-            <StatRow
-              label="RR Change"
-              value={`${match.rrChange >= 0 ? '+' : ''}${match.rrChange} RR`}
-            />
+            <span
+              className={[
+                'rounded-[6px] border px-2.5 py-1 font-display text-xs font-semibold tabular-nums',
+                match.rrChange >= 0
+                  ? 'border-win/25 bg-win/10 text-win'
+                  : 'border-loss/25 bg-loss/10 text-loss',
+              ].join(' ')}
+            >
+              {match.rrChange >= 0 ? '+' : ''}
+              {match.rrChange} RR
+            </span>
           )}
+        </div>
+
+        {/* Key combat metrics */}
+        <div className="grid grid-cols-4 gap-2 rounded-[8px] border border-white/[0.06] bg-[#090D14]/65 p-3 text-center">
+          <div>
+            <p className="font-display text-base font-semibold tabular-nums text-ink">
+              {match.kills}/{match.deaths}/{match.assists}
+            </p>
+            <p className="mt-0.5 text-[10px] font-medium uppercase tracking-wider text-ink-muted">
+              K / D / A
+            </p>
+          </div>
+          <div>
+            <p
+              className={`font-display text-base font-semibold tabular-nums ${
+                ratio >= 1.2 ? 'text-win' : ratio < 0.9 ? 'text-loss' : 'text-ink'
+              }`}
+            >
+              {ratio.toFixed(2)}
+            </p>
+            <p className="mt-0.5 text-[10px] font-medium uppercase tracking-wider text-ink-muted">
+              K/D
+            </p>
+          </div>
+          <div>
+            <p className="font-display text-base font-semibold tabular-nums text-ink">
+              {isNum(match.acs) ? match.acs : '—'}
+            </p>
+            <p className="mt-0.5 text-[10px] font-medium uppercase tracking-wider text-ink-muted">
+              ACS
+            </p>
+          </div>
+          <div>
+            <p className="font-display text-base font-semibold tabular-nums text-ink">
+              {hasHs ? `${Math.round(match.headshotPercent!)}%` : '—'}
+            </p>
+            <p className="mt-0.5 text-[10px] font-medium uppercase tracking-wider text-ink-muted">
+              HS%
+            </p>
+          </div>
+        </div>
+
+        {/* Metadata rows */}
+        <div className="px-0.5">
+          {match.mode && <StatRow label="Queue" value={match.mode} />}
           {isNum(match.durationMinutes) && (
             <StatRow label="Duration" value={`${match.durationMinutes} min`} />
           )}
         </div>
 
         {/* Hit Distribution (HS / BS / LS%) */}
-        <div className="mt-4 rounded-lg border border-line/70 bg-app/60 p-3">
+        <div className="rounded-[8px] border border-white/[0.06] bg-[#090D14]/55 p-3">
           <div className="mb-2 flex items-center justify-between">
             <span className="av-eyebrow">Hit Distribution</span>
             {hasHs && (
-              <span className="a-number text-xs text-win">
+              <span className="font-display text-xs font-semibold tabular-nums text-win">
                 {Math.round(match.headshotPercent!)}% HS
               </span>
             )}
@@ -219,7 +236,7 @@ export function MatchDetailPanel({ match, onClose, art = null }: MatchDetailPane
               const total = hs + bs + ls || 1;
               return (
                 <>
-                  <div className="flex h-2 w-full overflow-hidden rounded-full bg-line/70">
+                  <div className="flex h-2 w-full overflow-hidden rounded-full bg-white/[0.07]">
                     <div
                       className="h-full bg-win"
                       style={{ width: `${(hs / total) * 100}%` }}
@@ -236,18 +253,18 @@ export function MatchDetailPanel({ match, onClose, art = null }: MatchDetailPane
                       title={`Legshot ${ls.toFixed(1)}%`}
                     />
                   </div>
-                  <div className="mt-2 grid grid-cols-3 gap-2 text-[11px]">
+                  <div className="mt-2 grid grid-cols-3 gap-2 text-[11px] tabular-nums">
                     <div>
                       <span className="text-ink-muted">HS </span>
-                      <span className="a-number text-win">{Math.round(hs)}%</span>
+                      <span className="font-semibold text-win">{Math.round(hs)}%</span>
                     </div>
                     <div className="text-center">
                       <span className="text-ink-muted">BS </span>
-                      <span className="a-number text-info">{Math.round(bs)}%</span>
+                      <span className="font-semibold text-info">{Math.round(bs)}%</span>
                     </div>
                     <div className="text-right">
                       <span className="text-ink-muted">LS </span>
-                      <span className="a-number text-warn">{Math.round(ls)}%</span>
+                      <span className="font-semibold text-warn">{Math.round(ls)}%</span>
                     </div>
                   </div>
                 </>
@@ -261,8 +278,8 @@ export function MatchDetailPanel({ match, onClose, art = null }: MatchDetailPane
         </div>
 
         {/* Top Weapon & Multikills */}
-        <div className="mt-3 grid grid-cols-2 gap-2.5">
-          <div className="rounded-lg border border-line/70 bg-app/60 p-3">
+        <div className="grid grid-cols-2 gap-2.5">
+          <div className="rounded-[8px] border border-white/[0.06] bg-[#090D14]/55 p-3">
             <p className="av-eyebrow">Top Weapon</p>
             {match.topWeapon ? (
               (() => {
@@ -274,7 +291,7 @@ export function MatchDetailPanel({ match, onClose, art = null }: MatchDetailPane
                   .filter(Boolean)
                   .join(' · ');
                 return (
-                  <div className="mt-1.5 flex items-center gap-2">
+                  <div className="mt-2 flex items-center gap-2.5">
                     <WeaponArt name={match.topWeapon} art={art} size="sm" />
                     <div className="min-w-0">
                       <p className="truncate font-display text-sm font-semibold text-ink">
@@ -290,35 +307,35 @@ export function MatchDetailPanel({ match, onClose, art = null }: MatchDetailPane
                 );
               })()
             ) : (
-              <p className="mt-1 truncate font-display text-sm font-semibold text-ink">—</p>
+              <p className="mt-1.5 font-display text-sm font-semibold text-ink-muted">—</p>
             )}
           </div>
-          <div className="rounded-lg border border-line/70 bg-app/60 p-3">
+          <div className="rounded-[8px] border border-white/[0.06] bg-[#090D14]/55 p-3">
             <p className="av-eyebrow">Multikills</p>
             {match.multikills ? (
-              <div className="mt-1 flex items-center gap-2 text-[11px]">
+              <div className="mt-2 flex items-center gap-2.5 text-xs tabular-nums">
                 <span className={match.multikills.threeK > 0 ? 'text-ink' : 'text-ink-muted'}>
-                  <span className="a-number">{match.multikills.threeK}</span> 3K
+                  <span className="font-display font-semibold">{match.multikills.threeK}</span> 3K
                 </span>
                 <span className={match.multikills.fourK > 0 ? 'text-accent' : 'text-ink-muted'}>
-                  <span className="a-number">{match.multikills.fourK}</span> 4K
+                  <span className="font-display font-semibold">{match.multikills.fourK}</span> 4K
                 </span>
                 <span className={match.multikills.ace > 0 ? 'text-win' : 'text-ink-muted'}>
-                  <span className="a-number">{match.multikills.ace}</span> ACE
+                  <span className="font-display font-semibold">{match.multikills.ace}</span> ACE
                 </span>
               </div>
             ) : (
-              <p className="mt-1 text-[11px] text-ink-muted">—</p>
+              <p className="mt-1.5 text-xs text-ink-muted">—</p>
             )}
           </div>
         </div>
 
         {/* Compact Round-by-Round Timeline */}
-        <div className="mt-3 rounded-lg border border-line/70 bg-app/60 p-3">
+        <div className="rounded-[8px] border border-white/[0.06] bg-[#090D14]/55 p-3">
           <div className="mb-2 flex items-center justify-between">
             <span className="av-eyebrow">Round Timeline</span>
             {match.roundEvents && match.roundEvents.length > 0 && (
-              <span className="font-mono text-[10px] text-ink-muted">
+              <span className="text-[10px] tabular-nums text-ink-muted">
                 {match.roundEvents.length} rounds
               </span>
             )}
@@ -341,13 +358,13 @@ export function MatchDetailPanel({ match, onClose, art = null }: MatchDetailPane
                       key={ev.round}
                       title={`Round ${ev.round}: ${isWin ? 'Win' : 'Loss'} · ${ev.buyType} · ${ev.kills}K${ev.clutch ? ' · Clutch' : ''}`}
                       className={[
-                        'relative flex min-w-[34px] flex-col items-center rounded border px-1.5 py-1 text-[10px] leading-tight',
+                        'relative flex min-w-[33px] flex-col items-center rounded-[5px] border px-1.5 py-1 text-[10px] leading-tight tabular-nums',
                         isWin
-                          ? 'border-win/40 bg-win/15 text-win'
-                          : 'border-loss/35 bg-loss/12 text-loss',
+                          ? 'border-win/35 bg-win/10 text-win'
+                          : 'border-loss/30 bg-loss/10 text-loss',
                       ].join(' ')}
                     >
-                      <span className="a-number font-semibold">{ev.round}</span>
+                      <span className="font-display font-semibold">{ev.round}</span>
                       <span className="text-[9px] opacity-80">
                         {buyTag}
                         {ev.kills > 0 ? `·${ev.kills}K` : ''}
@@ -362,12 +379,12 @@ export function MatchDetailPanel({ match, onClose, art = null }: MatchDetailPane
                   );
                 })}
               </div>
-              <div className="mt-2 flex items-center gap-3 text-[10px] text-ink-muted">
+              <div className="mt-2.5 flex items-center gap-3 text-[10px] text-ink-muted">
                 <span className="flex items-center gap-1">
-                  <span className="inline-block h-2 w-2 rounded-sm bg-win/60" /> Win
+                  <span className="inline-block h-2 w-2 rounded-sm bg-win/70" /> Win
                 </span>
                 <span className="flex items-center gap-1">
-                  <span className="inline-block h-2 w-2 rounded-sm bg-loss/60" /> Loss
+                  <span className="inline-block h-2 w-2 rounded-sm bg-loss/70" /> Loss
                 </span>
                 <span className="flex items-center gap-1">
                   <span className="inline-block h-2 w-2 rounded-full bg-accent" /> Clutch
@@ -380,11 +397,14 @@ export function MatchDetailPanel({ match, onClose, art = null }: MatchDetailPane
           )}
         </div>
 
+        {/* Tactical Minimap */}
         {minimapUrl && !minimapFailed && (
-          <div className="mt-4 rounded-lg border border-line/70 bg-app/60 p-3">
+          <div className="rounded-[8px] border border-white/[0.06] bg-[#090D14]/65 p-3">
             <div className="mb-2 flex items-center justify-between">
               <span className="av-eyebrow">Tactical Minimap</span>
-              <span className="font-mono text-[10px] text-ink-muted">{match.map}</span>
+              <span className="text-[10px] uppercase tracking-wider text-ink-muted">
+                {match.map}
+              </span>
             </div>
             <img
               src={minimapUrl}

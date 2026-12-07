@@ -120,7 +120,7 @@ export function CommandPalette({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-center bg-[#020508]/75 px-4 pt-[12vh] backdrop-blur-[7px]"
+      className="fixed inset-0 z-50 flex justify-center bg-[#04070D]/80 px-4 pt-[12vh] backdrop-blur-[8px]"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -129,16 +129,16 @@ export function CommandPalette({
         role="dialog"
         aria-modal="true"
         aria-labelledby="command-title"
-        className="h-fit w-full max-w-[560px] overflow-hidden rounded-xl border border-line bg-panel shadow-[0_30px_100px_rgba(0,0,0,.62)]"
+        className="h-fit w-full max-w-[540px] overflow-hidden rounded-[12px] border border-white/[0.08] bg-[#101622] shadow-[0_24px_80px_rgba(0,0,0,0.75)]"
       >
-        <div className="flex items-center gap-3 border-b border-line px-4 py-4">
+        <div className="flex items-center gap-3 border-b border-white/[0.07] px-4 py-3.5">
           <svg
-            width="20"
-            height="20"
+            width="18"
+            height="18"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            strokeWidth="1.7"
+            strokeWidth="1.8"
             className="shrink-0 text-ink-muted"
             aria-hidden="true"
           >
@@ -187,18 +187,20 @@ export function CommandPalette({
             }
             placeholder="Search pages, competitions, tools…"
             autoComplete="off"
-            className="w-full bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-muted"
+            className="w-full bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted/70"
           />
-          <kbd className="rounded border border-line px-1.5 py-1 font-mono text-[10px] text-ink-muted">
+          <kbd className="rounded-[5px] border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
             ESC
           </kbd>
         </div>
-        <p className="px-4 pb-2 pt-4 text-[11px] text-ink-muted">Navigate or run action</p>
+        <p className="px-4 pb-1.5 pt-3 text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-muted/70">
+          Navigate or run action
+        </p>
         <div
           id="command-results"
           role="listbox"
           aria-label="Companion pages and actions"
-          className="max-h-[360px] overflow-y-auto px-2 pb-2"
+          className="max-h-[340px] overflow-y-auto px-2 pb-2"
         >
           {results.length === 0 && (
             <p className="px-3 py-8 text-center text-xs text-ink-muted">
@@ -218,21 +220,27 @@ export function CommandPalette({
               onMouseEnter={() => setHighlighted(index)}
               onClick={() => submit(index)}
               className={
-                'flex w-full items-center justify-between rounded-[7px] px-3 py-3 text-left text-[13px] ' +
-                (highlighted === index ? 'bg-line text-ink' : 'text-ink-muted hover:text-ink')
+                'relative flex w-full items-center justify-between rounded-[7px] px-3 py-2.5 text-left text-[13px] transition-colors ' +
+                (highlighted === index
+                  ? 'bg-white/[0.07] text-ink'
+                  : 'text-ink-muted hover:text-ink')
               }
             >
-              <span>{item.label}</span>
-              <span className="flex items-center gap-2 text-[11px] text-ink-muted">
-                {item.kind === 'page' && item.navId === active && 'Current'}
+              <span className="truncate font-medium">{item.label}</span>
+              <span className="flex items-center gap-2 text-[10.5px] text-ink-muted">
+                {item.kind === 'page' && item.navId === active && (
+                  <span className="text-accent">Current</span>
+                )}
                 {item.badge && (
-                  <span className="rounded border border-line px-1.5 py-0.5">{item.badge}</span>
+                  <span className="rounded-[5px] border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 text-[10px]">
+                    {item.badge}
+                  </span>
                 )}
               </span>
             </button>
           ))}
         </div>
-        <div className="flex gap-4 border-t border-line bg-app/50 px-4 py-3 text-[10px] text-ink-muted">
+        <div className="flex items-center gap-4 border-t border-white/[0.06] bg-[#0B0F18]/80 px-4 py-2.5 text-[10.5px] text-ink-muted">
           <span>↑ ↓ Navigate</span>
           <span>Enter to open</span>
           <span>Esc to close</span>

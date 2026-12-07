@@ -7,7 +7,7 @@ import type {
   RoleSplit,
 } from '../services/grind.d.mts';
 import { RANK_TIERS } from '../services/grind.mjs';
-import { agentArt, rankArt, roleArt, weaponArt } from '../services/valorant-assets.mjs';
+import { agentArt, mapArt, rankArt, roleArt, weaponArt } from '../services/valorant-assets.mjs';
 import type { AssetIndex } from '../services/valorant-assets.d.mts';
 
 /** Official role icon when the asset index is loaded, original glyph otherwise. */
@@ -927,57 +927,82 @@ export function MapPoolTable({ maps, art }: { maps: MapPool[]; art: AssetIndex |
     <div className="mt-4 overflow-x-auto">
       <table className="w-full text-[12px]">
         <thead>
-          <tr className="text-left text-[10px] text-ink-muted">
-            <th className="py-2 font-medium">MAP</th>
-            <th className="font-medium">WIN RATE</th>
-            <th className="text-right font-medium">SCORE</th>
-            <th className="hidden text-right font-medium sm:table-cell">BEST AGENT</th>
+          <tr className="border-b border-white/[0.07] text-left text-[10px] uppercase tracking-[0.08em] text-ink-muted">
+            <th className="py-2 font-medium">Map</th>
+            <th className="font-medium">Win rate</th>
+            <th className="text-right font-medium">Score</th>
+            <th className="hidden text-right font-medium sm:table-cell">Best agent</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-line/50">
-          {maps.map((m) => (
-            <tr key={m.map}>
-              <td className="py-2.5 pr-3">
-                <span className="font-medium text-ink">{m.map}</span>
-                {m.map === best && best !== worst && (
-                  <span className="ml-2 rounded bg-win/15 px-1.5 py-px text-[9px] font-semibold text-win">
-                    BEST
-                  </span>
-                )}
-                {m.map === worst && best !== worst && (
-                  <span className="ml-2 rounded bg-warn/15 px-1.5 py-px text-[9px] font-semibold text-warn">
-                    FOCUS
-                  </span>
-                )}
-                <span className="block font-mono text-[10px] text-ink-muted">
-                  {m.wins}W {m.games - m.wins}L
-                </span>
-              </td>
-              <td className="w-[40%] pr-4">
-                <div className="flex items-center gap-2">
-                  <div className="grind-bar flex-1">
-                    <span
-                      style={{
-                        width: m.winRate + '%',
-                        background:
-                          m.winRate >= 50 ? 'rgb(var(--color-win))' : 'rgb(var(--color-accent))',
-                      }}
-                    />
+        <tbody className="divide-y divide-white/[0.06]">
+          {maps.map((m) => {
+            const banner = mapArt(art, m.map)?.banner;
+            return (
+              <tr key={m.map} className="transition-colors hover:bg-white/[0.025]">
+                <td className="py-2.5 pr-3">
+                  <div className="flex items-center gap-3">
+                    {banner ? (
+                      <img
+                        src={banner}
+                        alt=""
+                        draggable={false}
+                        loading="lazy"
+                        className="h-7 w-12 shrink-0 rounded border border-white/10 object-cover"
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                        }}
+                      />
+                    ) : null}
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium text-ink">{m.map}</span>
+                        {m.map === best && best !== worst && (
+                          <span className="rounded border border-win/25 bg-win/10 px-1.5 py-px text-[9px] font-semibold text-win">
+                            BEST
+                          </span>
+                        )}
+                        {m.map === worst && best !== worst && (
+                          <span className="rounded border border-warn/30 bg-warn/10 px-1.5 py-px text-[9px] font-semibold text-warn">
+                            FOCUS
+                          </span>
+                        )}
+                      </div>
+                      <span className="block font-mono text-[10px] tabular-nums text-ink-muted">
+                        {m.wins}W-{m.games - m.wins}L
+                      </span>
+                    </div>
                   </div>
-                  <span className="w-9 text-right font-mono text-[11px] text-ink">
-                    {fmt(m.winRate)}%
+                </td>
+                <td className="w-[40%] pr-4">
+                  <div className="flex items-center gap-2.5">
+                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.08]">
+                      <div
+                        className={
+                          'h-full rounded-full ' + (m.winRate >= 50 ? 'bg-win/85' : 'bg-loss/80')
+                        }
+                        style={{ width: `${Math.max(4, m.winRate)}%` }}
+                      />
+                    </div>
+                    <span
+                      className={
+                        'w-10 text-right font-mono text-[11px] font-semibold tabular-nums ' +
+                        (m.winRate >= 50 ? 'text-win' : 'text-loss')
+                      }
+                    >
+                      {fmt(m.winRate)}%
+                    </span>
+                  </div>
+                </td>
+                <td className="text-right font-mono tabular-nums text-ink">{fmt(m.score)}</td>
+                <td className="hidden text-right text-ink-muted sm:table-cell">
+                  <span className="inline-flex items-center gap-2">
+                    {m.topAgent ?? '—'}
+                    {m.topAgent && <AgentFace agent={m.topAgent} art={art} size={24} />}
                   </span>
-                </div>
-              </td>
-              <td className="text-right font-mono text-ink">{fmt(m.score)}</td>
-              <td className="hidden text-right text-ink-muted sm:table-cell">
-                <span className="inline-flex items-center gap-2">
-                  {m.topAgent ?? '—'}
-                  {m.topAgent && <AgentFace agent={m.topAgent} art={art} size={24} />}
-                </span>
-              </td>
-            </tr>
-          ))}
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

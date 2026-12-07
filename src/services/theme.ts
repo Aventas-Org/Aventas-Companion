@@ -32,21 +32,15 @@ export interface ThemeSnapshot extends ThemeSettings {
 const STORAGE_KEY = 'aventas.theme.v1';
 
 export const DEFAULT_SETTINGS: ThemeSettings = {
-  presetId: 'dark',
+  presetId: 'obsidian',
   style: 'flat',
   accentOverride: null,
 };
 
-const DARK_QUERY = '(prefers-color-scheme: dark)';
 const HEX_COLOR_RE = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
 
 function sanitizeAccentOverride(value: unknown): string | null {
   return typeof value === 'string' && HEX_COLOR_RE.test(value) ? value : null;
-}
-
-function systemPrefersDark(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return true;
-  return window.matchMedia(DARK_QUERY).matches;
 }
 
 function readSettings(): ThemeSettings {
@@ -58,12 +52,7 @@ function readSettings(): ThemeSettings {
     return {
       presetId: parsed.presetId ? getPreset(parsed.presetId).id : DEFAULT_SETTINGS.presetId,
       style:
-        parsed.style === '3d' ||
-        parsed.style === 'shine' ||
-        parsed.style === 'glass' ||
-        parsed.style === 'flat'
-          ? parsed.style
-          : DEFAULT_SETTINGS.style,
+        parsed.style === 'glass' || parsed.style === 'flat' ? parsed.style : DEFAULT_SETTINGS.style,
       accentOverride: sanitizeAccentOverride(parsed.accentOverride),
     };
   } catch {
@@ -81,20 +70,19 @@ function writeSettings(settings: ThemeSettings): void {
   }
 }
 
-function buildSnapshot(settings: ThemeSettings, prefersDark: boolean): ThemeSnapshot {
+function buildSnapshot(settings: ThemeSettings): ThemeSnapshot {
   const preset = getPreset(settings.presetId);
-  const palette = resolvePalette(preset, prefersDark);
+  const palette = resolvePalette(preset, true);
   return {
     ...settings,
     palette: settings.accentOverride ? { ...palette, accent: settings.accentOverride } : palette,
-    systemPrefersDark: prefersDark,
+    systemPrefersDark: true,
   };
 }
 
-let snapshot: ThemeSnapshot = buildSnapshot(DEFAULT_SETTINGS, systemPrefersDark());
+let snapshot: ThemeSnapshot = buildSnapshot(DEFAULT_SETTINGS);
 const listeners = new Set<() => void>();
 
-/** Writes the palette to the document as CSS variables, style and scheme. */
 /** White or near-black text on the accent, whichever reads better (WCAG contrast). */
 export function accentInk(hex: string): string {
   const [r, g, b] = hexToChannels(hex)
@@ -106,7 +94,7 @@ export function accentInk(hex: string): string {
   const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
   const onWhite = 1.05 / (lum + 0.05);
   const onDark = (lum + 0.05) / 0.06;
-  return onWhite >= onDark ? '255 255 255' : '20 26 32';
+  return onWhite >= onDark ? '255 255 255' : '9 13 20';
 }
 
 function paint(): void {
@@ -116,6 +104,7 @@ function paint(): void {
 
   root.style.setProperty('--color-app', hexToChannels(palette.app));
   root.style.setProperty('--color-panel', hexToChannels(palette.panel));
+  root.style.setProperty('--color-elevated', hexToChannels(palette.elevated));
   root.style.setProperty('--color-line', hexToChannels(palette.line));
   root.style.setProperty('--color-ink', hexToChannels(palette.ink));
   root.style.setProperty('--color-ink-muted', hexToChannels(palette.inkMuted));
@@ -125,9 +114,9 @@ function paint(): void {
 
   root.dataset.theme = snapshot.presetId;
   root.dataset.style = snapshot.style;
-  root.dataset.scheme = palette.scheme;
-  // Keeps native controls (scrollbars, checkboxes, selects) in the right family.
-  root.style.colorScheme = palette.scheme;
+  root.dataset.scheme = 'dark';
+  // Keeps native controls (scrollbars, checkboxes, selects) dark.
+  root.style.colorScheme = 'dark';
 }
 
 function emit(): void {
@@ -137,29 +126,22 @@ function emit(): void {
 
 function commit(settings: ThemeSettings): void {
   writeSettings(settings);
-  snapshot = buildSnapshot(settings, systemPrefersDark());
+  snapshot = buildSnapshot(settings);
   emit();
 }
 
-/** Applies the stored settings and starts tracking the OS colour scheme. */
+/** Applies the stored settings and keeps multiple windows in sync. */
 export function initTheme(): void {
   if (typeof window === 'undefined') return;
-  snapshot = buildSnapshot(readSettings(), systemPrefersDark());
+  snapshot = buildSnapshot(readSettings());
   paint();
-
-  const media = window.matchMedia(DARK_QUERY);
-  media.addEventListener('change', () => {
-    // Only Auto cares about the OS, but the flag is kept current either way.
-    snapshot = buildSnapshot(snapshot, media.matches);
-    emit();
-  });
 
   // The dashboard and the overlay are separate windows with separate memory:
   // re-read storage when one of them regains focus so they stay in step.
   const syncFromStorage = () => {
     const stored = readSettings();
     if (JSON.stringify(stored) === JSON.stringify(currentSettings())) return;
-    snapshot = buildSnapshot(stored, systemPrefersDark());
+    snapshot = buildSnapshot(stored);
     emit();
   };
   window.addEventListener('storage', syncFromStorage);

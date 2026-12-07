@@ -18,6 +18,7 @@ export default {
       colors: {
         app: 'rgb(var(--color-app) / <alpha-value>)',
         panel: 'rgb(var(--color-panel) / <alpha-value>)',
+        elevated: 'rgb(var(--color-elevated) / <alpha-value>)',
         line: 'rgb(var(--color-line) / <alpha-value>)',
         ink: {
           DEFAULT: 'rgb(var(--color-ink) / <alpha-value>)',
