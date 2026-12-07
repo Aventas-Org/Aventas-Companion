@@ -128,7 +128,9 @@ function OfficialBracket({ bracket }: { bracket: Bracket }) {
       <section className="space-y-4" aria-label="Official round robin fixtures">
         <div className="a-panel p-5">
           <h3 className="font-display text-[17px] font-semibold text-ink">
-            {bracket.provisional ? 'Provisional round-robin fixtures' : 'Official round-robin fixtures'}
+            {bracket.provisional
+              ? 'Provisional round-robin fixtures'
+              : 'Official round-robin fixtures'}
           </h3>
           <p className="mt-1 text-[11px] text-ink-muted">
             {bracket.provisional
