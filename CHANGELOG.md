@@ -5,6 +5,12 @@ All notable changes to **Aventas Companion** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-07
+
+### Fixed
+
+- Release packaging: the Windows installer now ships with a signed update manifest, so the in-app updater works from this version on.
+
 ## [0.2.0] - 2026-12-07
 
 ### Added
