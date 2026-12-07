@@ -206,16 +206,14 @@ export function PerformancePage() {
                   <div className="relative text-right">
                     <p
                       className={`a-number text-sm ${
-                        rate >= 55
-                          ? 'text-win'
-                          : rate >= 45
-                            ? 'text-warn'
-                            : 'text-loss'
+                        rate >= 55 ? 'text-win' : rate >= 45 ? 'text-warn' : 'text-loss'
                       }`}
                     >
                       {Math.round(rate)}%
                     </p>
-                    <p className="font-mono text-[11px] text-ink-muted">{entry.cells.length} duels</p>
+                    <p className="font-mono text-[11px] text-ink-muted">
+                      {entry.cells.length} duels
+                    </p>
                   </div>
                 </button>
               );

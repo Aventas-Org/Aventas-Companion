@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { reportUiError } from '../platform/crashReports';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -19,6 +20,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('[ErrorBoundary]', error, info.componentStack);
+    reportUiError(error, info.componentStack ?? undefined);
   }
 
   private handleReset = () => {
@@ -47,21 +49,13 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           </h1>
           <p className="mt-2.5 text-[13px] leading-6 text-ink-muted">
             This view encountered an unexpected rendering error. Your local settings and session
-            data remain intact.
+            data remain intact. A report was saved on this PC (Settings → Advanced).
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={this.handleReset}
-              className="a-button a-button-primary"
-            >
+            <button type="button" onClick={this.handleReset} className="a-button a-button-primary">
               Reset
             </button>
-            <button
-              type="button"
-              onClick={this.handleReload}
-              className="a-button"
-            >
+            <button type="button" onClick={this.handleReload} className="a-button">
               Reload view
             </button>
           </div>

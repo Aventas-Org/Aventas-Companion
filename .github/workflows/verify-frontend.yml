@@ -19,8 +19,14 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
       - run: npm test
       - run: npm run build
+      - name: UI smoke and accessibility tests
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:ui
   rust:
     # The native layer uses Win32 APIs, so it is checked on Windows.
     runs-on: windows-latest

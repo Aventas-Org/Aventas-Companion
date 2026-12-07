@@ -454,4 +454,3 @@ export function formatMetric(value: number | null, decimals = 1, suffix = ''): s
   if (value === null || !Number.isFinite(value)) return 'N/A';
   return `${value.toFixed(decimals)}${suffix}`;
 }
-

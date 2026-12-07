@@ -19,6 +19,48 @@ for source in release-assets/bundle/nsis/*.exe release-assets/bundle/msi/*.msi; 
   assets+=("$asset")
 done
 
+# Stable releases also carry the setup under a fixed name, so the website can
+# link to releases/latest/download/Aventas-Companion-Setup.exe for every version.
+if [[ $PRERELEASE != true ]]; then
+  setups=(release-assets/bundle/nsis/*-setup.exe)
+  (( ${#setups[@]} == 1 )) || fail "Expected one NSIS setup, found ${#setups[@]}."
+  cp "${setups[0]}" release-assets/Aventas-Companion-Setup.exe
+  assets+=(release-assets/Aventas-Companion-Setup.exe)
+fi
+
+# The in-app updater reads latest.json from the newest non-prerelease, so
+# publish it whenever the installer carries an updater signature.
+shopt -u failglob
+signatures=(release-assets/bundle/nsis/*.exe.sig)
+shopt -s failglob
+if (( ${#signatures[@]} == 1 )); then
+  installer=${signatures[0]%.sig}
+  installer_name=${installer##*/}
+  version=${RELEASE_TAG#v}
+  version=${version%-preview}
+  jq -n \
+    --arg version "$version" \
+    --arg notes "Aventas Companion $RELEASE_TAG" \
+    --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    --arg signature "$(cat "${signatures[0]}")" \
+    --arg url "https://github.com/$GH_REPO/releases/download/$RELEASE_TAG/${installer_name// /-}" \
+    '{version: $version, notes: $notes, pub_date: $date,
+      platforms: {"windows-x86_64": {signature: $signature, url: $url}}}' > release-assets/latest.json
+  assets+=(release-assets/latest.json)
+fi
+
+checksum_file="release-assets/SHA256SUMS.txt"
+(
+  cd release-assets
+  basenames=()
+  for asset in "${assets[@]}"; do
+    basenames+=("${asset#release-assets/}")
+  done
+  sha256sum -- "${basenames[@]}" > SHA256SUMS.txt
+)
+[[ -s $checksum_file ]] || fail "Failed to generate $checksum_file"
+assets+=("$checksum_file")
+
 if ! release=$(gh release view "$RELEASE_TAG" --json isDraft,targetCommitish,assets,url 2>/dev/null); then
   options=(--title "Aventas Companion $RELEASE_TAG" --target "$GITHUB_SHA" --generate-notes)
   if [[ $PRERELEASE == true ]]; then
