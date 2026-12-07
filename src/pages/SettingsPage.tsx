@@ -20,6 +20,7 @@ import {
   exportLocalCompanionData,
   resetAllLocalData,
 } from '../services/localData';
+import { resetProfile } from '../services/profile';
 import {
   ACCENT_OPTIONS,
   THEME_PRESETS,
@@ -245,6 +246,7 @@ export function SettingsPage() {
 
   const handleFullReset = () => {
     resetAllLocalData();
+    resetProfile();
     theme.resetTheme();
     setPrefs(DEFAULT_PREFS);
     setConfirmReset(false);
