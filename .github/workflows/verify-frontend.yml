@@ -1,4 +1,4 @@
-name: Companion frontend typecheck and build
+name: Companion verify (frontend + Rust)
 on:
   pull_request:
     branches: [main]
@@ -19,5 +19,30 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
       - run: npm test
       - run: npm run build
+      - name: UI smoke and accessibility tests
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:ui
+  rust:
+    # The native layer uses Win32 APIs, so it is checked on Windows.
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      # generate_context! needs the built frontend folder to exist.
+      - run: New-Item -ItemType Directory -Force ../dist | Out-Null
+        shell: pwsh
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked

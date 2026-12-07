@@ -2,11 +2,15 @@
 //! Session bearer tokens stay inside Rust memory. Passwords briefly pass from the
 //! React login form through native IPC, but are never persisted or logged.
 //! Website D1 owns account identity and every official match/tournament record.
+use std::path::PathBuf;
 use std::sync::Mutex;
 use serde_json::{json, Value};
 use tauri::State;
 
+use crate::cache;
+
 const API_ORIGIN: &str = "https://aventasgaming.com";
+const CONNECT_ERROR: &str = "Could not connect to Aventas.";
 const MAX_RESPONSE: usize = 2 * 1024 * 1024;
 
 /// Tauri capabilities protect plugin commands, but app-defined commands must
@@ -22,6 +26,8 @@ pub fn require_main_window(window: &tauri::WebviewWindow) -> Result<(), String> 
 struct AuthStore {
     bearer: Option<String>,
     epoch: u64,
+    /// Browser sign-in in progress: (state, verifier, epoch).
+    browser: Option<(String, String, u64)>,
 }
 
 impl AuthStore {
@@ -38,6 +44,7 @@ impl AuthStore {
 
     fn logout(&mut self) -> Option<String> {
         self.next_attempt();
+        self.browser = None;
         self.bearer.take()
     }
 }
@@ -45,6 +52,9 @@ impl AuthStore {
 pub struct ApiState {
     client: reqwest::Client,
     auth: Mutex<AuthStore>,
+    /// Signed-in account id, used to pick this player's offline cache folder.
+    account_id: Mutex<Option<String>>,
+    cache_root: Mutex<Option<PathBuf>>,
 }
 
 impl ApiState {
@@ -55,7 +65,27 @@ impl ApiState {
             .redirect(reqwest::redirect::Policy::none())
             .build()
             .expect("could not initialize HTTPS client");
-        Self { client, auth: Mutex::new(AuthStore::default()) }
+        Self {
+            client,
+            auth: Mutex::new(AuthStore::default()),
+            account_id: Mutex::new(None),
+            cache_root: Mutex::new(None),
+        }
+    }
+
+    pub fn set_cache_root(&self, root: PathBuf) {
+        if let Ok(mut slot) = self.cache_root.lock() { *slot = Some(root); }
+    }
+
+    fn remember_account(&self, account: &Value) {
+        let id = account.get("id").and_then(Value::as_str).map(str::to_owned);
+        if let Ok(mut slot) = self.account_id.lock() { *slot = id; }
+    }
+
+    fn cache_folder(&self) -> Option<PathBuf> {
+        let root = self.cache_root.lock().ok()?.clone()?;
+        let id = self.account_id.lock().ok()?.clone()?;
+        cache::account_folder(&root, &id)
     }
 
     fn token(&self) -> Result<String, String> {
@@ -100,7 +130,7 @@ pub async fn desktop_login(
         .map_err(|_| "Session unavailable".to_owned())?.next_attempt();
     let response = state.client.post(format!("{API_ORIGIN}/api/auth/login"))
         .json(&json!({ "email": email, "password": password }))
-        .send().await.map_err(|_| "Could not connect to Aventas.".to_owned())?;
+        .send().await.map_err(|_| CONNECT_ERROR.to_owned())?;
     let mut data = read_json(response).await?;
     let bearer = data.get("token").and_then(Value::as_str)
         .filter(|s| s.len() >= 32 && s.len() <= 512)
@@ -115,6 +145,8 @@ pub async fn desktop_login(
     if !auth.finish_login(request_epoch, bearer) {
         return Err("This sign-in attempt was superseded.".into());
     }
+    drop(auth);
+    state.remember_account(&account);
     // Only the account summary enters the webview; never send back the bearer.
     Ok(account)
 }
@@ -123,7 +155,7 @@ async fn authorized_get(state: &ApiState, endpoint: &str) -> Result<Value, Strin
     let bearer = state.token()?;
     let response = state.client.get(format!("{API_ORIGIN}{endpoint}"))
         .bearer_auth(&bearer)
-        .send().await.map_err(|_| "Could not connect to Aventas.".to_owned())?;
+        .send().await.map_err(|_| CONNECT_ERROR.to_owned())?;
     let unauthorized = response.status() == reqwest::StatusCode::UNAUTHORIZED;
     if unauthorized {
         // Revoked/expired session is not reused for another request.
@@ -146,7 +178,9 @@ async fn authorized_get(state: &ApiState, endpoint: &str) -> Result<Value, Strin
 pub async fn desktop_account(state: State<'_, ApiState>, window: tauri::WebviewWindow) -> Result<Value, String> {
     require_main_window(&window)?;
     let response = authorized_get(&state, "/api/me").await?;
-    response.get("account").cloned().ok_or_else(|| "Account data unavailable.".into())
+    let account = response.get("account").cloned().ok_or_else(|| "Account data unavailable.".to_owned())?;
+    state.remember_account(&account);
+    Ok(account)
 }
 
 /// Only reviewed, user-scoped endpoints are reachable with the current session.
@@ -170,7 +204,100 @@ pub async fn desktop_companion_data(
         "analytics" => "/api/companion/analytics",
         _ => return Err("Unsupported Companion endpoint.".into()),
     };
-    authorized_get(&state, path).await
+    match authorized_get(&state, path).await {
+        Ok(data) => {
+            if let Some(folder) = state.cache_folder() {
+                let _ = cache::write(&folder, &endpoint, &data);
+            }
+            Ok(data)
+        }
+        // Network down: show the last synced copy instead of an empty page.
+        Err(error) if error == CONNECT_ERROR => state.cache_folder()
+            .and_then(|folder| cache::read(&folder, &endpoint))
+            .ok_or(error),
+        Err(error) => Err(error),
+    }
+}
+
+fn random_hex(bytes: usize) -> Result<String, String> {
+    let mut buffer = vec![0u8; bytes];
+    getrandom::fill(&mut buffer).map_err(|_| "Could not start sign-in.".to_owned())?;
+    Ok(buffer.iter().map(|b| format!("{b:02x}")).collect())
+}
+
+fn sha256_hex(value: &str) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(value.as_bytes()).iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Parses `aventas://auth?code=..&state=..`; anything else is ignored.
+pub fn parse_auth_link(link: &str) -> Option<(String, String)> {
+    let url = url::Url::parse(link).ok()?;
+    if url.scheme() != "aventas" || url.host_str() != Some("auth") { return None; }
+    let mut code = None;
+    let mut state = None;
+    for (key, value) in url.query_pairs() {
+        match key.as_ref() {
+            "code" => code = Some(value.into_owned()),
+            "state" => state = Some(value.into_owned()),
+            _ => {}
+        }
+    }
+    let code = code.filter(|c| c.len() == 64 && c.bytes().all(|b| b.is_ascii_hexdigit()))?;
+    Some((code, state?))
+}
+
+/// Opens the website so the player can approve this app in their browser,
+/// where Turnstile and two-step verification already work.
+#[tauri::command]
+pub fn desktop_browser_login_start(
+    app: tauri::AppHandle,
+    state: State<'_, ApiState>,
+    window: tauri::WebviewWindow,
+) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    require_main_window(&window)?;
+    let verifier = random_hex(32)?;
+    let link_state = random_hex(16)?;
+    let challenge = sha256_hex(&verifier);
+    {
+        let mut auth = state.auth.lock().map_err(|_| "Session unavailable".to_owned())?;
+        let epoch = auth.next_attempt();
+        auth.browser = Some((link_state.clone(), verifier, epoch));
+    }
+    app.opener()
+        .open_url(format!("{API_ORIGIN}/desktop-link?challenge={challenge}&state={link_state}"), None::<&str>)
+        .map_err(|_| "Could not open your browser.".to_owned())
+}
+
+/// Finishes browser sign-in when Windows hands the aventas:// link back.
+pub async fn complete_browser_login(state: &ApiState, link: &str) -> Result<Value, String> {
+    let (code, link_state) = parse_auth_link(link).ok_or_else(|| "Not a sign-in link.".to_owned())?;
+    let (verifier, epoch) = {
+        let mut auth = state.auth.lock().map_err(|_| "Session unavailable".to_owned())?;
+        match auth.browser.take() {
+            Some((expected, verifier, epoch)) if expected == link_state => (verifier, epoch),
+            other => {
+                auth.browser = other;
+                return Err("This sign-in link was not started from this app.".into());
+            }
+        }
+    };
+    let response = state.client.post(format!("{API_ORIGIN}/api/auth/desktop/exchange"))
+        .json(&json!({ "code": code, "verifier": verifier }))
+        .send().await.map_err(|_| CONNECT_ERROR.to_owned())?;
+    let data = read_json(response).await?;
+    let bearer = data.get("token").and_then(Value::as_str)
+        .filter(|s| s.len() >= 32 && s.len() <= 512)
+        .ok_or_else(|| "Aventas did not return a valid session.".to_owned())?
+        .to_owned();
+    if !state.auth.lock().map_err(|_| "Session unavailable".to_owned())?.finish_login(epoch, bearer) {
+        return Err("This sign-in attempt was superseded.".into());
+    }
+    let me = authorized_get(state, "/api/me").await?;
+    let account = me.get("account").cloned().ok_or_else(|| "Account data unavailable.".to_owned())?;
+    state.remember_account(&account);
+    Ok(account)
 }
 
 #[tauri::command]
@@ -178,6 +305,8 @@ pub async fn desktop_logout(state: State<'_, ApiState>, window: tauri::WebviewWi
     require_main_window(&window)?;
     // Fail closed locally even if website network logout cannot be delivered.
     let token = state.auth.lock().map_err(|_| "Session unavailable".to_owned())?.logout();
+    if let Some(folder) = state.cache_folder() { cache::clear(&folder); }
+    if let Ok(mut slot) = state.account_id.lock() { *slot = None; }
     if let Some(bearer) = token {
         let _ = state.client.post(format!("{API_ORIGIN}/api/auth/logout"))
             .bearer_auth(bearer).send().await;
@@ -271,9 +400,23 @@ mod tests {
         assert_eq!(super::API_ORIGIN, "https://aventasgaming.com");
     }
 
+    const _: () = assert!(super::MAX_RESPONSE <= 2 * 1024 * 1024);
+
     #[test]
-    fn response_size_is_bounded() {
-        assert!(super::MAX_RESPONSE <= 2 * 1024 * 1024);
+    fn parses_only_well_formed_sign_in_links() {
+        let code = "a".repeat(64);
+        assert_eq!(
+            super::parse_auth_link(&format!("aventas://auth?code={code}&state=abc")),
+            Some((code.clone(), "abc".to_owned())),
+        );
+        assert_eq!(super::parse_auth_link(&format!("aventas://other?code={code}&state=abc")), None);
+        assert_eq!(super::parse_auth_link("aventas://auth?code=short&state=abc"), None);
+        assert_eq!(super::parse_auth_link(&format!("https://auth?code={code}&state=abc")), None);
+    }
+
+    #[test]
+    fn challenge_is_sha256_hex() {
+        assert_eq!(super::sha256_hex("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
     }
 
     #[test]

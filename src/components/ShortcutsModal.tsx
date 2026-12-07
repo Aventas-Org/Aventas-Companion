@@ -51,7 +51,7 @@ export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#020508]/75 px-4 backdrop-blur-[7px]"
-      onMouseDown={event => {
+      onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
@@ -83,14 +83,14 @@ export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
         </div>
 
         <ul className="divide-y divide-line/60 px-5 py-2">
-          {SHORTCUTS.map(shortcut => (
+          {SHORTCUTS.map((shortcut) => (
             <li
               key={shortcut.description}
               className="flex items-center justify-between gap-4 py-3 text-[13px]"
             >
               <span className="text-ink-muted">{shortcut.description}</span>
               <span className="flex shrink-0 items-center gap-1.5">
-                {shortcut.keys.map(key => (
+                {shortcut.keys.map((key) => (
                   <kbd
                     key={key}
                     className="rounded border border-line bg-app/70 px-2 py-0.5 font-mono text-[11px] text-ink"
@@ -104,7 +104,11 @@ export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
         </ul>
 
         <div className="border-t border-line bg-app/50 px-5 py-3 text-[11px] text-ink-muted">
-          Press <kbd className="rounded border border-line px-1.5 py-0.5 font-mono text-[10px] text-ink">Esc</kbd> or click outside to close.
+          Press{' '}
+          <kbd className="rounded border border-line px-1.5 py-0.5 font-mono text-[10px] text-ink">
+            Esc
+          </kbd>{' '}
+          or click outside to close.
         </div>
       </section>
     </div>
