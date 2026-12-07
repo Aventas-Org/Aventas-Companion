@@ -343,7 +343,6 @@ export function MatchHistory({
                     <button
                       type="button"
                       onClick={() => onOpen(m.id)}
-                      aria-label={`Review ${m.agent ?? 'match'} on ${m.map ?? 'unknown map'}`}
                       className={
                         'tr-match a-press ' +
                         (win ? 'is-win' : m.result === 'draw' ? 'is-draw' : 'is-loss')

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import type { ComponentType } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { CommandPalette } from './components/CommandPalette';
@@ -6,26 +6,50 @@ import { OfflineBanner } from './components/OfflineBanner';
 import { ShortcutsModal } from './components/ShortcutsModal';
 import { useValorantStatus } from './hooks/useValorantStatus';
 import { OverviewPage } from './pages/OverviewPage';
-import { LiveTrackerPage } from './pages/LiveTrackerPage';
-import { PlayerDirectoryPage } from './pages/PlayerDirectoryPage';
 import { AccountProvider, useAventasAccount } from './platform/AccountContext';
-import { ProfilePage } from './pages/ProfilePage';
-import { MatchHistoryPage } from './pages/MatchHistoryPage';
-import { TournamentsPage } from './pages/TournamentsPage';
-import { GamingUtilitiesPage } from './pages/GamingUtilitiesPage';
-import { StatisticsPage } from './pages/StatisticsPage';
-import { PerformancePage } from './pages/PerformancePage';
-import { BenchmarkPage } from './pages/BenchmarkPage';
-import { InsightsPage } from './pages/InsightsPage';
-import { GrindPage } from './pages/GrindPage';
-import { CodexPage } from './pages/CodexPage';
-import { SettingsPage } from './pages/SettingsPage';
 import { LiveStrip, useLiveGame } from './platform/LiveGame';
 import { applyCloseToTray, storedPref } from './platform/desktopPrefs';
 import { NAV_ITEMS, type NavId } from './components/nav';
 import { Onboarding, needsOnboarding } from './platform/Onboarding';
 import { UpdateBar, UpdaterProvider } from './platform/updates';
 import './App.css';
+
+// Pages load on first visit; Overview ships with the shell.
+const LiveTrackerPage = lazy(() =>
+  import('./pages/LiveTrackerPage').then((m) => ({ default: m.LiveTrackerPage })),
+);
+const PlayerDirectoryPage = lazy(() =>
+  import('./pages/PlayerDirectoryPage').then((m) => ({ default: m.PlayerDirectoryPage })),
+);
+const ProfilePage = lazy(() =>
+  import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage })),
+);
+const MatchHistoryPage = lazy(() =>
+  import('./pages/MatchHistoryPage').then((m) => ({ default: m.MatchHistoryPage })),
+);
+const TournamentsPage = lazy(() =>
+  import('./pages/TournamentsPage').then((m) => ({ default: m.TournamentsPage })),
+);
+const GamingUtilitiesPage = lazy(() =>
+  import('./pages/GamingUtilitiesPage').then((m) => ({ default: m.GamingUtilitiesPage })),
+);
+const StatisticsPage = lazy(() =>
+  import('./pages/StatisticsPage').then((m) => ({ default: m.StatisticsPage })),
+);
+const PerformancePage = lazy(() =>
+  import('./pages/PerformancePage').then((m) => ({ default: m.PerformancePage })),
+);
+const BenchmarkPage = lazy(() =>
+  import('./pages/BenchmarkPage').then((m) => ({ default: m.BenchmarkPage })),
+);
+const InsightsPage = lazy(() =>
+  import('./pages/InsightsPage').then((m) => ({ default: m.InsightsPage })),
+);
+const GrindPage = lazy(() => import('./pages/GrindPage').then((m) => ({ default: m.GrindPage })));
+const CodexPage = lazy(() => import('./pages/CodexPage').then((m) => ({ default: m.CodexPage })));
+const SettingsPage = lazy(() =>
+  import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
+);
 
 type PageProps = {
   onNavigate?: (id: NavId) => void;
@@ -161,7 +185,6 @@ function Workbench() {
               onClick={() => setSearchOpen(true)}
               className="a-button !px-3 !py-1.5"
               title="Find a page (Ctrl+K)"
-              aria-label="Find a page"
             >
               <svg
                 width="15"
@@ -175,8 +198,11 @@ function Workbench() {
                 <circle cx="10.8" cy="10.8" r="6.5" />
                 <path d="m16 16 5 5" />
               </svg>
-              <span className="hidden sm:inline">Quick jump</span>
-              <kbd className="ml-1 hidden font-mono text-[10px] text-ink-muted lg:inline">
+              <span className="sr-only sm:not-sr-only sm:inline">Quick jump</span>
+              <kbd
+                aria-hidden="true"
+                className="ml-1 hidden font-mono text-[10px] text-ink-muted lg:inline"
+              >
                 Ctrl K
               </kbd>
             </button>
@@ -187,14 +213,17 @@ function Workbench() {
         <main
           key={active}
           className="app-main min-w-0 flex-1 overflow-y-auto"
+          tabIndex={0}
           aria-label={item.label}
         >
           <div className="app-main-inner a-view-in">
-            <Page
-              onNavigate={setActive}
-              valorantStatus={valorantStatus}
-              sessionSeconds={sessionSeconds}
-            />
+            <Suspense fallback={<p className="px-1 py-8 text-[13px] text-ink-muted">Loading…</p>}>
+              <Page
+                onNavigate={setActive}
+                valorantStatus={valorantStatus}
+                sessionSeconds={sessionSeconds}
+              />
+            </Suspense>
           </div>
         </main>
       </div>

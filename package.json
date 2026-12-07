@@ -1,6 +1,6 @@
 {
   "name": "aventascompanion",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Aventas Desktop Companion - Windows desktop application",
   "author": "Flanxiyum001 <pourushnair6@gmail.com>",
@@ -21,7 +21,8 @@
     "lint:fix": "eslint . --ext ts,tsx --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "test:ui": "node --test --test-concurrency=1 e2e/*.test.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.12.2",
@@ -33,6 +34,7 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@tauri-apps/cli": "^2.12.1",
     "@types/react": "^18.3.31",
     "@types/react-dom": "^18.3.7",
@@ -41,6 +43,7 @@
     "eslint": "^8.57.1",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^4.6.2",
+    "playwright": "^1.63.0",
     "postcss": "^8.5.29",
     "prettier": "^3.9.9",
     "tailwindcss": "^3.4.19",

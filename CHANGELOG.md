@@ -5,6 +5,29 @@ All notable changes to **Aventas Companion** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-07
+
+### Added
+
+- **Live match bar**: map, mode and score in the top bar while you play, read from the Riot Client on your PC (your own presence only).
+- **Auto-sync after matches**: stats refresh on their own when a match ends, with an optional Windows notification.
+- **Browser sign-in**: approve the app on aventasgaming.com instead of typing a password into it.
+- **Offline mode**: your last synced stats stay readable without a connection.
+- **Tray, start with Windows, single instance**: closing sends the app to the tray; a second launch focuses the running one.
+- **Automatic updates**: signed updates from GitHub Releases, checked at start and every six hours.
+- **Crash reports**: saved on your PC only, in Settings → Advanced, with copy and clear.
+- **First-run setup**: account, startup and notification choices in three short steps.
+
+### Changed
+
+- Pages and the overlay load on demand; start-up JavaScript dropped from 338 kB to about 76 kB.
+- Accessibility: readable text on accent buttons for every accent colour, contrast fixes, screen-reader names that match visible labels, keyboard scrolling.
+
+### Developer
+
+- Rust clippy and tests run in CI on Windows; a Playwright smoke and axe accessibility suite covers every page.
+- Release workflow builds signed update packages and `latest.json`, and supports Azure Trusted Signing.
+
 ## [0.1.0-preview] - 2026-12-06
 
 ### Added

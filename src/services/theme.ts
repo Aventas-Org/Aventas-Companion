@@ -95,6 +95,20 @@ let snapshot: ThemeSnapshot = buildSnapshot(DEFAULT_SETTINGS, systemPrefersDark(
 const listeners = new Set<() => void>();
 
 /** Writes the palette to the document as CSS variables, style and scheme. */
+/** White or near-black text on the accent, whichever reads better (WCAG contrast). */
+export function accentInk(hex: string): string {
+  const [r, g, b] = hexToChannels(hex)
+    .split(' ')
+    .map((v) => {
+      const c = Number(v) / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const onWhite = 1.05 / (lum + 0.05);
+  const onDark = (lum + 0.05) / 0.06;
+  return onWhite >= onDark ? '255 255 255' : '20 26 32';
+}
+
 function paint(): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
@@ -106,6 +120,7 @@ function paint(): void {
   root.style.setProperty('--color-ink', hexToChannels(palette.ink));
   root.style.setProperty('--color-ink-muted', hexToChannels(palette.inkMuted));
   root.style.setProperty('--color-accent', hexToChannels(palette.accent));
+  root.style.setProperty('--color-accent-ink', accentInk(palette.accent));
   root.style.setProperty('--app-background', palette.background);
 
   root.dataset.theme = snapshot.presetId;

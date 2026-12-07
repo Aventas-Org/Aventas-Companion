@@ -75,7 +75,6 @@ function NavButton({
       onClick={() => onNavigate(id)}
       disabled={!item.enabled}
       title={item.label}
-      aria-label={item.label}
       aria-current={active ? 'page' : undefined}
       className={[
         'group relative flex min-h-[39px] w-full items-center gap-3 rounded-[7px] px-2.5 text-left text-[12px] font-medium',
@@ -95,9 +94,12 @@ function NavButton({
         width={17}
         height={17}
       />
-      <span className="hidden truncate xl:block">{label}</span>
+      <span className="sr-only xl:not-sr-only xl:block xl:truncate">{label}</span>
       {id === 'live' && (
-        <span className="ml-auto hidden rounded bg-line/80 px-1.5 py-0.5 text-[9px] text-ink-muted xl:inline">
+        <span
+          aria-hidden="true"
+          className="ml-auto hidden rounded bg-line/80 px-1.5 py-0.5 text-[9px] text-ink-muted xl:inline"
+        >
           BETA
         </span>
       )}
@@ -147,7 +149,7 @@ export function Sidebar({ active, onNavigate }: SidebarProps) {
       <nav className="flex flex-col gap-6" aria-label="Companion sections">
         {groups.map((group) => (
           <div key={group.label}>
-            <p className="mb-2 hidden px-3 text-[10px] font-semibold text-ink-muted/70 xl:block">
+            <p className="mb-2 hidden px-3 text-[10px] font-semibold text-ink-muted xl:block">
               {group.label}
             </p>
             <div className="flex flex-col gap-1">
@@ -207,11 +209,11 @@ export function Sidebar({ active, onNavigate }: SidebarProps) {
           onClick={() => onNavigate(account ? 'live' : 'profile')}
           className="group flex w-full items-center gap-2 rounded-[8px] bg-app/70 p-2 text-left hover:bg-line/50 xl:p-3"
           title={accountLabel}
-          aria-label={accountLabel}
         >
           <span className="flex size-8 shrink-0 items-center justify-center rounded-[6px] border border-line bg-panel font-display text-[13px] font-semibold text-ink">
-            {(account?.name || guestName).slice(0, 1).toUpperCase()}
+            <span aria-hidden="true">{(account?.name || guestName).slice(0, 1).toUpperCase()}</span>
           </span>
+          <span className="sr-only xl:hidden">{accountLabel}</span>
           <span className="hidden min-w-0 flex-1 xl:block">
             <span className="block truncate text-[11px] font-medium text-ink">
               {account?.name || guestName}
