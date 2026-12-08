@@ -1,5 +1,7 @@
 import type {
+  AgentRole,
   AnalysisMatch,
+  AnalysisSession,
   BuyType,
   ClutchType,
   FirstDuelEvent,
@@ -11,6 +13,7 @@ import type {
   SiteId,
   UtilityEvent,
 } from '../types/analysis';
+import type { Match, MatchRoundEvent, MatchScoreboardRow } from '../types/match';
 import type { RiotKill, RiotMatchResponse, RiotRoundResult } from '../types/riot';
 import { getMapLayout } from './mapLayouts';
 
@@ -473,3 +476,273 @@ export function mapRiotMatches(
 
 /** The world-space bounds type is exported for callers building option objects. */
 export type { WorldBounds as RiotWorldBounds };
+
+/* ───────────────────────── Companion Live Payload Mapper ───────────────────────── */
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+const finiteNum = (v: unknown): number | undefined =>
+  typeof v === 'number' && Number.isFinite(v) ? v : undefined;
+
+const nonEmptyStr = (v: unknown): string | undefined =>
+  typeof v === 'string' && v.trim() ? v.trim() : undefined;
+
+function toIsoDate(raw: Record<string, unknown>): string {
+  const iso = nonEmptyStr(raw.date);
+  if (iso && Number.isFinite(new Date(iso).getTime())) {
+    return new Date(iso).toISOString();
+  }
+  const ms = finiteNum(raw.playedAt) ?? finiteNum(raw.gameStartMillis);
+  if (ms !== undefined) {
+    const normalizedMs = ms > 0 && ms < 1e12 ? ms * 1000 : ms;
+    const d = new Date(normalizedMs);
+    if (Number.isFinite(d.getTime())) return d.toISOString();
+  }
+  return new Date(0).toISOString();
+}
+
+function mapScoreboardRows(raw: unknown): MatchScoreboardRow[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) return undefined;
+  const rows: MatchScoreboardRow[] = [];
+  for (const item of raw) {
+    if (!isRecord(item)) continue;
+    const name = nonEmptyStr(item.name) ?? nonEmptyStr(item.riotId);
+    if (!name) continue;
+    const teamRaw = nonEmptyStr(item.team)?.toLowerCase();
+    const team: 'ally' | 'enemy' = teamRaw === 'enemy' ? 'enemy' : 'ally';
+    rows.push({
+      name,
+      team,
+      agent: nonEmptyStr(item.agent) ?? 'Unknown',
+      rank: nonEmptyStr(item.rank) ?? 'Unranked',
+      acs: finiteNum(item.acs) ?? 0,
+      kills: finiteNum(item.kills) ?? 0,
+      deaths: finiteNum(item.deaths) ?? 0,
+      assists: finiteNum(item.assists) ?? 0,
+      firstBloods: finiteNum(item.firstBloods) ?? 0,
+      plants: finiteNum(item.plants) ?? 0,
+      defuses: finiteNum(item.defuses) ?? 0,
+      ...(item.isSelf === true ? { isSelf: true } : {}),
+    });
+  }
+  return rows.length > 0 ? rows : undefined;
+}
+
+function mapRoundEvents(raw: unknown): MatchRoundEvent[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) return undefined;
+  const events: MatchRoundEvent[] = [];
+  for (const item of raw) {
+    if (!isRecord(item)) continue;
+    const round = finiteNum(item.round);
+    if (round === undefined) continue;
+    const outcomeRaw = nonEmptyStr(item.outcome)?.toLowerCase();
+    const outcome = outcomeRaw === 'win' ? 'win' : 'loss';
+    const buyRaw = nonEmptyStr(item.buyType)?.toLowerCase();
+    const buyType = buyRaw === 'eco' || buyRaw === 'force' || buyRaw === 'bonus' ? buyRaw : 'full';
+    events.push({
+      round,
+      outcome,
+      buyType,
+      kills: finiteNum(item.kills) ?? 0,
+      ...(item.clutch === true ? { clutch: true } : {}),
+    });
+  }
+  return events.length > 0 ? events : undefined;
+}
+
+/**
+ * Converts a live `desktop_companion_data` (`{ endpoint: 'matches' }`) payload
+ * into normalized `Match[]`, sorted newest-first. Never throws on partial or
+ * empty payloads.
+ */
+export function mapCompanionToMatches(payload: unknown): Match[] {
+  let rawList: unknown[] = [];
+  if (Array.isArray(payload)) {
+    rawList = payload;
+  } else if (isRecord(payload)) {
+    if (Array.isArray(payload.matches)) {
+      rawList = payload.matches;
+    } else if (isRecord(payload.data) && Array.isArray(payload.data.matches)) {
+      rawList = payload.data.matches;
+    }
+  }
+
+  const matches: Match[] = [];
+  rawList.forEach((item, index) => {
+    if (!isRecord(item)) return;
+    const id = nonEmptyStr(item.id) ?? nonEmptyStr(item.matchId) ?? `live-${index + 1}`;
+    const resultRaw = (nonEmptyStr(item.result) ?? nonEmptyStr(item.outcome) ?? '').toLowerCase();
+    const result =
+      resultRaw === 'victory' || resultRaw === 'win' || item.won === true ? 'victory' : 'defeat';
+
+    const rw = finiteNum(item.roundsWon);
+    const rl = finiteNum(item.roundsLost);
+    const score =
+      nonEmptyStr(item.score) ?? (rw !== undefined && rl !== undefined ? `${rw} - ${rl}` : '0 - 0');
+
+    const mapRaw = nonEmptyStr(item.map);
+    const mapIdRaw = nonEmptyStr(item.mapId);
+    const map = mapRaw ?? (mapIdRaw ? mapNameFromMapId(mapIdRaw) : 'Unknown');
+
+    const kills = Math.max(0, Math.round(finiteNum(item.kills) ?? 0));
+    const deaths = Math.max(0, Math.round(finiteNum(item.deaths) ?? 0));
+    const assists = Math.max(0, Math.round(finiteNum(item.assists) ?? 0));
+
+    const acs = finiteNum(item.acs);
+    const agent = nonEmptyStr(item.agent);
+    const mode = nonEmptyStr(item.mode) ?? nonEmptyStr(item.queue) ?? nonEmptyStr(item.queueId);
+    const durationMinutes =
+      finiteNum(item.durationMinutes) ??
+      (finiteNum(item.gameLengthMillis) !== undefined
+        ? Math.round((item.gameLengthMillis as number) / 60_000)
+        : undefined);
+    const headshotPercent = finiteNum(item.headshotPercent);
+    const bodyshotPercent = finiteNum(item.bodyshotPercent);
+    const legshotPercent = finiteNum(item.legshotPercent);
+    const rrChange = finiteNum(item.rrChange) ?? finiteNum(item.rrDelta);
+    const act = nonEmptyStr(item.act) ?? nonEmptyStr(item.season);
+    const rank = nonEmptyStr(item.rank) ?? nonEmptyStr(item.tier);
+    const topWeapon = nonEmptyStr(item.topWeapon);
+    const scoreboard = mapScoreboardRows(item.scoreboard);
+    const roundEvents = mapRoundEvents(item.roundEvents);
+    const partyMembers = Array.isArray(item.partyMembers)
+      ? item.partyMembers
+          .filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
+          .map((p) => p.trim())
+      : undefined;
+
+    const match: Match = {
+      id,
+      result,
+      score,
+      map,
+      date: toIsoDate(item),
+      kills,
+      deaths,
+      assists,
+      ...(acs !== undefined ? { acs } : {}),
+      ...(agent !== undefined ? { agent } : {}),
+      ...(mode !== undefined ? { mode } : {}),
+      ...(durationMinutes !== undefined ? { durationMinutes } : {}),
+      ...(headshotPercent !== undefined ? { headshotPercent } : {}),
+      ...(bodyshotPercent !== undefined ? { bodyshotPercent } : {}),
+      ...(legshotPercent !== undefined ? { legshotPercent } : {}),
+      ...(rrChange !== undefined ? { rrChange } : {}),
+      ...(act !== undefined ? { act } : {}),
+      ...(rank !== undefined ? { rank } : {}),
+      ...(topWeapon !== undefined ? { topWeapon } : {}),
+      ...(roundEvents !== undefined ? { roundEvents } : {}),
+      ...(scoreboard !== undefined ? { scoreboard } : {}),
+      ...(partyMembers !== undefined && partyMembers.length > 0 ? { partyMembers } : {}),
+    };
+    matches.push(match);
+  });
+
+  matches.sort((a, b) => {
+    const ta = new Date(a.date).getTime();
+    const tb = new Date(b.date).getTime();
+    return (Number.isFinite(tb) ? tb : 0) - (Number.isFinite(ta) ? ta : 0);
+  });
+
+  return matches;
+}
+
+/**
+ * Converts a live `desktop_companion_data` payload (and optional profile) into
+ * an `AnalysisSession` for `useAnalysis()`. Returns `null` when no live matches
+ * are present so callers can fall back to `getDemoSession()`.
+ */
+export function mapCompanionToSession(payload: unknown, profile?: unknown): AnalysisSession | null {
+  const matches = mapCompanionToMatches(payload);
+  if (matches.length === 0) return null;
+
+  const profileRec = isRecord(profile) ? profile : {};
+  const playerRec = isRecord(profileRec.player) ? profileRec.player : profileRec;
+  const riotId =
+    nonEmptyStr(playerRec.riotId) ??
+    (nonEmptyStr(playerRec.gameName) && nonEmptyStr(playerRec.tagLine)
+      ? `${nonEmptyStr(playerRec.gameName)}#${nonEmptyStr(playerRec.tagLine)}`
+      : 'Live Player');
+  const currentRank =
+    nonEmptyStr(playerRec.currentRank) ?? nonEmptyStr(matches[0]?.rank) ?? 'Unranked';
+  const targetRank = nonEmptyStr(playerRec.targetRank) ?? currentRank;
+
+  const analysisMatches: AnalysisMatch[] = matches.map((m) => {
+    const [rw, rl] = m.score.split('-').map((s) => Number(s.trim()));
+    const totalRounds =
+      m.roundEvents?.length ?? (Number.isFinite(rw) && Number.isFinite(rl) ? rw + rl : 0);
+    return {
+      id: m.id,
+      map: m.map,
+      date: m.date,
+      result: m.result === 'victory' ? 'win' : 'loss',
+      score: m.score,
+      rounds: totalRounds,
+      ...(m.agent ? { agent: m.agent } : {}),
+    };
+  });
+
+  const rounds: RoundEvent[] = [];
+  for (const m of matches) {
+    for (const ev of m.roundEvents ?? []) {
+      rounds.push({
+        matchId: m.id,
+        round: ev.round,
+        map: m.map,
+        side: ev.round <= 12 ? 'attack' : 'defense',
+        site: 'Mid',
+        buyType: ev.buyType === 'bonus' ? 'half' : ev.buyType,
+        spend: ev.buyType === 'eco' ? 1400 : ev.buyType === 'force' ? 2500 : 4100,
+        result: ev.outcome,
+        ...(ev.clutch ? { clutch: { type: '1v1', won: ev.outcome === 'win' } } : {}),
+      });
+    }
+  }
+
+  let kills = 0;
+  let deaths = 0;
+  let acsSum = 0;
+  let acsCount = 0;
+  let hsSum = 0;
+  let hsCount = 0;
+  const agentCounts = new Map<string, number>();
+
+  for (const m of matches) {
+    kills += m.kills;
+    deaths += m.deaths;
+    if (m.acs !== undefined) {
+      acsSum += m.acs;
+      acsCount += 1;
+    }
+    if (m.headshotPercent !== undefined) {
+      hsSum += m.headshotPercent;
+      hsCount += 1;
+    }
+    if (m.agent) {
+      agentCounts.set(m.agent, (agentCounts.get(m.agent) ?? 0) + 1);
+    }
+  }
+
+  const mainAgent = Array.from(agentCounts.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'Jett';
+  const mainRole: AgentRole = 'Duelist';
+
+  return {
+    player: {
+      riotId,
+      currentRank,
+      targetRank,
+      mainRole,
+      mainAgent,
+    },
+    matches: analysisMatches,
+    rounds,
+    aimProfile: {
+      headshotPercent: hsCount > 0 ? Number((hsSum / hsCount).toFixed(1)) : 0,
+      acs: acsCount > 0 ? Math.round(acsSum / acsCount) : 0,
+      kastPercent: 70,
+      kdRatio: deaths > 0 ? Number((kills / deaths).toFixed(2)) : kills,
+    },
+    rolePerformance: [],
+  };
+}

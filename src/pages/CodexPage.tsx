@@ -4,6 +4,15 @@ import type { AgentArt, AssetIndex, MapArt, WeaponArt } from '../services/valora
 import { rankArt } from '../services/valorant-assets.mjs';
 import { RANK_TIERS, ROLES } from '../services/grind.mjs';
 import { getLayoutMaps, getMapLayout } from '../services/mapLayouts';
+import {
+  LINEUP_AGENTS,
+  addCustomLineup,
+  deleteCustomLineup,
+  getLineupsForMap,
+  loadCustomLineups,
+  type LineupAgent,
+  type LineupEntry,
+} from '../services/lineups';
 import { AgentFace, RankBadge, RankEmblem, RoleMark } from '../components/ValorantGrind';
 import { MapHeatmap } from '../components/MapHeatmap';
 import {
@@ -511,6 +520,390 @@ function AgentsTab({ assets }: { assets: AssetIndex | null }) {
   );
 }
 
+function MapLineupsSection({
+  mapName,
+  assets,
+  callouts,
+}: {
+  mapName: string;
+  assets: AssetIndex | null;
+  callouts: Array<{ region: string; superRegion: string }>;
+}) {
+  const [customLineups, setCustomLineups] = useState<LineupEntry[]>(() => loadCustomLineups());
+  const [agentFilter, setAgentFilter] = useState<'All' | LineupAgent>('All');
+  const [sideFilter, setSideFilter] = useState<'All' | 'Attack' | 'Defense'>('All');
+  const [composerOpen, setComposerOpen] = useState(false);
+
+  const [formAgent, setFormAgent] = useState<LineupAgent>('Sova');
+  const [formSide, setFormSide] = useState<'Attack' | 'Defense'>('Attack');
+  const [formSite, setFormSite] = useState('A Site');
+  const [formAbility, setFormAbility] = useState('');
+  const [formTitle, setFormTitle] = useState('');
+  const [formStandSpot, setFormStandSpot] = useState('');
+  const [formAimCue, setFormAimCue] = useState('');
+  const [formNotes, setFormNotes] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const mapLineups = useMemo(
+    () => getLineupsForMap(mapName, customLineups),
+    [mapName, customLineups],
+  );
+
+  const filteredLineups = useMemo(
+    () =>
+      mapLineups.filter((entry) => {
+        if (agentFilter !== 'All' && entry.agent !== agentFilter) return false;
+        if (sideFilter !== 'All' && entry.side !== sideFilter) return false;
+        return true;
+      }),
+    [mapLineups, agentFilter, sideFilter],
+  );
+
+  function handleAddLineup(e: React.FormEvent) {
+    e.preventDefault();
+    if (!formTitle.trim() || !formStandSpot.trim() || !formAimCue.trim()) {
+      setFormError('Title, stand spot, and aim cue are required.');
+      return;
+    }
+    const next = addCustomLineup({
+      map: mapName,
+      agent: formAgent,
+      side: formSide,
+      site: formSite.trim() || 'A Site',
+      ability: formAbility.trim() || 'Utility',
+      title: formTitle.trim(),
+      standSpot: formStandSpot.trim(),
+      aimCue: formAimCue.trim(),
+      notes: formNotes.trim() || 'Custom callout note.',
+      difficulty: 'Medium',
+    });
+    setCustomLineups(next);
+    setFormTitle('');
+    setFormAbility('');
+    setFormStandSpot('');
+    setFormAimCue('');
+    setFormNotes('');
+    setFormError(null);
+    setComposerOpen(false);
+  }
+
+  function handleDeleteLineup(id: string) {
+    setCustomLineups(deleteCustomLineup(id));
+  }
+
+  return (
+    <section className="space-y-4 rounded-[10px] border border-white/[0.07] bg-panel p-5">
+      <SectionHeading
+        title="Agent Lineups & Callout Notes"
+        detail={`Curated utility lineups and personal callout notes for ${mapName}.`}
+        trailing={
+          <button
+            type="button"
+            onClick={() => setComposerOpen((v) => !v)}
+            className={
+              'rounded-[6px] border px-3 py-1.5 text-xs font-semibold transition-colors ' +
+              (composerOpen
+                ? 'border-white/[0.15] bg-white/[0.06] text-ink'
+                : 'border-[#FF4655]/50 bg-[#FF4655]/15 text-ink hover:bg-[#FF4655]/25')
+            }
+          >
+            {composerOpen ? 'Close Note Form' : '+ Add Lineup Note'}
+          </button>
+        }
+      />
+
+      {/* Filters */}
+      <div className="flex flex-col gap-2.5 rounded-[8px] border border-white/[0.06] bg-[#090D14]/65 p-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter lineups by agent">
+          <button
+            type="button"
+            aria-pressed={agentFilter === 'All'}
+            onClick={() => setAgentFilter('All')}
+            className={
+              'rounded-[6px] border px-2.5 py-1 text-xs font-medium transition-colors ' +
+              (agentFilter === 'All'
+                ? 'border-accent/55 bg-accent/15 text-ink'
+                : 'border-white/[0.07] bg-[#101622] text-ink-muted hover:text-ink')
+            }
+          >
+            All Agents
+          </button>
+          {LINEUP_AGENTS.map((agent) => {
+            const active = agentFilter === agent;
+            return (
+              <button
+                key={agent}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setAgentFilter(agent)}
+                className={
+                  'inline-flex items-center gap-1.5 rounded-[6px] border px-2.5 py-1 text-xs font-medium transition-colors ' +
+                  (active
+                    ? 'border-accent/55 bg-accent/15 text-ink'
+                    : 'border-white/[0.07] bg-[#101622] text-ink-muted hover:text-ink')
+                }
+              >
+                <AgentFace agent={agent} art={assets} size={15} />
+                {agent}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex gap-1" role="group" aria-label="Filter lineups by side">
+          {(['All', 'Attack', 'Defense'] as const).map((side) => (
+            <button
+              key={side}
+              type="button"
+              aria-pressed={sideFilter === side}
+              onClick={() => setSideFilter(side)}
+              className={
+                'rounded-[6px] border px-2.5 py-1 text-[11px] font-medium transition-colors ' +
+                (sideFilter === side
+                  ? 'border-white/20 bg-white/10 text-ink'
+                  : 'border-white/[0.06] bg-[#101622] text-ink-muted hover:text-ink')
+              }
+            >
+              {side}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Add Custom Lineup Form */}
+      {composerOpen && (
+        <form
+          onSubmit={handleAddLineup}
+          className="space-y-3 rounded-[9px] border border-[#FF4655]/30 bg-[#090D14]/85 p-4"
+        >
+          <div className="flex items-center justify-between">
+            <p className="font-display text-xs font-semibold uppercase tracking-[0.08em] text-ink">
+              New {mapName} Lineup / Callout Note
+            </p>
+            <span className="font-mono text-[10px] text-ink-muted">Saved locally</span>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <label className="space-y-1 text-[11px] text-ink-muted">
+              <span>Agent</span>
+              <select
+                value={formAgent}
+                onChange={(e) => setFormAgent(e.target.value as LineupAgent)}
+                className="w-full rounded-[6px] border border-white/[0.08] bg-[#101622] px-2.5 py-1.5 text-xs text-ink focus:border-[#FF4655] focus:outline-none"
+              >
+                {LINEUP_AGENTS.map((a) => (
+                  <option key={a} value={a}>
+                    {a}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="space-y-1 text-[11px] text-ink-muted">
+              <span>Side</span>
+              <select
+                value={formSide}
+                onChange={(e) => setFormSide(e.target.value as 'Attack' | 'Defense')}
+                className="w-full rounded-[6px] border border-white/[0.08] bg-[#101622] px-2.5 py-1.5 text-xs text-ink focus:border-[#FF4655] focus:outline-none"
+              >
+                <option value="Attack">Attack</option>
+                <option value="Defense">Defense</option>
+              </select>
+            </label>
+
+            <label className="space-y-1 text-[11px] text-ink-muted">
+              <span>Site / Callout</span>
+              <input
+                type="text"
+                list={`callouts-${mapName}`}
+                value={formSite}
+                onChange={(e) => setFormSite(e.target.value)}
+                placeholder="e.g. A Site / Heaven"
+                className="w-full rounded-[6px] border border-white/[0.08] bg-[#101622] px-2.5 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:border-[#FF4655] focus:outline-none"
+              />
+              <datalist id={`callouts-${mapName}`}>
+                {callouts.map((c) => (
+                  <option
+                    key={`${c.superRegion}-${c.region}`}
+                    value={`${c.superRegion} ${c.region}`}
+                  />
+                ))}
+              </datalist>
+            </label>
+
+            <label className="space-y-1 text-[11px] text-ink-muted">
+              <span>Ability</span>
+              <input
+                type="text"
+                value={formAbility}
+                onChange={(e) => setFormAbility(e.target.value)}
+                placeholder="e.g. Shock Bolt (Q)"
+                className="w-full rounded-[6px] border border-white/[0.08] bg-[#101622] px-2.5 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:border-[#FF4655] focus:outline-none"
+              />
+            </label>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="space-y-1 text-[11px] text-ink-muted">
+              <span>Lineup Title *</span>
+              <input
+                type="text"
+                value={formTitle}
+                onChange={(e) => setFormTitle(e.target.value)}
+                placeholder="e.g. A Default Post-Plant Molly"
+                className="w-full rounded-[6px] border border-white/[0.08] bg-[#101622] px-2.5 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:border-[#FF4655] focus:outline-none"
+              />
+            </label>
+
+            <label className="space-y-1 text-[11px] text-ink-muted">
+              <span>Stand Spot *</span>
+              <input
+                type="text"
+                value={formStandSpot}
+                onChange={(e) => setFormStandSpot(e.target.value)}
+                placeholder="e.g. Corner behind A Lobby bike"
+                className="w-full rounded-[6px] border border-white/[0.08] bg-[#101622] px-2.5 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:border-[#FF4655] focus:outline-none"
+              />
+            </label>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="space-y-1 text-[11px] text-ink-muted">
+              <span>Aim Cue / HUD Reference *</span>
+              <input
+                type="text"
+                value={formAimCue}
+                onChange={(e) => setFormAimCue(e.target.value)}
+                placeholder="e.g. Align HUD diamond on rooftop spire"
+                className="w-full rounded-[6px] border border-white/[0.08] bg-[#101622] px-2.5 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:border-[#FF4655] focus:outline-none"
+              />
+            </label>
+
+            <label className="space-y-1 text-[11px] text-ink-muted">
+              <span>Execution Notes</span>
+              <input
+                type="text"
+                value={formNotes}
+                onChange={(e) => setFormNotes(e.target.value)}
+                placeholder="Timing, bounce count, or callout context"
+                className="w-full rounded-[6px] border border-white/[0.08] bg-[#101622] px-2.5 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:border-[#FF4655] focus:outline-none"
+              />
+            </label>
+          </div>
+
+          {formError && <p className="text-[11px] text-loss">{formError}</p>}
+
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setComposerOpen(false)}
+              className="rounded-[6px] border border-white/[0.08] px-3 py-1.5 text-xs text-ink-muted hover:text-ink"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="rounded-[6px] border border-[#FF4655]/60 bg-[#FF4655]/20 px-3.5 py-1.5 text-xs font-semibold text-ink transition-colors hover:bg-[#FF4655]/30"
+            >
+              Save Note
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Lineups Grid */}
+      {filteredLineups.length === 0 ? (
+        <div className="rounded-[8px] border border-white/[0.06] bg-[#090D14]/55 p-5 text-center">
+          <p className="text-xs font-medium text-ink">
+            No lineups match the current filter on {mapName}.
+          </p>
+          <p className="mt-1 text-[11px] text-ink-muted">
+            Switch to All Agents or click &ldquo;+ Add Lineup Note&rdquo; to save your own callout
+            setup.
+          </p>
+        </div>
+      ) : (
+        <div className="grid gap-3 md:grid-cols-2">
+          {filteredLineups.map((entry) => (
+            <article
+              key={entry.id}
+              className="flex flex-col justify-between gap-3 rounded-[9px] border border-white/[0.07] bg-[#090D14]/65 p-4 transition-colors hover:border-white/[0.15]"
+            >
+              <div className="space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <AgentFace agent={entry.agent} art={assets} size={30} />
+                    <div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-display text-[13px] font-semibold text-ink">
+                          {entry.agent}
+                        </span>
+                        <span
+                          className={
+                            'rounded-[4px] border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ' +
+                            (entry.side === 'Attack'
+                              ? 'border-[#FF4655]/35 bg-[#FF4655]/10 text-[#FF4655]'
+                              : 'border-info/35 bg-info/10 text-info')
+                          }
+                        >
+                          {entry.side}
+                        </span>
+                        <span className="rounded-[4px] border border-white/[0.08] bg-[#101622] px-1.5 py-0.5 text-[10px] text-ink-muted">
+                          {entry.site}
+                        </span>
+                        {entry.custom && (
+                          <span className="rounded-[4px] border border-win/35 bg-win/10 px-1.5 py-0.5 text-[10px] font-medium text-win">
+                            Custom
+                          </span>
+                        )}
+                      </div>
+                      <h4 className="mt-1 font-display text-[14px] font-semibold text-ink">
+                        {entry.title}
+                      </h4>
+                    </div>
+                  </div>
+                  <span className="shrink-0 font-mono text-[10px] text-ink-muted">
+                    {entry.ability}
+                  </span>
+                </div>
+
+                <dl className="space-y-1.5 rounded-[7px] border border-white/[0.05] bg-[#101622]/75 p-2.5 text-[11px]">
+                  <div>
+                    <dt className="inline font-semibold uppercase tracking-[0.06em] text-ink-muted">
+                      Stand:{' '}
+                    </dt>
+                    <dd className="inline text-ink">{entry.standSpot}</dd>
+                  </div>
+                  <div>
+                    <dt className="inline font-semibold uppercase tracking-[0.06em] text-ink-muted">
+                      Aim:{' '}
+                    </dt>
+                    <dd className="inline text-ink">{entry.aimCue}</dd>
+                  </div>
+                </dl>
+
+                <p className="text-[11px] leading-relaxed text-ink-muted">{entry.notes}</p>
+              </div>
+
+              {entry.custom && (
+                <div className="flex justify-end border-t border-white/[0.05] pt-2">
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteLineup(entry.id)}
+                    className="text-[11px] font-medium text-loss/85 transition-colors hover:text-loss"
+                  >
+                    Delete note
+                  </button>
+                </div>
+              )}
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function MapsTab({ assets }: { assets: AssetIndex | null }) {
   const [selectedName, setSelectedName] = useState<string | null>(null);
   const [bannerFailed, setBannerFailed] = useState(false);
@@ -715,6 +1108,12 @@ function MapsTab({ assets }: { assets: AssetIndex | null }) {
               </div>
             </section>
           )}
+
+          <MapLineupsSection
+            mapName={selectedMap.name}
+            assets={assets}
+            callouts={groupedCallouts}
+          />
         </div>
       )}
     </div>

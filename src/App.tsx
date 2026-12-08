@@ -7,7 +7,12 @@ import { ShortcutsModal } from './components/ShortcutsModal';
 import { useValorantStatus } from './hooks/useValorantStatus';
 import { OverviewPage } from './pages/OverviewPage';
 import { AccountProvider, useAventasAccount } from './platform/AccountContext';
-import { LiveStrip, useLiveGame } from './platform/LiveGame';
+import {
+  LiveStrip,
+  PostMatchRecapDrawer,
+  useLiveGame,
+  usePostMatchRecap,
+} from './platform/LiveGame';
 import { applyCloseToTray, storedPref } from './platform/desktopPrefs';
 import { NAV_ITEMS, type NavId } from './components/nav';
 import { Onboarding, needsOnboarding } from './platform/Onboarding';
@@ -80,6 +85,7 @@ function Workbench() {
   const [onboarding, setOnboarding] = useState(needsOnboarding);
   const { phase } = useAventasAccount();
   const game = useLiveGame(phase === 'signed-in');
+  const { recap, dismissRecap } = usePostMatchRecap();
   useEffect(() => {
     void applyCloseToTray(storedPref('minimizeToTray', true));
   }, []);
@@ -237,6 +243,11 @@ function Workbench() {
         }}
       />
       <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+      <PostMatchRecapDrawer
+        recap={recap}
+        onDismiss={dismissRecap}
+        onViewMatches={() => setActive('matches')}
+      />
       {onboarding && (
         <Onboarding
           onDone={() => {

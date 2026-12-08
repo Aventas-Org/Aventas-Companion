@@ -4,7 +4,7 @@ import { DemoDataNotice } from '../components/DemoDataNotice';
 import { EconomyImpactChart } from '../components/EconomyImpactChart';
 import { MapHeatmap, type HeatMode } from '../components/MapHeatmap';
 import { SegmentedControl } from '../components/SegmentedControl';
-import { PageHeader } from '../components/WorkspaceUI';
+import { PageHeader, Signal } from '../components/WorkspaceUI';
 import { useAnalysis } from '../hooks/useAnalysis';
 import { useValorantAssets } from '../hooks/useValorantAssets';
 import { collectFirstDuels, summarizeFirstDuels } from '../services/analysisStats';
@@ -54,7 +54,7 @@ function StatTile({
 }
 
 export function PerformancePage() {
-  const { history, recent } = useAnalysis();
+  const { history, recent, isLive } = useAnalysis();
   const art = useValorantAssets();
   const [windowId, setWindowId] = useState<WindowId>('history');
   const view = windowId === 'history' ? history : recent;
@@ -97,16 +97,21 @@ export function PerformancePage() {
         title="Round Analysis"
         description="Round-by-round context: where your opening duels happen, how your economy converts, and how you hold up when you are outnumbered."
         action={
-          <SegmentedControl
-            ariaLabel="Analysis window"
-            value={windowId}
-            options={WINDOW_OPTIONS}
-            onChange={setWindowId}
-          />
+          <>
+            <Signal tone={isLive ? 'live' : 'warning'}>
+              {isLive ? 'Live data' : 'Sample data'}
+            </Signal>
+            <SegmentedControl
+              ariaLabel="Analysis window"
+              value={windowId}
+              options={WINDOW_OPTIONS}
+              onChange={setWindowId}
+            />
+          </>
         }
       />
 
-      <DemoDataNotice />
+      {!isLive && <DemoDataNotice />}
 
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile
