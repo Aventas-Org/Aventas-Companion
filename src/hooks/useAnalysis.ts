@@ -1,17 +1,86 @@
 import { useEffect, useMemo, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { useAventasAccount } from '../platform/AccountContext';
-import { SESSION_MATCH_COUNT } from '../services/analysisData';
+import { getDemoSession, SESSION_MATCH_COUNT } from '../services/analysisData';
 import { filterRoundsByMatches, lastMatchIds } from '../services/analysisStats';
 import { analyzeWindow, buildAnalysis, type AnalysisBundle } from '../services/analysisView';
 import { getDemoMatches } from '../services/matchData';
 import { mapCompanionToMatches, mapCompanionToSession } from '../services/riotMapper';
+import type { AnalysisSession } from '../types/analysis';
 import type { Match } from '../types/match';
+
+export const ANALYSIS_SNAPSHOT_STORAGE_KEY = 'aventas.analysis.snapshot.v1';
+const ANALYSIS_SNAPSHOT_EVENT = 'aventas:analysis-snapshot-updated';
 
 export interface LiveAnalysisBundle extends AnalysisBundle {
   isLive: boolean;
   matches: Match[];
   loading: boolean;
+}
+
+interface AnalysisSnapshot {
+  session: AnalysisSession;
+  matches: Match[];
+  isLive: boolean;
+}
+
+function isValidSnapshot(raw: unknown): raw is AnalysisSnapshot {
+  if (!raw || typeof raw !== 'object') return false;
+  const candidate = raw as Record<string, unknown>;
+  if (typeof candidate.isLive !== 'boolean') return false;
+  if (!Array.isArray(candidate.matches)) return false;
+  const session = candidate.session as Record<string, unknown> | undefined;
+  if (!session || typeof session !== 'object') return false;
+  return (
+    Boolean(session.player && typeof session.player === 'object') &&
+    Boolean(session.aimProfile && typeof session.aimProfile === 'object') &&
+    Array.isArray(session.matches) &&
+    Array.isArray(session.rounds)
+  );
+}
+
+function readAnalysisSnapshot(): AnalysisSnapshot | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(ANALYSIS_SNAPSHOT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    return isValidSnapshot(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeAnalysisSnapshot(snapshot: AnalysisSnapshot): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(ANALYSIS_SNAPSHOT_STORAGE_KEY, JSON.stringify(snapshot));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event(ANALYSIS_SNAPSHOT_EVENT));
+    }
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+function buildBundleForSession(
+  session: AnalysisSession,
+  matches: Match[],
+  isLive: boolean,
+): LiveAnalysisBundle {
+  const recentMatches = session.matches.slice(0, SESSION_MATCH_COUNT);
+  const recentRounds = filterRoundsByMatches(
+    session.rounds,
+    lastMatchIds(session.matches, SESSION_MATCH_COUNT),
+  );
+  return {
+    session,
+    history: analyzeWindow(session, session.matches, session.rounds),
+    recent: analyzeWindow(session, recentMatches, recentRounds),
+    isLive,
+    matches,
+    loading: false,
+  };
 }
 
 /**
@@ -80,7 +149,7 @@ export function useAnalysis(): LiveAnalysisBundle {
     };
   }, [phase, account]);
 
-  return useMemo(
+  const result = useMemo(
     () =>
       liveState
         ? {
@@ -97,4 +166,50 @@ export function useAnalysis(): LiveAnalysisBundle {
           },
     [demoBundle, demoMatches, liveState, loading],
   );
+
+  useEffect(() => {
+    if (phase === 'checking' || loading) return;
+    writeAnalysisSnapshot({
+      session: result.session,
+      matches: result.matches,
+      isLive: result.isLive,
+    });
+  }, [phase, loading, result.session, result.matches, result.isLive]);
+
+  return result;
+}
+
+/**
+ * Standalone analysis hook for the overlay window, which renders outside
+ * `AccountProvider`. Reads the latest snapshot persisted by `useAnalysis`,
+ * syncs across windows via `storage` events, and falls back to the demo
+ * session without calling `useAventasAccount()` or `invoke()`.
+ */
+export function useOverlayAnalysis(): LiveAnalysisBundle {
+  const [snapshot, setSnapshot] = useState<AnalysisSnapshot | null>(() => readAnalysisSnapshot());
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const sync = () => {
+      setSnapshot(readAnalysisSnapshot());
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === ANALYSIS_SNAPSHOT_STORAGE_KEY) {
+        sync();
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    window.addEventListener(ANALYSIS_SNAPSHOT_EVENT, sync);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener(ANALYSIS_SNAPSHOT_EVENT, sync);
+    };
+  }, []);
+
+  return useMemo(() => {
+    if (snapshot) {
+      return buildBundleForSession(snapshot.session, snapshot.matches, snapshot.isLive);
+    }
+    return buildBundleForSession(getDemoSession(), getDemoMatches('all'), false);
+  }, [snapshot]);
 }

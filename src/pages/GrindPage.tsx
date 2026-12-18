@@ -248,7 +248,19 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
     if (!grind || source.phase !== 'ready' || source.sample || !grind.matches) return;
     try {
       const seen = Number(localStorage.getItem(SEEN_KEY) ?? 0);
-      if (seen && grind.level.level > seen) setLevelUp(grind.level.level);
+      let notifyLevelUp = true;
+      try {
+        const rawPrefs = localStorage.getItem('aventas.prefs');
+        if (rawPrefs) {
+          const parsed = JSON.parse(rawPrefs) as { notifyLevelUp?: unknown };
+          if (typeof parsed.notifyLevelUp === 'boolean') {
+            notifyLevelUp = parsed.notifyLevelUp;
+          }
+        }
+      } catch {
+        notifyLevelUp = true;
+      }
+      if (seen && grind.level.level > seen && notifyLevelUp) setLevelUp(grind.level.level);
       localStorage.setItem(SEEN_KEY, String(grind.level.level));
     } catch {
       /* storage full or blocked */

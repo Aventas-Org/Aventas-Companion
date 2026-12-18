@@ -47,14 +47,44 @@ fn own_agent<'a>(data: &'a Value, subject: &str, pregame: bool) -> Option<&'a st
     player["CharacterID"].as_str().filter(|id| uuid(id) && *id != "00000000-0000-0000-0000-000000000000")
 }
 
-#[derive(Default)]
 pub struct AgentReader {
     metadata: Option<Value>,
     version: Option<String>,
     retry_at: Option<std::time::Instant>,
+    local_client: Option<reqwest::Client>,
+    remote_client: Option<reqwest::Client>,
+}
+
+impl Default for AgentReader {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl AgentReader {
+    pub fn new() -> Self {
+        use std::time::Duration;
+        let remote_client = reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(Duration::from_secs(3))
+            .build()
+            .ok();
+        let local_client = reqwest::Client::builder()
+            .danger_accept_invalid_certs(true)
+            .no_proxy()
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(Duration::from_secs(2))
+            .build()
+            .ok();
+        Self {
+            metadata: None,
+            version: None,
+            retry_at: None,
+            local_client,
+            remote_client,
+        }
+    }
+
     pub async fn read(&mut self, game: &crate::live::LiveGame) -> Option<String> {
         if !matches!(game.phase.as_str(), "pregame" | "ingame") { return None; }
         // A fresh lookup each time avoids carrying an agent across matches or
@@ -64,7 +94,7 @@ impl AgentReader {
 
     async fn read_inner(&mut self, game: &crate::live::LiveGame) -> Option<String> {
         use std::time::{Duration, Instant};
-        let remote = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).timeout(Duration::from_secs(3)).build().ok()?;
+        let remote = self.remote_client.as_ref()?;
         if self.retry_at.map_or(true, |at| Instant::now() >= at) {
             self.retry_at = Some(Instant::now() + Duration::from_secs(300));
             let metadata = bounded_json(remote.get("https://valorant-api.com/v1/agents?isPlayableCharacter=true").send().await.ok()?).await?;
@@ -77,7 +107,7 @@ impl AgentReader {
         let base = std::env::var("LOCALAPPDATA").ok()?;
         let lockfile = std::path::Path::new(&base).join("Riot Games/Riot Client/Config/lockfile");
         let (port, password) = crate::live::parse_lockfile(&std::fs::read_to_string(lockfile).ok()?)?;
-        let local = reqwest::Client::builder().danger_accept_invalid_certs(true).no_proxy().redirect(reqwest::redirect::Policy::none()).timeout(Duration::from_secs(2)).build().ok()?;
+        let local = self.local_client.as_ref()?;
         let get = |path: &str| local.get(format!("https://127.0.0.1:{port}{path}")).basic_auth("riot", Some(&password)).send();
         let sessions = bounded_json(get("/product-session/v1/external-sessions").await.ok()?).await?;
         let host = game_host(&sessions)?;

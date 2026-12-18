@@ -166,7 +166,7 @@ export function SettingsPage() {
   const theme = useTheme();
   const [activeSection, setActiveSection] = useState<SettingsSectionId>('appearance');
   const [prefs, setPrefs] = useState<CompanionPrefs>(() => readPrefs());
-  const [appVersion, setAppVersion] = useState<string>('0.1.0');
+  const [appVersion, setAppVersion] = useState<string>('0.2.2');
   const [advancedStatus, setAdvancedStatus] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
 
