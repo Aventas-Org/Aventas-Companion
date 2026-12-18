@@ -289,7 +289,7 @@ export function PostMatchRecapDrawer({
         role="dialog"
         aria-modal="true"
         aria-labelledby="post-match-recap-title"
-        className="flex h-full w-full max-w-md flex-col justify-between border-l border-white/[0.08] bg-[#090D14] p-6 shadow-2xl"
+        className="flex h-full w-full max-w-md flex-col justify-between border-l border-white/[0.08] bg-app p-6 shadow-2xl"
       >
         <div className="space-y-5 overflow-y-auto pr-1">
           <div className="flex items-start justify-between gap-3">

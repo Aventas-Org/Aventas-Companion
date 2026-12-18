@@ -598,7 +598,7 @@ export function RankBadge(props: RankBadgeProps) {
   if (!info) {
     return (
       <span
-        className={`rank-badge inline-flex items-center rounded-md border border-line bg-panel/70 ${s.pad} ${className}`}
+        className={`rank-badge inline-flex items-center rounded-none border border-line bg-panel/70 ${s.pad} ${className}`}
       >
         <span
           className="inline-block rounded-full border border-line/80 bg-app/60"
@@ -615,7 +615,7 @@ export function RankBadge(props: RankBadgeProps) {
 
   return (
     <span
-      className={`rank-badge inline-flex items-center rounded-md ${s.pad} ${className}`}
+      className={`rank-badge inline-flex items-center rounded-none ${s.pad} ${className}`}
       style={{ ['--rank-color' as string]: info.color }}
     >
       {showImg ? (
@@ -646,7 +646,7 @@ export function RankBadge(props: RankBadgeProps) {
         {showRR && info.rr !== null && (
           <span className="mt-1 flex items-center gap-2">
             {!info.radiant && (
-              <span className={`block h-1 overflow-hidden rounded-full bg-line/70 ${s.barW}`}>
+              <span className={`block h-1 overflow-hidden bg-line/70 ${s.barW}`}>
                 <span
                   className="block h-full rounded-full transition-[width] duration-300"
                   style={{ width: `${rrPct}%`, backgroundColor: info.color }}
@@ -975,7 +975,7 @@ export function MapPoolTable({ maps, art }: { maps: MapPool[]; art: AssetIndex |
                 </td>
                 <td className="w-[40%] pr-4">
                   <div className="flex items-center gap-2.5">
-                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.08]">
+                    <div className="h-1.5 flex-1 overflow-hidden bg-white/[0.08]">
                       <div
                         className={
                           'h-full rounded-full ' + (m.winRate >= 50 ? 'bg-win/85' : 'bg-loss/80')
@@ -985,7 +985,7 @@ export function MapPoolTable({ maps, art }: { maps: MapPool[]; art: AssetIndex |
                     </div>
                     <span
                       className={
-                        'w-10 text-right font-mono text-[11px] font-semibold tabular-nums ' +
+                        'w-10 text-right font-display text-[15px] font-semibold tabular-nums ' +
                         (m.winRate >= 50 ? 'text-win' : 'text-loss')
                       }
                     >

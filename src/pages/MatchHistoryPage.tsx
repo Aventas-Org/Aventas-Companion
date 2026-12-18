@@ -55,9 +55,9 @@ export function MatchHistoryPage() {
       {!isLive && <DemoDataNotice />}
 
       {/* Unified filter bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-white/[0.07] bg-panel px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] pb-1">
         <MatchFilterTabs value={filter} onChange={handleFilterChange} />
-        <span className="font-mono text-xs tabular-nums text-ink-muted">
+        <span className="hud-label tabular-nums">
           {matches.length} {matches.length === 1 ? 'match' : 'matches'}
         </span>
       </div>
@@ -80,9 +80,11 @@ export function MatchHistoryPage() {
             {selectedMatch ? (
               <MatchDetailPanel match={selectedMatch} onClose={handleClearSelection} art={art} />
             ) : (
-              <div className="rounded-[10px] border border-white/[0.07] bg-panel p-6 text-center">
-                <p className="av-eyebrow">Match Inspector</p>
-                <p className="mt-2 text-xs text-ink-muted">
+              <div className="hud-panel hud-stripe p-7 text-center">
+                <p className="font-display text-[20px] font-bold uppercase tracking-[0.06em] text-ink">
+                  Match inspector
+                </p>
+                <p className="mt-2 text-[13.5px] leading-relaxed text-ink-muted">
                   Select a match from the list to inspect hit distribution, round timeline, and
                   minimap.
                 </p>
@@ -104,8 +106,8 @@ function EmptyState({ filter }: { filter: MatchFilter }) {
         : 'No sample matches match this filter. Real history is in Live Tracker.';
 
   return (
-    <div className="flex flex-col items-center justify-center rounded-[10px] border border-dashed border-white/[0.1] bg-panel px-6 py-16 text-center">
-      <div className="mx-auto mb-3.5 flex h-11 w-11 items-center justify-center rounded-[8px] border border-accent/25 bg-accent/10 text-accent">
+    <div className="hud-panel hud-stripe flex flex-col items-center justify-center px-6 py-16 text-center">
+      <div className="mx-auto mb-3.5 flex h-11 w-11 items-center justify-center border border-accent/25 bg-accent/10 text-accent">
         <svg
           width="20"
           height="20"
