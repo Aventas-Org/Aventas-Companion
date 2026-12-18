@@ -138,7 +138,7 @@ export function Sidebar({ active, onNavigate }: SidebarProps) {
       <nav className="flex flex-col gap-5" aria-label="Companion sections">
         {groups.map((group) => (
           <div key={group.label}>
-            <p className="hud-label mb-1.5 hidden px-5 !text-[11px] !tracking-[0.2em] !text-ink-muted/60 xl:block">
+            <p className="hud-label mb-1.5 hidden px-5 !text-[11px] !tracking-[0.2em] !text-ink-muted xl:block">
               {group.label}
             </p>
             <div className="flex flex-col">
