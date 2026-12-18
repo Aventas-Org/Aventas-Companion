@@ -361,11 +361,7 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-[10px] border border-white/[0.07] bg-panel/80 px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-4">
           {modes.length > 1 && (
-            <div
-              className="flex rounded-lg border border-white/[0.06] bg-app/70 p-0.5"
-              role="radiogroup"
-              aria-label="Match type"
-            >
+            <div className="flex" role="radiogroup" aria-label="Match type">
               {[{ id: 'all', label: 'All modes', games: 0 }, ...modes].map((m) => (
                 <button
                   key={m.id}
@@ -374,10 +370,10 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
                   aria-checked={activeMode === m.id}
                   onClick={() => pickMode(m.id)}
                   className={
-                    'rounded-md px-3 py-1 text-[12px] font-medium transition-colors ' +
+                    'border-b-2 px-3 py-1.5 font-display text-[13.5px] font-semibold uppercase tracking-[0.08em] transition-colors ' +
                     (activeMode === m.id
-                      ? 'bg-white/[0.09] text-ink'
-                      : 'text-ink-muted hover:text-ink')
+                      ? 'border-accent text-ink'
+                      : 'border-transparent text-ink-muted hover:text-ink')
                   }
                 >
                   {m.label}
@@ -389,7 +385,9 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
         </div>
         <div className="flex items-center gap-3 text-[12px] text-ink-muted" role="status">
           <span>
-            <span className="font-semibold tabular-nums text-ink">{visit.streak}-day streak</span>
+            <span className="font-display text-[15px] font-semibold uppercase tracking-[0.06em] tabular-nums text-ink">
+              {visit.streak}-day streak
+            </span>
             {visit.best > visit.streak ? ` · best ${visit.best}` : ''}
           </span>
         </div>
@@ -400,7 +398,7 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
           {source.phase === 'ready' && <SessionCoach rows={rows} />}
           <section aria-label="Match history">
             <div className="mb-3 flex items-baseline justify-between">
-              <h2 className="font-display text-[15px] font-semibold tracking-tight text-ink">
+              <h2 className="font-display text-[20px] font-bold uppercase tracking-[0.06em] text-ink">
                 Match history
               </h2>
               <span className="font-mono text-[11px] tabular-nums text-ink-muted">
@@ -432,7 +430,7 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
       >
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
-            <h2 className="font-display text-[15px] font-semibold text-ink">
+            <h2 className="font-display text-[20px] font-bold uppercase tracking-[0.06em] text-ink">
               Map pool & best agents
             </h2>
             <p className="mt-0.5 text-[11px] text-ink-muted">
@@ -447,7 +445,7 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
       </section>
 
       <details className="group rounded-[10px] border border-white/[0.07] bg-panel/85 p-5" open>
-        <summary className="flex cursor-pointer list-none items-baseline justify-between font-display text-[15px] font-semibold text-ink">
+        <summary className="flex cursor-pointer list-none items-baseline justify-between font-display text-[20px] font-bold uppercase tracking-[0.06em] text-ink">
           Badges and agent mastery
           <span className="text-[12px] font-normal text-ink-muted">
             {grind.badges.filter((b) => b.tier).length} of {grind.badges.length} badges ·{' '}

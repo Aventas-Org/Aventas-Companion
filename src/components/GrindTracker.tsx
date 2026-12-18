@@ -150,13 +150,13 @@ export function PlayerBanner({
 
   return (
     <section
-      className="relative overflow-hidden rounded-xl border border-white/[0.07] bg-panel/95 px-6 py-5"
+      className="hud-panel relative overflow-hidden px-7 py-6"
       style={rank ? { ['--rank-color' as string]: rank.color } : undefined}
       aria-label="Career and rank overview"
     >
       {/* Top-left rank accent hairline */}
       <div
-        className="pointer-events-none absolute left-0 top-0 h-[2px] w-24"
+        className="pointer-events-none absolute left-0 top-0 z-10 h-[3px] w-28"
         style={{ background: rank?.color ?? accent ?? 'rgb(var(--color-accent))' }}
         aria-hidden="true"
       />
@@ -171,7 +171,7 @@ export function PlayerBanner({
             src={splash}
             alt=""
             draggable={false}
-            className="h-full w-full scale-110 object-cover object-top opacity-[0.22]"
+            className="h-full w-full scale-110 object-cover object-top opacity-[0.3]"
             style={{
               WebkitMaskImage:
                 'linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.45) 45%, #000 100%)',
@@ -192,9 +192,9 @@ export function PlayerBanner({
             <img
               src={tier.icon}
               alt={rank?.label ?? ''}
-              width={78}
-              height={78}
-              className="size-[78px] shrink-0 object-contain drop-shadow-[0_6px_16px_rgba(0,0,0,0.5)]"
+              width={104}
+              height={104}
+              className="size-[104px] shrink-0 object-contain drop-shadow-[0_6px_16px_rgba(0,0,0,0.5)]"
               draggable={false}
               onError={() => setRankImgFailed(true)}
             />
@@ -203,21 +203,21 @@ export function PlayerBanner({
               index={rank.index}
               division={rank.division}
               radiant={rank.radiant}
-              size={78}
+              size={104}
             />
           ) : (
-            <div className="size-[78px] shrink-0 rounded-full border border-white/10 bg-app/50" />
+            <div className="size-[104px] shrink-0 rounded-full border border-white/10 bg-app/50" />
           )}
 
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[12px] font-medium text-ink-muted">
+              <span className="hud-label">
                 {name}
                 {tag && <span className="text-ink-muted/70">#{tag}</span>}
               </span>
               {badge}
               {peak && (
-                <span className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-app/60 px-2 py-0.5 text-[11px] text-ink-muted">
+                <span className="inline-flex items-center gap-1.5 rounded-none border border-white/[0.08] bg-app/60 px-2 py-0.5 text-[11px] text-ink-muted">
                   <span className="text-[11.5px] text-ink-muted/80">Peak</span>
                   <RankBadge
                     rank={{ tier: peak.tier, division: peak.division, radiant: peak.radiant }}
@@ -232,7 +232,7 @@ export function PlayerBanner({
 
             <div className="mt-1 flex flex-wrap items-baseline gap-2.5">
               <p
-                className="font-display text-[32px] font-bold leading-none tracking-tight sm:text-[36px]"
+                className="font-display text-[44px] font-bold uppercase leading-[0.9] tracking-[0.01em] sm:text-[56px]"
                 style={{ color: rank?.color }}
               >
                 {rank ? rank.label : 'Unranked'}
@@ -240,7 +240,7 @@ export function PlayerBanner({
               {rank && rank.recentNet !== null && (
                 <span
                   className={
-                    'rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ' +
+                    'border px-2 py-0.5 font-display text-[14px] font-semibold uppercase tracking-[0.06em] tabular-nums ' +
                     (rank.recentNet >= 0
                       ? 'border-win/25 bg-win/10 text-win'
                       : 'border-loss/25 bg-loss/10 text-loss')
@@ -256,7 +256,7 @@ export function PlayerBanner({
               <div className="mt-2.5 space-y-2">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <div
-                    className="h-1.5 w-[170px] overflow-hidden rounded-full bg-white/[0.08]"
+                    className="h-1.5 w-[220px] overflow-hidden bg-white/[0.08]"
                     role="progressbar"
                     aria-label="Rank rating"
                     aria-valuemin={0}
@@ -264,14 +264,14 @@ export function PlayerBanner({
                     aria-valuenow={rank.rr}
                   >
                     <div
-                      className="a-meter-fill h-full rounded-full"
+                      className="a-meter-fill h-full"
                       style={{
                         width: `${rank.radiant ? 100 : rank.rr}%`,
                         background: rank.color,
                       }}
                     />
                   </div>
-                  <span className="font-mono text-[12px] font-semibold tabular-nums text-ink">
+                  <span className="font-display text-[18px] font-semibold tabular-nums text-ink">
                     {rank.rr} RR
                   </span>
                   {rank.rrToNext !== null && (
@@ -316,21 +316,16 @@ export function PlayerBanner({
         </div>
 
         {/* Center: Clean 5-stat grid with tabular numerals & subtle quality coloring */}
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5 lg:pl-4">
+        <dl className="grid grid-cols-2 sm:grid-cols-5 lg:border-l lg:border-white/[0.07]">
           {stats.map(([label, v, p, d, s]) => (
             <div
               key={label}
-              className="rounded-lg border border-white/[0.06] bg-app/55 px-3.5 py-2.5 backdrop-blur-sm"
+              className="hud-stat px-5 py-2 [&+&]:border-l [&+&]:border-white/[0.07]"
             >
-              <dt className="text-[11px] font-medium text-ink-muted">{label}</dt>
-              <dd
-                className={
-                  'mt-1 font-display text-[24px] font-bold leading-none tabular-nums ' +
-                  statQualityTone(label, v)
-                }
-              >
+              <dt className="hud-label">{label}</dt>
+              <dd className={'hud-stat-value ' + statQualityTone(label, v)}>
                 {fmt(v, d)}
-                {s && <span className="ml-0.5 text-[13px] font-semibold text-ink-muted">{s}</span>}
+                {s && <span className="hud-stat-unit">{s}</span>}
               </dd>
               {prev.games > 0 && (
                 <dd className="mt-1.5 text-[11px] tabular-nums">
@@ -344,10 +339,12 @@ export function PlayerBanner({
 
       {/* Bottom meta bar: Level, XP, W/L, sample window */}
       <div className="relative z-10 mt-5 flex flex-wrap items-center gap-3 border-t border-white/[0.06] pt-3.5 text-[12px] text-ink-muted">
-        <span className="font-medium text-ink">Level {level.level}</span>
-        <div className="h-1 w-[130px] overflow-hidden rounded-full bg-white/[0.08]">
+        <span className="font-display text-[16px] font-semibold uppercase tracking-[0.08em] text-ink">
+          Level {level.level}
+        </span>
+        <div className="h-1 w-[160px] overflow-hidden bg-white/[0.08]">
           <div
-            className="h-full rounded-full bg-accent"
+            className="h-full bg-accent"
             style={{ width: `${level.progress * 100}%`, background: accent }}
           />
         </div>
@@ -383,7 +380,7 @@ export function FormStrip({ list }: { list: ScoredMatch[] }) {
             key={m.id}
             title={`${m.result === 'victory' ? 'Win' : m.result === 'draw' ? 'Draw' : 'Loss'} · ${m.agent ?? ''} ${m.map ?? ''}`}
             className={
-              'h-5 w-2 rounded-[2px] ' +
+              'h-6 w-2 -skew-x-12 ' +
               (m.result === 'victory'
                 ? 'bg-win'
                 : m.result === 'draw'
@@ -393,7 +390,7 @@ export function FormStrip({ list }: { list: ScoredMatch[] }) {
           />
         ))}
       </div>
-      <span className="font-mono text-[12px] font-semibold tabular-nums text-ink">
+      <span className="font-display text-[16px] font-semibold tabular-nums text-ink">
         {w}W {last.length - w}L
       </span>
     </div>
@@ -428,8 +425,8 @@ export function MatchHistory({
         return (
           <div key={day}>
             <div className="mb-2 flex items-baseline justify-between px-1 text-[12px]">
-              <span className="font-medium text-ink">{day}</span>
-              <span className="font-mono tabular-nums text-ink-muted">
+              <span className="hud-label !text-ink">{day}</span>
+              <span className="font-display text-[14px] font-semibold uppercase tracking-[0.06em] tabular-nums text-ink-muted">
                 {w}W {ms.length - w}L
                 {hasRR && (
                   <>
@@ -443,7 +440,7 @@ export function MatchHistory({
                 )}
               </span>
             </div>
-            <ol className="space-y-1.5">
+            <ol className="space-y-1">
               {ms.map((m) => {
                 const win = m.result === 'victory';
                 const draw = m.result === 'draw';
@@ -457,13 +454,13 @@ export function MatchHistory({
                       type="button"
                       onClick={() => onOpen(m.id)}
                       className={
-                        'group relative grid w-full grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 overflow-hidden rounded-[10px] border border-white/[0.07] bg-panel/90 py-2.5 pl-4 pr-4 text-left transition-colors hover:border-white/[0.16] hover:bg-white/[0.03] md:grid-cols-[44px_minmax(140px,1.5fr)_72px_94px_56px_54px_52px_82px_68px]'
+                        'group relative grid w-full grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 overflow-hidden border border-white/[0.07] bg-panel/90 py-3 pl-5 pr-4 [clip-path:polygon(0_0,100%_0,100%_calc(100%-10px),calc(100%-10px)_100%,0_100%)] text-left transition-colors hover:border-white/[0.16] hover:bg-white/[0.03] md:grid-cols-[44px_minmax(110px,1fr)_96px_100px_48px_44px_76px_58px] 2xl:grid-cols-[44px_minmax(130px,1fr)_96px_104px_52px_48px_48px_76px_62px]'
                       }
                     >
                       {/* 3px left outcome bar */}
                       <span
                         className={
-                          'absolute inset-y-0 left-0 w-[3px] ' +
+                          'absolute inset-y-0 left-0 w-[4px] ' +
                           (win ? 'bg-win' : draw ? 'bg-ink-muted/40' : 'bg-loss')
                         }
                         aria-hidden="true"
@@ -495,10 +492,10 @@ export function MatchHistory({
                       {/* Map + Queue + Time */}
                       <div className="relative z-10 min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="truncate text-[13px] font-semibold text-ink">
+                          <span className="truncate font-display text-[18px] font-bold uppercase tracking-[0.04em] text-ink">
                             {m.map ?? 'Unknown map'}
                           </span>
-                          <span className="hidden rounded bg-white/[0.05] px-1.5 py-0.5 text-[10px] font-medium text-ink-muted sm:inline-block">
+                          <span className="hidden border border-white/[0.1] px-1.5 py-px font-display text-[10.5px] font-semibold uppercase tracking-[0.1em] text-ink-muted 2xl:inline-block">
                             {formatQueue(m.mode)}
                           </span>
                         </div>
@@ -515,54 +512,64 @@ export function MatchHistory({
                       <div className="relative z-10 hidden md:block">
                         <p
                           className={
-                            'text-[12px] font-semibold ' +
+                            'hud-result ' +
                             (win ? 'text-win' : draw ? 'text-ink-muted' : 'text-loss')
                           }
                         >
                           {win ? 'Victory' : draw ? 'Draw' : 'Defeat'}
                         </p>
-                        <p className="text-[11.5px] text-ink-muted">Result</p>
+                        <p className="mt-1 font-display text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
+                          Result
+                        </p>
                       </div>
 
                       {/* K / D / A */}
                       <div className="relative z-10 hidden md:block">
-                        <p className="font-mono text-[13px] font-semibold tabular-nums text-ink">
+                        <p className="font-display text-[19px] font-semibold leading-none tabular-nums text-ink">
                           {m.kills}
                           <span className="text-ink-muted/60"> / </span>
                           <span className="text-loss/90">{m.deaths}</span>
                           <span className="text-ink-muted/60"> / </span>
                           {m.assists}
                         </p>
-                        <p className="text-[11.5px] text-ink-muted">K / D / A</p>
+                        <p className="mt-1 font-display text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
+                          K / D / A
+                        </p>
                       </div>
 
                       {/* Color-coded K/D */}
                       <div className="relative z-10 hidden md:block">
                         <p
                           className={
-                            'font-mono text-[13px] font-semibold tabular-nums ' +
+                            'font-display text-[19px] font-semibold leading-none tabular-nums ' +
                             (kd >= 1.2 ? 'text-win' : kd < 0.9 ? 'text-loss' : 'text-ink')
                           }
                         >
                           {fmt(kd, 2)}
                         </p>
-                        <p className="text-[11.5px] text-ink-muted">K/D</p>
+                        <p className="mt-1 font-display text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
+                          K/D
+                        </p>
                       </div>
 
                       {/* ACS */}
                       <div className="relative z-10 hidden md:block">
-                        <p className="font-mono text-[13px] font-semibold tabular-nums text-ink">
+                        <p className="font-display text-[19px] font-semibold leading-none tabular-nums text-ink">
                           {fmt(m.acs)}
                         </p>
-                        <p className="text-[11.5px] text-ink-muted">ACS</p>
+                        <p className="mt-1 font-display text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
+                          ACS
+                        </p>
                       </div>
 
                       {/* HS% */}
-                      <div className="relative z-10 hidden md:block">
-                        <p className="font-mono text-[13px] font-semibold tabular-nums text-ink">
+                      <div className="relative z-10 hidden 2xl:block">
+                        <p className="font-display text-[19px] font-semibold leading-none tabular-nums text-ink">
                           {fmt(m.headshotPercent)}%
                         </p>
-                        <p className="text-[11.5px] text-ink-muted">HS%</p>
+                        <p className="mt-1 font-display text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
+                          HS%
+                        </p>
                       </div>
 
                       {/* RR delta pill */}
@@ -570,7 +577,7 @@ export function MatchHistory({
                         {m.rrChange !== null ? (
                           <span
                             className={
-                              'rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ' +
+                              'whitespace-nowrap border px-1.5 py-0.5 font-display text-[13.5px] font-semibold uppercase tracking-[0.04em] tabular-nums ' +
                               (m.rrChange >= 0
                                 ? 'border-win/25 bg-win/10 text-win'
                                 : 'border-loss/25 bg-loss/10 text-loss')
@@ -587,12 +594,12 @@ export function MatchHistory({
                       {/* Score / MVP tag */}
                       <div className="relative z-10 hidden text-right md:block">
                         <div className="inline-flex items-center justify-end gap-1.5">
-                          <span className="font-mono text-[13px] font-semibold tabular-nums text-ink">
+                          <span className="font-display text-[19px] font-semibold leading-none tabular-nums text-ink">
                             {m.score}
                           </span>
                           <span
                             className={
-                              'rounded px-1 py-px font-mono text-[9px] font-bold uppercase ' +
+                              'px-1 py-px font-display text-[10.5px] font-bold uppercase tracking-[0.08em] ' +
                               (isMvp
                                 ? 'border border-accent/35 bg-accent/15 text-accent'
                                 : 'bg-white/[0.06] text-ink-muted')
@@ -601,7 +608,9 @@ export function MatchHistory({
                             {isMvp ? 'MVP' : m.grade}
                           </span>
                         </div>
-                        <p className="text-[11.5px] text-ink-muted">Score</p>
+                        <p className="mt-1 font-display text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
+                          Score
+                        </p>
                       </div>
                     </button>
                   </li>
@@ -625,10 +634,12 @@ export function Rail({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-[10px] border border-white/[0.07] bg-panel/85 p-4 transition-colors hover:border-white/[0.12]">
-      <div className="mb-3 flex items-baseline justify-between">
-        <h2 className="text-[11px] font-semibold text-ink-muted">{title}</h2>
-        {action && <span className="text-[11px] tabular-nums text-ink-muted">{action}</span>}
+    <section className="hud-panel p-5">
+      <div className="mb-4 flex items-baseline justify-between">
+        <h2 className="font-display text-[18px] font-bold uppercase tracking-[0.06em] text-ink">
+          {title}
+        </h2>
+        {action && <span className="hud-label !text-[11px]">{action}</span>}
       </div>
       {children}
     </section>
@@ -641,14 +652,16 @@ export function TopAgents({ agents, art }: { agents: AgentMastery[]; art: AssetI
       {agents.slice(0, 5).map((a) => (
         <li
           key={a.agent}
-          className="grid grid-cols-[32px_minmax(0,1fr)_auto_auto_auto] items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-white/[0.04]"
+          className="grid grid-cols-[32px_minmax(0,1fr)_auto_auto_auto] items-center gap-2.5 rounded-none px-2 py-1.5 transition-colors hover:bg-white/[0.04]"
         >
           <AgentFace agent={a.agent} art={art} size={32} />
           <div className="min-w-0">
-            <p className="truncate text-[13px] font-medium text-ink">{a.agent}</p>
+            <p className="truncate font-display text-[16px] font-semibold uppercase tracking-[0.04em] text-ink">
+              {a.agent}
+            </p>
             <div className="mt-1 flex items-center gap-2">
               <span className="shrink-0 text-[10px] tabular-nums text-ink-muted">{a.games}G</span>
-              <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/[0.08]">
+              <div className="h-1 flex-1 overflow-hidden bg-white/[0.08]">
                 <div
                   className={
                     'h-full rounded-full ' + (a.winRate >= 50 ? 'bg-win/85' : 'bg-loss/75')
@@ -660,20 +673,26 @@ export function TopAgents({ agents, art }: { agents: AgentMastery[]; art: AssetI
           </div>
           <p
             className={
-              'w-[40px] text-right font-mono text-[12px] font-semibold tabular-nums ' +
+              'w-[40px] text-right font-display text-[16px] font-semibold tabular-nums ' +
               (a.winRate >= 50 ? 'text-win' : 'text-loss')
             }
           >
             {fmt(a.winRate)}%
-            <span className="block text-[9px] font-normal text-ink-muted">WIN</span>
+            <span className="block font-display text-[9.5px] font-semibold uppercase tracking-[0.1em] text-ink-muted">
+              WIN
+            </span>
           </p>
-          <p className="w-[36px] text-right font-mono text-[12px] font-semibold tabular-nums text-ink">
+          <p className="w-[36px] text-right font-display text-[16px] font-semibold tabular-nums text-ink">
             {fmt(a.kd, 2)}
-            <span className="block text-[9px] font-normal text-ink-muted">K/D</span>
+            <span className="block font-display text-[9.5px] font-semibold uppercase tracking-[0.1em] text-ink-muted">
+              K/D
+            </span>
           </p>
-          <p className="w-[34px] text-right font-mono text-[12px] font-semibold tabular-nums text-ink">
+          <p className="w-[34px] text-right font-display text-[16px] font-semibold tabular-nums text-ink">
             {fmt(a.acs)}
-            <span className="block text-[9px] font-normal text-ink-muted">ACS</span>
+            <span className="block font-display text-[9.5px] font-semibold uppercase tracking-[0.1em] text-ink-muted">
+              ACS
+            </span>
           </p>
         </li>
       ))}
@@ -689,7 +708,7 @@ export function MapList({ maps, art = null }: { maps: MapPool[]; art?: AssetInde
         return (
           <li
             key={m.map}
-            className="flex items-center gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-white/[0.04]"
+            className="flex items-center gap-3 rounded-none px-2 py-1.5 transition-colors hover:bg-white/[0.04]"
           >
             {banner ? (
               <img
@@ -721,7 +740,7 @@ export function MapList({ maps, art = null }: { maps: MapPool[]; art?: AssetInde
                   · {m.wins}W-{m.games - m.wins}L
                 </span>
               </div>
-              <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/[0.08]">
+              <div className="mt-1.5 h-1 overflow-hidden bg-white/[0.08]">
                 <div
                   className={
                     'h-full rounded-full transition-[width] duration-300 ' +
@@ -755,7 +774,7 @@ export function MissionList({ missions }: { missions: Mission[] }) {
               {Math.min(m.value, m.target)}/{m.target}
             </span>
           </div>
-          <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/[0.08]">
+          <div className="mt-1.5 h-1 overflow-hidden bg-white/[0.08]">
             <div
               className={'h-full rounded-full ' + (m.done ? 'bg-win/80' : 'bg-accent')}
               style={{ width: `${Math.min(100, (m.value / m.target) * 100)}%` }}
@@ -786,7 +805,7 @@ export function RoleList({ roles, art }: { roles: RoleSplit[]; art: AssetIndex |
                 </span>
               </span>
             </div>
-            <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/[0.08]">
+            <div className="mt-1.5 h-1 overflow-hidden bg-white/[0.08]">
               <div
                 className="h-full rounded-full bg-ink-muted/45"
                 style={{ width: `${Math.max(4, r.share * 100)}%` }}

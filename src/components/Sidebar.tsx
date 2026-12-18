@@ -76,26 +76,22 @@ function NavButton({
       disabled={!item.enabled}
       title={item.label}
       aria-current={active ? 'page' : undefined}
-      className={[
-        'group relative flex min-h-[32px] w-full items-center gap-2.5 rounded-[8px] px-2.5 text-left text-[13px]',
-        'transition-colors duration-150 focus-visible:outline-offset-0',
-        'disabled:opacity-40 disabled:cursor-not-allowed',
-        active
-          ? 'bg-white/[0.07] font-medium text-ink'
-          : 'text-ink-muted hover:bg-white/[0.04] hover:text-ink',
-      ].join(' ')}
+      className="hud-nav-item group justify-center text-left focus-visible:outline-offset-0 disabled:cursor-not-allowed disabled:opacity-40 xl:justify-start"
     >
       <Icon
-        className={'shrink-0 ' + (active ? 'text-ink' : 'text-ink-muted group-hover:text-ink')}
-        width={16}
-        height={16}
+        className={'shrink-0 ' + (active ? 'text-accent' : 'text-ink-muted group-hover:text-ink')}
+        width={17}
+        height={17}
       />
       <span className="sr-only xl:not-sr-only xl:block xl:truncate">{label}</span>
-      {id === 'live' && (
-        <span aria-hidden="true" className="ml-auto hidden text-[11px] text-ink-muted xl:inline">
-          Beta
+      {id === 'live' ? (
+        <span
+          aria-hidden="true"
+          className="ml-auto hidden border border-accent/40 px-1.5 py-px text-[10px] tracking-[0.12em] text-accent xl:inline"
+        >
+          BETA
         </span>
-      )}
+      ) : null}
     </button>
   );
 }
@@ -134,18 +130,18 @@ export function Sidebar({ active, onNavigate }: SidebarProps) {
   return (
     <aside
       aria-label="Primary navigation"
-      className="app-sidebar flex h-full w-[68px] shrink-0 flex-col overflow-y-auto border-r border-white/[0.06] bg-app px-2.5 py-4 xl:w-[228px] xl:px-3"
+      className="app-sidebar flex h-full w-[68px] shrink-0 flex-col overflow-y-auto border-r border-white/[0.06] bg-app py-4 xl:w-[244px]"
     >
-      <div className="mb-6 flex items-center justify-center xl:justify-start xl:px-1.5">
+      <div className="mb-7 flex items-center justify-center px-3 xl:justify-start xl:px-5">
         <BrandLogo />
       </div>
-      <nav className="flex flex-col gap-4" aria-label="Companion sections">
+      <nav className="flex flex-col gap-5" aria-label="Companion sections">
         {groups.map((group) => (
           <div key={group.label}>
-            <p className="mb-1 hidden px-2.5 text-[11px] font-medium text-ink-muted xl:block">
+            <p className="hud-label mb-1.5 hidden px-5 !text-[11px] !tracking-[0.2em] !text-ink-muted/60 xl:block">
               {group.label}
             </p>
-            <div className="flex flex-col gap-0.5">
+            <div className="flex flex-col">
               {group.ids.map((id) => (
                 <NavButton key={id} id={id} active={active === id} onNavigate={onNavigate} />
               ))}
@@ -160,9 +156,9 @@ export function Sidebar({ active, onNavigate }: SidebarProps) {
             onClick={() => setLabExpanded((expanded) => !expanded)}
             title="Practice lab — simulated data"
             aria-label="Toggle practice lab"
-            className="flex min-h-[32px] w-full items-center gap-2.5 rounded-[8px] px-2.5 text-[13px] text-ink-muted transition-colors hover:bg-white/[0.04] hover:text-ink"
+            className="hud-nav-item justify-center xl:justify-start"
           >
-            <BenchmarkIcon width={16} height={16} className="shrink-0" />
+            <BenchmarkIcon width={17} height={17} className="shrink-0" />
             <span className="hidden flex-1 text-left xl:block">Practice lab</span>
             <svg
               className={
@@ -180,14 +176,11 @@ export function Sidebar({ active, onNavigate }: SidebarProps) {
             </svg>
           </button>
           {labExpanded && (
-            <div
-              id="practice-lab-nav"
-              className="mt-1 space-y-0.5 border-l border-white/[0.06] pl-1.5 xl:ml-[17px] xl:pl-2"
-            >
+            <div id="practice-lab-nav" className="mt-1 border-l border-white/[0.08] xl:ml-[20px]">
               {labIds.map((id) => (
                 <NavButton key={id} id={id} active={active === id} onNavigate={onNavigate} />
               ))}
-              <p className="hidden px-2.5 pt-1 text-[11px] text-ink-muted xl:block">
+              <p className="hidden px-3 pt-1.5 text-[11.5px] text-ink-muted/70 xl:block">
                 Sample performance data
               </p>
             </div>
@@ -195,20 +188,23 @@ export function Sidebar({ active, onNavigate }: SidebarProps) {
         </div>
       </nav>
 
-      <div className="mt-auto space-y-1 pt-3">
+      <div className="mt-auto space-y-1 px-0 pt-3">
         <NavButton id="settings" active={active === 'settings'} onNavigate={onNavigate} />
         <button
           type="button"
           onClick={() => onNavigate(account ? 'live' : 'profile')}
-          className="group flex w-full items-center gap-2.5 rounded-[10px] p-1.5 text-left transition-colors hover:bg-white/[0.05]"
+          className="group mx-auto flex w-[calc(100%-16px)] items-center gap-3 border border-white/[0.07] bg-white/[0.02] p-2 text-left transition-colors hover:border-white/[0.14] hover:bg-white/[0.04] xl:w-[calc(100%-24px)]"
           title={accountLabel}
         >
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent font-display text-[12px] font-semibold text-accent-ink">
+          <span
+            className="flex size-9 shrink-0 items-center justify-center bg-accent font-display text-[15px] font-bold text-accent-ink"
+            style={{ clipPath: 'polygon(0 0, 100% 0, 100% 72%, 72% 100%, 0 100%)' }}
+          >
             <span aria-hidden="true">{(account?.name || guestName).slice(0, 1).toUpperCase()}</span>
           </span>
           <span className="sr-only xl:hidden">{accountLabel}</span>
           <span className="hidden min-w-0 flex-1 xl:block">
-            <span className="block truncate text-[13px] font-medium text-ink">
+            <span className="block truncate font-display text-[15px] font-semibold uppercase tracking-[0.04em] text-ink">
               {account?.name || guestName}
             </span>
             <span className="block truncate text-[11.5px] text-ink-muted">
@@ -223,7 +219,7 @@ export function Sidebar({ active, onNavigate }: SidebarProps) {
             aria-hidden="true"
           />
         </button>
-        <div className="hidden items-center justify-between px-2 pt-1 text-[11px] text-ink-muted xl:flex">
+        <div className="hidden items-center justify-between px-5 pt-2 font-mono text-[10.5px] text-ink-muted/60 xl:flex">
           <span>Aventas Companion</span>
           <span className="tabular-nums">v{version}</span>
         </div>

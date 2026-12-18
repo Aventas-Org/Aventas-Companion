@@ -102,7 +102,7 @@ function WeaponCard({ weapon }: { weapon: WeaponArt }) {
         </span>
       </div>
 
-      <div className="flex h-20 items-center justify-center rounded-[8px] border border-white/[0.06] bg-[#090D14]/75 px-4 py-2">
+      <div className="flex h-20 items-center justify-center rounded-[8px] border border-white/[0.06] bg-app/75 px-4 py-2">
         {artSrc && !imgFailed ? (
           <img
             src={artSrc}
@@ -117,7 +117,7 @@ function WeaponCard({ weapon }: { weapon: WeaponArt }) {
         )}
       </div>
 
-      <dl className="grid grid-cols-3 divide-x divide-white/[0.06] rounded-[8px] border border-white/[0.06] bg-[#090D14]/55 py-2 text-center text-[11px]">
+      <dl className="grid grid-cols-3 divide-x divide-white/[0.06] rounded-[8px] border border-white/[0.06] bg-app/55 py-2 text-center text-[11px]">
         <div className="px-2">
           <dt className="text-[11.5px] text-ink-muted">Fire rate</dt>
           <dd className="mt-0.5 font-display text-[13px] font-semibold tabular-nums text-ink">
@@ -144,7 +144,7 @@ function WeaponCard({ weapon }: { weapon: WeaponArt }) {
             <span>Range</span>
             <span>Head / Body / Leg</span>
           </div>
-          <div className="divide-y divide-white/[0.05] rounded-[8px] border border-white/[0.06] bg-[#090D14]/45">
+          <div className="divide-y divide-white/[0.05] rounded-[8px] border border-white/[0.06] bg-app/45">
             {weapon.damageRanges.map((range, idx) => (
               <div
                 key={`${range.rangeStartMeters}-${range.rangeEndMeters}-${idx}`}
@@ -221,7 +221,7 @@ function WeaponsTab({ assets }: { assets: AssetIndex | null }) {
                   'rounded-[6px] border px-2.5 py-1.5 text-xs font-medium transition-colors ' +
                   (active
                     ? 'border-accent/50 bg-accent/15 text-ink'
-                    : 'border-white/[0.07] bg-[#090D14]/60 text-ink-muted hover:border-white/[0.15] hover:text-ink')
+                    : 'border-white/[0.07] bg-app/60 text-ink-muted hover:border-white/[0.15] hover:text-ink')
                 }
               >
                 {cat}
@@ -236,7 +236,7 @@ function WeaponsTab({ assets }: { assets: AssetIndex | null }) {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search weapons…"
             aria-label="Search weapons"
-            className="w-full rounded-[7px] border border-white/[0.08] bg-[#090D14]/80 px-3 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+            className="w-full rounded-[7px] border border-white/[0.08] bg-app/80 px-3 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
           />
         </div>
       </div>
@@ -290,7 +290,7 @@ function AbilityRow({
   const keyLabel = formatAbilitySlot(slot);
 
   return (
-    <div className="flex items-start gap-3 rounded-[8px] border border-white/[0.06] bg-[#090D14]/55 p-3">
+    <div className="flex items-start gap-3 rounded-[8px] border border-white/[0.06] bg-app/55 p-3">
       <div className="flex size-10 shrink-0 items-center justify-center rounded-[7px] border border-white/[0.07] bg-panel">
         {icon && !imgFailed ? (
           <img
@@ -383,7 +383,7 @@ function AgentsTab({ assets }: { assets: AssetIndex | null }) {
                   'inline-flex items-center gap-1.5 rounded-[6px] border px-2.5 py-1.5 text-xs font-medium transition-colors ' +
                   (active
                     ? 'border-accent/50 bg-accent/15 text-ink'
-                    : 'border-white/[0.07] bg-[#090D14]/60 text-ink-muted hover:border-white/[0.15] hover:text-ink')
+                    : 'border-white/[0.07] bg-app/60 text-ink-muted hover:border-white/[0.15] hover:text-ink')
                 }
               >
                 {role !== 'All' && <RoleMark role={role} art={assets} size={13} />}
@@ -399,7 +399,7 @@ function AgentsTab({ assets }: { assets: AssetIndex | null }) {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search agents…"
             aria-label="Search agents"
-            className="w-full rounded-[7px] border border-white/[0.08] bg-[#090D14]/80 px-3 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+            className="w-full rounded-[7px] border border-white/[0.08] bg-app/80 px-3 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
           />
         </div>
       </div>
@@ -467,7 +467,7 @@ function AgentsTab({ assets }: { assets: AssetIndex | null }) {
                     loading="lazy"
                     draggable={false}
                     onError={() => setPortraitFailed(true)}
-                    className="size-[72px] shrink-0 rounded-[8px] border border-white/[0.08] bg-[#090D14]/70 object-cover object-top"
+                    className="size-[72px] shrink-0 rounded-[8px] border border-white/[0.08] bg-app/70 object-cover object-top"
                   />
                 ) : (
                   <AgentFace agent={selectedAgent.name} art={assets} size={64} />
@@ -478,7 +478,7 @@ function AgentsTab({ assets }: { assets: AssetIndex | null }) {
                       {selectedAgent.name}
                     </h3>
                     {selectedAgent.role && (
-                      <span className="inline-flex items-center gap-1.5 rounded-[5px] border border-white/[0.08] bg-[#090D14]/70 px-2 py-0.5 text-[11px] font-medium text-ink-muted">
+                      <span className="inline-flex items-center gap-1.5 rounded-[5px] border border-white/[0.08] bg-app/70 px-2 py-0.5 text-[11px] font-medium text-ink-muted">
                         <RoleMark role={selectedAgent.role} art={assets} size={12} />
                         {selectedAgent.role}
                       </span>
@@ -613,7 +613,7 @@ function MapLineupsSection({
       />
 
       {/* Filters */}
-      <div className="flex flex-col gap-2.5 rounded-[8px] border border-white/[0.06] bg-[#090D14]/65 p-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-2.5 rounded-[8px] border border-white/[0.06] bg-app/65 p-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter lineups by agent">
           <button
             type="button"
@@ -674,7 +674,7 @@ function MapLineupsSection({
       {composerOpen && (
         <form
           onSubmit={handleAddLineup}
-          className="space-y-3 rounded-[9px] border border-[#FF4655]/30 bg-[#090D14]/85 p-4"
+          className="space-y-3 rounded-[9px] border border-[#FF4655]/30 bg-app/85 p-4"
         >
           <div className="flex items-center justify-between">
             <p className="font-display text-xs font-semibold uppercase tracking-[0.08em] text-ink">
@@ -813,7 +813,7 @@ function MapLineupsSection({
 
       {/* Lineups Grid */}
       {filteredLineups.length === 0 ? (
-        <div className="rounded-[8px] border border-white/[0.06] bg-[#090D14]/55 p-5 text-center">
+        <div className="rounded-[8px] border border-white/[0.06] bg-app/55 p-5 text-center">
           <p className="text-xs font-medium text-ink">
             No lineups match the current filter on {mapName}.
           </p>
@@ -827,7 +827,7 @@ function MapLineupsSection({
           {filteredLineups.map((entry) => (
             <article
               key={entry.id}
-              className="flex flex-col justify-between gap-3 rounded-[9px] border border-white/[0.07] bg-[#090D14]/65 p-4 transition-colors hover:border-white/[0.15]"
+              className="flex flex-col justify-between gap-3 rounded-[9px] border border-white/[0.07] bg-app/65 p-4 transition-colors hover:border-white/[0.15]"
             >
               <div className="space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
@@ -981,7 +981,7 @@ function MapsTab({ assets }: { assets: AssetIndex | null }) {
                 'rounded-[6px] border px-3 py-1.5 text-xs font-medium transition-colors ' +
                 (active
                   ? 'border-accent/55 bg-accent/15 text-ink'
-                  : 'border-white/[0.07] bg-[#090D14]/60 text-ink-muted hover:border-white/[0.15] hover:text-ink')
+                  : 'border-white/[0.07] bg-app/60 text-ink-muted hover:border-white/[0.15] hover:text-ink')
               }
             >
               {map.name}
@@ -993,7 +993,7 @@ function MapsTab({ assets }: { assets: AssetIndex | null }) {
       {selectedMap && (
         <div className="space-y-4">
           <div className="overflow-hidden rounded-[10px] border border-white/[0.07] bg-panel">
-            <div className="relative h-44 w-full bg-[#090D14] sm:h-52">
+            <div className="relative h-44 w-full bg-app sm:h-52">
               {heroArt && !bannerFailed ? (
                 <img
                   src={heroArt}
@@ -1019,7 +1019,7 @@ function MapsTab({ assets }: { assets: AssetIndex | null }) {
                   </h3>
                 </div>
                 <div className="flex items-center gap-2 text-xs tabular-nums">
-                  <span className="rounded-[5px] border border-white/[0.08] bg-[#090D14]/80 px-2.5 py-1 font-medium text-ink-muted">
+                  <span className="rounded-[5px] border border-white/[0.08] bg-app/80 px-2.5 py-1 font-medium text-ink-muted">
                     {groupedCallouts.length} callouts
                   </span>
                   {hasSchematic && (
@@ -1035,7 +1035,7 @@ function MapsTab({ assets }: { assets: AssetIndex | null }) {
           <div className="grid gap-4 lg:grid-cols-2">
             <section className="space-y-3 rounded-[10px] border border-white/[0.07] bg-panel p-5">
               <SectionHeading title="Top-down Minimap" detail="Official minimap radar geometry" />
-              <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-[8px] border border-white/[0.06] bg-[#090D14]/80 p-3">
+              <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-[8px] border border-white/[0.06] bg-app/80 p-3">
                 {selectedMap.minimap && !minimapFailed ? (
                   <img
                     src={selectedMap.minimap}
@@ -1072,7 +1072,7 @@ function MapsTab({ assets }: { assets: AssetIndex | null }) {
                       {groupedCallouts.map((c) => (
                         <div
                           key={`${c.superRegion}-${c.region}`}
-                          className="flex items-center justify-between rounded-[7px] border border-white/[0.06] bg-[#090D14]/55 px-3 py-2 text-xs"
+                          className="flex items-center justify-between rounded-[7px] border border-white/[0.06] bg-app/55 px-3 py-2 text-xs"
                         >
                           <span className="font-medium text-ink">{c.region}</span>
                           <span className="text-[11.5px] text-ink-muted">{c.superRegion}</span>
@@ -1097,7 +1097,7 @@ function MapsTab({ assets }: { assets: AssetIndex | null }) {
                 {groupedCallouts.map((c) => (
                   <div
                     key={`${c.superRegion}-${c.region}`}
-                    className="flex items-center justify-between rounded-[7px] border border-white/[0.06] bg-[#090D14]/55 px-3 py-2 text-xs"
+                    className="flex items-center justify-between rounded-[7px] border border-white/[0.06] bg-app/55 px-3 py-2 text-xs"
                   >
                     <span className="truncate font-medium text-ink">{c.region}</span>
                     <span className="ml-2 shrink-0 text-[11.5px] text-ink-muted">
@@ -1194,8 +1194,8 @@ function RanksTab({ assets }: { assets: AssetIndex | null }) {
                       className={
                         'flex items-center justify-between gap-3 rounded-[8px] border px-3.5 py-2.5 transition-colors ' +
                         (isDiamond
-                          ? 'border-accent/25 bg-[#090D14]/75 hover:border-accent/45'
-                          : 'border-white/[0.06] bg-[#090D14]/55 hover:border-white/[0.14]')
+                          ? 'border-accent/25 bg-app/75 hover:border-accent/45'
+                          : 'border-white/[0.06] bg-app/55 hover:border-white/[0.14]')
                       }
                     >
                       <div className="flex items-center gap-3">

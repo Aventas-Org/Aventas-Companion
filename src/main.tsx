@@ -5,6 +5,7 @@ import { detectAppView } from './services/overlayWindow';
 import { initTheme } from './services/theme';
 import { watchUnhandledErrors } from './platform/crashReports';
 import './index.css';
+import './styles/hud.css';
 
 // Each window downloads only its own UI.
 const App = lazy(() => import('./App'));

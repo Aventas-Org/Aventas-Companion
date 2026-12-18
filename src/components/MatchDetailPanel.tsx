@@ -55,7 +55,7 @@ function TeamScoreboardTable({
   const sorted = [...rows].sort((a, b) => (isNum(b.acs) ? b.acs : 0) - (isNum(a.acs) ? a.acs : 0));
 
   return (
-    <div className="overflow-hidden rounded-[8px] border border-white/[0.06] bg-[#090D14]/55">
+    <div className="overflow-hidden border border-white/[0.06] bg-app/55">
       <div className="flex items-center justify-between border-b border-white/[0.06] px-3 py-2">
         <span
           className={[
@@ -168,7 +168,7 @@ function MatchScoreboardSection({
 }) {
   if (!scoreboard || scoreboard.length === 0) {
     return (
-      <div className="rounded-[8px] border border-white/[0.06] bg-[#090D14]/55 p-4 text-center">
+      <div className="border border-white/[0.06] bg-app/55 p-4 text-center">
         <p className="text-[11px] text-ink-muted">
           10-player scoreboard unavailable for this match.
         </p>
@@ -217,12 +217,12 @@ export function MatchDetailPanel({ match, onClose, art = null }: MatchDetailPane
   const scoreboardCount = match.scoreboard?.length ?? 0;
 
   return (
-    <div className="sticky top-6 overflow-hidden rounded-[10px] border border-white/[0.07] bg-panel">
+    <div className="hud-panel sticky top-6 overflow-hidden">
       {/* Top 3px outcome bar */}
       <div className={`h-[3px] w-full ${isVictory ? 'bg-win' : 'bg-loss'}`} aria-hidden="true" />
 
       {/* Map banner header */}
-      <div className="relative overflow-hidden border-b border-white/[0.07] bg-[#090D14]/80 px-5 pb-4 pt-4">
+      <div className="relative overflow-hidden border-b border-white/[0.07] bg-app/80 px-5 pb-4 pt-4">
         {bannerUrl && !bannerFailed && (
           <img
             src={bannerUrl}
@@ -267,7 +267,7 @@ export function MatchDetailPanel({ match, onClose, art = null }: MatchDetailPane
             type="button"
             onClick={onClose}
             aria-label="Close match details"
-            className="rounded-[6px] border border-white/[0.08] bg-[#090D14]/75 p-1.5 text-ink-muted transition-colors hover:border-white/[0.18] hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+            className="border border-white/[0.08] bg-app/75 p-1.5 text-ink-muted transition-colors hover:border-white/[0.18] hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             <svg
               width="15"
@@ -308,7 +308,7 @@ export function MatchDetailPanel({ match, onClose, art = null }: MatchDetailPane
           {isNum(match.rrChange) && (
             <span
               className={[
-                'rounded-[6px] border px-2.5 py-1 font-display text-xs font-semibold tabular-nums',
+                'border px-2.5 py-1 font-display text-xs font-semibold tabular-nums',
                 match.rrChange >= 0
                   ? 'border-win/25 bg-win/10 text-win'
                   : 'border-loss/25 bg-loss/10 text-loss',
@@ -321,7 +321,7 @@ export function MatchDetailPanel({ match, onClose, art = null }: MatchDetailPane
         </div>
 
         {/* Key combat metrics */}
-        <div className="grid grid-cols-4 gap-2 rounded-[8px] border border-white/[0.06] bg-[#090D14]/65 p-3 text-center">
+        <div className="grid grid-cols-4 gap-2 border border-white/[0.06] bg-app/65 p-3 text-center">
           <div>
             <p className="font-display text-base font-semibold tabular-nums text-ink">
               {match.kills}/{match.deaths}/{match.assists}
@@ -356,7 +356,7 @@ export function MatchDetailPanel({ match, onClose, art = null }: MatchDetailPane
         <div
           role="tablist"
           aria-label="Match detail sections"
-          className="grid grid-cols-2 gap-1 rounded-[8px] border border-white/[0.06] bg-[#090D14]/75 p-1"
+          className="grid grid-cols-2 gap-1 border border-white/[0.06] bg-app/75 p-1"
         >
           <button
             type="button"
@@ -364,7 +364,7 @@ export function MatchDetailPanel({ match, onClose, art = null }: MatchDetailPane
             aria-selected={activeTab === 'overview'}
             onClick={() => setActiveTab('overview')}
             className={[
-              'rounded-[6px] px-3 py-1.5 text-[11px] font-semibold transition-colors',
+              'px-3 py-1.5 text-[11px] font-semibold transition-colors',
               activeTab === 'overview'
                 ? 'bg-panel text-ink shadow-sm ring-1 ring-white/[0.08]'
                 : 'text-ink-muted hover:text-ink',
@@ -378,7 +378,7 @@ export function MatchDetailPanel({ match, onClose, art = null }: MatchDetailPane
             aria-selected={activeTab === 'scoreboard'}
             onClick={() => setActiveTab('scoreboard')}
             className={[
-              'flex items-center justify-center gap-1.5 rounded-[6px] px-3 py-1.5 text-[11px] font-semibold transition-colors',
+              'flex items-center justify-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold transition-colors',
               activeTab === 'scoreboard'
                 ? 'bg-panel text-ink shadow-sm ring-1 ring-white/[0.08]'
                 : 'text-ink-muted hover:text-ink',
@@ -406,7 +406,7 @@ export function MatchDetailPanel({ match, onClose, art = null }: MatchDetailPane
             </div>
 
             {/* Hit Distribution (HS / BS / LS%) */}
-            <div className="rounded-[8px] border border-white/[0.06] bg-[#090D14]/55 p-3">
+            <div className="border border-white/[0.06] bg-app/55 p-3">
               <div className="mb-2 flex items-center justify-between">
                 <span className="av-eyebrow">Hit Distribution</span>
                 {hasHs && (
@@ -466,7 +466,7 @@ export function MatchDetailPanel({ match, onClose, art = null }: MatchDetailPane
 
             {/* Top Weapon & Multikills */}
             <div className="grid grid-cols-2 gap-2.5">
-              <div className="rounded-[8px] border border-white/[0.06] bg-[#090D14]/55 p-3">
+              <div className="border border-white/[0.06] bg-app/55 p-3">
                 <p className="av-eyebrow">Top Weapon</p>
                 {match.topWeapon ? (
                   (() => {
@@ -497,7 +497,7 @@ export function MatchDetailPanel({ match, onClose, art = null }: MatchDetailPane
                   <p className="mt-1.5 font-display text-sm font-semibold text-ink-muted">—</p>
                 )}
               </div>
-              <div className="rounded-[8px] border border-white/[0.06] bg-[#090D14]/55 p-3">
+              <div className="border border-white/[0.06] bg-app/55 p-3">
                 <p className="av-eyebrow">Multikills</p>
                 {match.multikills ? (
                   <div className="mt-2 flex items-center gap-2.5 text-xs tabular-nums">
@@ -520,7 +520,7 @@ export function MatchDetailPanel({ match, onClose, art = null }: MatchDetailPane
             </div>
 
             {/* Compact Round-by-Round Timeline */}
-            <div className="rounded-[8px] border border-white/[0.06] bg-[#090D14]/55 p-3">
+            <div className="border border-white/[0.06] bg-app/55 p-3">
               <div className="mb-2 flex items-center justify-between">
                 <span className="av-eyebrow">Round Timeline</span>
                 {match.roundEvents && match.roundEvents.length > 0 && (
@@ -547,7 +547,7 @@ export function MatchDetailPanel({ match, onClose, art = null }: MatchDetailPane
                           key={ev.round}
                           title={`Round ${ev.round}: ${isWin ? 'Win' : 'Loss'} · ${ev.buyType} · ${ev.kills}K${ev.clutch ? ' · Clutch' : ''}`}
                           className={[
-                            'relative flex min-w-[33px] flex-col items-center rounded-[5px] border px-1.5 py-1 text-[10px] leading-tight tabular-nums',
+                            'relative flex min-w-[33px] flex-col items-center border px-1.5 py-1 text-[10px] leading-tight tabular-nums',
                             isWin
                               ? 'border-win/35 bg-win/10 text-win'
                               : 'border-loss/30 bg-loss/10 text-loss',
@@ -588,7 +588,7 @@ export function MatchDetailPanel({ match, onClose, art = null }: MatchDetailPane
 
             {/* Tactical Minimap */}
             {minimapUrl && !minimapFailed && (
-              <div className="rounded-[8px] border border-white/[0.06] bg-[#090D14]/65 p-3">
+              <div className="border border-white/[0.06] bg-app/65 p-3">
                 <div className="mb-2 flex items-center justify-between">
                   <span className="av-eyebrow">Tactical Minimap</span>
                   <span className="text-[10px] uppercase tracking-wider text-ink-muted">
