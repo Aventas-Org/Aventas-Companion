@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { ComponentType } from 'react';
+import { createPortal } from 'react-dom';
 import { Sidebar } from './components/Sidebar';
 import { CommandPalette } from './components/CommandPalette';
 import { OfflineBanner } from './components/OfflineBanner';
@@ -136,6 +137,7 @@ function Workbench() {
 
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
+      if (onboarding) return;
       const target = event.target as HTMLElement | null;
       const isEditable =
         target instanceof HTMLInputElement ||
@@ -168,10 +170,16 @@ function Workbench() {
     };
     window.addEventListener('keydown', keydown);
     return () => window.removeEventListener('keydown', keydown);
-  }, []);
+  }, [onboarding]);
 
   return (
-    <div className="app-shell flex h-screen w-screen min-w-[320px] overflow-hidden text-ink">
+    <div
+      className="app-shell flex h-screen w-screen min-w-[320px] overflow-hidden text-ink"
+      aria-hidden={onboarding || undefined}
+      ref={(node) => {
+        if (node) node.inert = onboarding;
+      }}
+    >
       <Sidebar active={active} onNavigate={setActive} onSearch={() => setSearchOpen(true)} />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <header className="app-topbar z-20 flex h-[60px] shrink-0 items-center justify-between gap-4 border-b border-white/[0.06] bg-app/90 px-5 backdrop-blur-xl xl:px-8">
@@ -266,14 +274,16 @@ function Workbench() {
         onDismiss={dismissRecap}
         onViewMatches={() => setActive('matches')}
       />
-      {onboarding && (
-        <Onboarding
-          onDone={() => {
-            setOnboarding(false);
-            setActive('overview');
-          }}
-        />
-      )}
+      {onboarding &&
+        createPortal(
+          <Onboarding
+            onDone={() => {
+              setOnboarding(false);
+              setActive('overview');
+            }}
+          />,
+          document.body,
+        )}
     </div>
   );
 }
