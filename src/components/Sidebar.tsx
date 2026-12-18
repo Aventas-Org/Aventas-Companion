@@ -180,7 +180,7 @@ export function Sidebar({ active, onNavigate }: SidebarProps) {
               {labIds.map((id) => (
                 <NavButton key={id} id={id} active={active === id} onNavigate={onNavigate} />
               ))}
-              <p className="hidden px-3 pt-1.5 text-[11.5px] text-ink-muted/70 xl:block">
+              <p className="hidden px-3 pt-1.5 text-[11.5px] text-ink-muted xl:block">
                 Sample performance data
               </p>
             </div>
@@ -219,7 +219,7 @@ export function Sidebar({ active, onNavigate }: SidebarProps) {
             aria-hidden="true"
           />
         </button>
-        <div className="hidden items-center justify-between px-5 pt-2 font-mono text-[10.5px] text-ink-muted/60 xl:flex">
+        <div className="hidden items-center justify-between px-5 pt-2 font-mono text-[10.5px] text-ink-muted xl:flex">
           <span>Aventas Companion</span>
           <span className="tabular-nums">v{version}</span>
         </div>
