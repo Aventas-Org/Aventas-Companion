@@ -127,6 +127,7 @@ export function getPreset(id: string): ThemePreset {
 }
 
 export function resolvePalette(preset: ThemePreset, _systemPrefersDark?: boolean): ThemePalette {
+  void _systemPrefersDark;
   return preset.dark;
 }
 

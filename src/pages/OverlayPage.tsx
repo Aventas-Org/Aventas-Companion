@@ -1,4 +1,4 @@
-import { useAnalysis } from '../hooks/useAnalysis';
+import { useOverlayAnalysis } from '../hooks/useAnalysis';
 import { useValorantAssets } from '../hooks/useValorantAssets';
 import { AgentFace, RankBadge } from '../components/ValorantGrind';
 import { useOverlayPrefs, type OverlayCorner } from '../services/overlayPrefs';
@@ -42,7 +42,7 @@ function StatRow({ label, value, hint }: { label: string; value: string; hint?: 
 }
 
 export function OverlayPage() {
-  const { session, recent } = useAnalysis();
+  const { session, recent, isLive } = useOverlayAnalysis();
   const art = useValorantAssets();
   const { prefs } = useOverlayPrefs();
   const { record, openingDuels, clutch, economy, utility, insights } = recent;
@@ -72,8 +72,12 @@ export function OverlayPage() {
                 Post-match HUD
               </span>
             )}
-            <span className="rounded bg-warn/15 px-1.5 py-0.5 text-[10px] font-medium text-warn">
-              Demo data
+            <span
+              className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                isLive ? 'bg-win/15 text-win' : 'bg-warn/15 text-warn'
+              }`}
+            >
+              {isLive ? 'Live data' : 'Sample data'}
             </span>
           </div>
         </div>

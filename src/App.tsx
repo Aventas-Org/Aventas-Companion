@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { ComponentType } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { CommandPalette } from './components/CommandPalette';
@@ -14,6 +14,7 @@ import {
   usePostMatchRecap,
 } from './platform/LiveGame';
 import { applyCloseToTray, storedPref } from './platform/desktopPrefs';
+import { setOverlayVisible } from './services/overlayWindow';
 import { NAV_ITEMS, type NavId } from './components/nav';
 import { Onboarding, needsOnboarding } from './platform/Onboarding';
 import { UpdateBar, UpdaterProvider } from './platform/updates';
@@ -78,6 +79,14 @@ const PAGES: Record<NavId, ComponentType<PageProps>> = {
   settings: SettingsPage,
 };
 
+const DATA_PAGES = new Set<NavId>([
+  'performance',
+  'benchmark',
+  'insights',
+  'matches',
+  'statistics',
+]);
+
 function Workbench() {
   const [active, setActive] = useState<NavId>('overview');
   const [searchOpen, setSearchOpen] = useState(false);
@@ -92,8 +101,17 @@ function Workbench() {
   const valorantStatus = useValorantStatus();
   const gameRunning =
     valorantStatus.phase === 'ready' && valorantStatus.response.status === 'running';
+  const prevGameRunningRef = useRef(false);
   const [sessionStart, setSessionStart] = useState<number | null>(null);
   const [sessionSeconds, setSessionSeconds] = useState(0);
+
+  useEffect(() => {
+    const wasRunning = prevGameRunningRef.current;
+    prevGameRunningRef.current = gameRunning;
+    if (wasRunning && !gameRunning && storedPref('overlayAutoHide', true)) {
+      void setOverlayVisible(false);
+    }
+  }, [gameRunning]);
 
   useEffect(() => {
     if (!gameRunning) {
@@ -114,7 +132,7 @@ function Workbench() {
 
   const Page = PAGES[active];
   const item = NAV_ITEMS.find((entry) => entry.id === active)!;
-  const isDemo = item.label.startsWith('Demo:');
+  const isDataPage = DATA_PAGES.has(active);
 
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
@@ -163,14 +181,14 @@ function Workbench() {
             </span>
             <span className="hidden h-3 w-px bg-white/[0.1] md:inline" aria-hidden="true" />
             <span className="truncate font-display text-[13.5px] font-semibold tracking-[-0.01em] text-ink">
-              {item.label.startsWith('Demo: ') ? item.label.replace('Demo: ', '') : item.label}
+              {item.label}
             </span>
-            {isDemo && (
+            {isDataPage && (
               <span
                 className="a-chip hidden !rounded-[5px] !px-2 !py-0.5 md:inline-flex"
-                data-tone="warning"
+                data-tone={phase === 'signed-in' ? 'live' : 'warning'}
               >
-                Sample data
+                {phase === 'signed-in' ? 'Live sync' : 'Sample data'}
               </span>
             )}
           </div>

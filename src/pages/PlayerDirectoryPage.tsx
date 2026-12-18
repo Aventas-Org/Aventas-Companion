@@ -14,7 +14,8 @@ import { useValorantAssets } from '../hooks/useValorantAssets';
 import { AgentFace, RankBadge, RoleMark } from '../components/ValorantGrind';
 import { agentArt, mapArt } from '../services/valorant-assets.mjs';
 import { useProfile } from '../services/profile';
-import { getDemoSession } from '../services/analysisData';
+import { useAnalysis } from '../hooks/useAnalysis';
+import type { AnalysisSession } from '../types/analysis';
 
 interface Rank {
   tier: string;
@@ -89,8 +90,10 @@ interface SelfBaseline {
   adr: number;
 }
 
-function buildSelfBaseline(profile: ReturnType<typeof useProfile>): SelfBaseline {
-  const session = getDemoSession();
+function buildSelfBaseline(
+  profile: ReturnType<typeof useProfile>,
+  session: AnalysisSession,
+): SelfBaseline {
   const total = session.matches.length;
   const wins = session.matches.filter((m) => m.result === 'win').length;
   const winRate = total > 0 ? (wins / total) * 100 : 0;
@@ -124,10 +127,12 @@ function PlayerComparisonCard({
   target,
   self,
   art,
+  isLive,
 }: {
   target: PublicPlayer;
   self: SelfBaseline;
   art: ReturnType<typeof useValorantAssets>;
+  isLive: boolean;
 }) {
   const stats = target.statistics && target.statistics.games > 0 ? target.statistics : null;
 
@@ -180,7 +185,8 @@ function PlayerComparisonCard({
             Side-by-Side Comparison
           </h3>
           <p className="mt-0.5 text-[11px] text-ink-muted">
-            Your local career baseline vs {target.riotId}#{target.tagline}
+            {isLive ? 'Your live synced baseline' : 'Your local sample baseline'} vs {target.riotId}
+            #{target.tagline}
           </p>
         </div>
         <span className="rounded-[6px] border border-white/[0.08] bg-app px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-ink-muted">
@@ -276,7 +282,8 @@ function PlayerComparisonCard({
 export function PlayerDirectoryPage() {
   const art = useValorantAssets();
   const profile = useProfile();
-  const selfBaseline = buildSelfBaseline(profile);
+  const { session, isLive } = useAnalysis();
+  const selfBaseline = buildSelfBaseline(profile, session);
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<Status>('idle');
   const [searchError, setSearchError] = useState('');
@@ -631,7 +638,7 @@ export function PlayerDirectoryPage() {
                 />
               )}
 
-              <PlayerComparisonCard target={active} self={selfBaseline} art={art} />
+              <PlayerComparisonCard target={active} self={selfBaseline} art={art} isLive={isLive} />
 
               {!!active.topAgents?.length && (
                 <div className="overflow-hidden rounded-[12px] border border-white/[0.07] bg-panel">

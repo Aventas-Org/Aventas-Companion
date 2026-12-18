@@ -102,7 +102,7 @@ function NavButton({
 
 export function Sidebar({ active, onNavigate }: SidebarProps) {
   const [labExpanded, setLabExpanded] = useState(() => labIds.includes(active));
-  const [version, setVersion] = useState('0.1.0');
+  const [version, setVersion] = useState('0.2.2');
   const { phase, account } = useAventasAccount();
   const profile = useProfile();
   useEffect(() => {
@@ -115,7 +115,7 @@ export function Sidebar({ active, onNavigate }: SidebarProps) {
         if (!cancelled && v) setVersion(v);
       })
       .catch(() => {
-        // Fallback to '0.1.0' in browser preview
+        // Fallback to '0.2.2' in browser preview
       });
     return () => {
       cancelled = true;
