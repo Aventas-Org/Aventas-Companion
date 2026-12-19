@@ -5,10 +5,11 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { AxeBuilder } from '@axe-core/playwright';
 
-const DIST = new URL('../dist/', import.meta.url).pathname;
+const DIST = fileURLToPath(new URL('../dist/', import.meta.url));
 const TYPES = {
   '.html': 'text/html',
   '.js': 'text/javascript',
@@ -43,7 +44,7 @@ before(async () => {
       /^(\.\.[/\\])+/,
       '',
     );
-    const file = join(DIST, path === '/' ? 'index.html' : path);
+    const file = join(DIST, path === '/' || path === '\\' ? 'index.html' : path);
     try {
       const body = await readFile(file);
       res
