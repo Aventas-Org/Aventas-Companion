@@ -48,6 +48,10 @@ function errorMessage(err: unknown): string {
   return 'Could not verify your Aventas session.';
 }
 
+function isPreviewEnvironment(message: string): boolean {
+  return /reading 'invoke'|__TAURI_INTERNALS__/i.test(message);
+}
+
 function isUnauthenticatedError(message: string): boolean {
   return /sign in to your aventas account first|session expired|credentials were rejected|unauthorized|\b401\b/i.test(
     message,
@@ -86,9 +90,10 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       if (revision.current !== operation) return;
       const message = errorMessage(err);
-      const unauthenticated = isUnauthenticatedError(message);
+      const preview = isPreviewEnvironment(message);
+      const unauthenticated = preview || isUnauthenticatedError(message);
       setOffline(!unauthenticated && isOfflineError(message));
-      setError(message === 'Sign in to your Aventas account first.' ? null : message);
+      setError(preview || message === 'Sign in to your Aventas account first.' ? null : message);
       setAccount(null);
       setPhase('signed-out');
     }
