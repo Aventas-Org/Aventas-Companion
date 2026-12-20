@@ -1,6 +1,7 @@
 // Prevents an extra console window on Windows in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod analytics;
 mod cache;
 mod network_probe;
 mod crash;
@@ -75,7 +76,8 @@ fn main() {
             system_metrics::read_system_metrics,
             network_probe::probe_aventas_connection,
             set_overlay_visible,
-            set_overlay_click_through
+            set_overlay_click_through,
+            analytics::compute_match_stats_bundle
         ])
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_deep_link::init())

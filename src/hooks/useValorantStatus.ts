@@ -20,34 +20,72 @@ export function useValorantStatus(): ValorantStatusState {
 
   useEffect(() => {
     let cancelled = false;
-    let intervalId: ReturnType<typeof setInterval> | null = null;
+    let intervalId: number | null = null;
 
     const runCheck = async () => {
       try {
         const response = await checkValorantProcess();
         if (!cancelled) {
-          setState({ phase: 'ready', response });
+          setState((prev) => {
+            if (
+              prev.phase === 'ready' &&
+              prev.response.status === response.status &&
+              prev.response.processName === response.processName
+            ) {
+              return prev;
+            }
+            return { phase: 'ready', response };
+          });
         }
       } catch {
         if (!cancelled) {
-          setState({ phase: 'error' });
+          setState((prev) => (prev.phase === 'error' ? prev : { phase: 'error' }));
         }
+      }
+    };
+
+    const stopPolling = () => {
+      if (intervalId !== null) {
+        window.clearInterval(intervalId);
+        intervalId = null;
+      }
+    };
+
+    const startPolling = () => {
+      stopPolling();
+      intervalId = window.setInterval(() => {
+        if (typeof document !== 'undefined' && document.hidden) return;
+        void runCheck();
+      }, REFRESH_INTERVAL_MS);
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stopPolling();
+      } else {
+        void runCheck();
+        startPolling();
       }
     };
 
     // Initial check
     void runCheck();
 
-    // Periodic refresh
-    intervalId = window.setInterval(() => {
-      void runCheck();
-    }, REFRESH_INTERVAL_MS);
+    // Periodic refresh while visible
+    if (typeof document === 'undefined' || !document.hidden) {
+      startPolling();
+    }
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
 
     // Cleanup on unmount
     return () => {
       cancelled = true;
-      if (intervalId !== null) {
-        window.clearInterval(intervalId);
+      stopPolling();
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
       }
     };
   }, []);

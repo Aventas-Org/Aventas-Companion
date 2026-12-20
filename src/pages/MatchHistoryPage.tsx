@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import type { Match, MatchFilter } from '../types/match';
 import { MatchFilter as MatchFilterTabs } from '../components/MatchFilter';
 import { MatchHistoryItem } from '../components/MatchHistoryItem';
@@ -20,22 +20,23 @@ export function MatchHistoryPage() {
     return allMatches;
   }, [allMatches, filter]);
 
-  const selectedMatch: Match | undefined = selectedMatchId
-    ? allMatches.find((m) => m.id === selectedMatchId)
-    : undefined;
+  const selectedMatch: Match | undefined = useMemo(
+    () => (selectedMatchId ? allMatches.find((m) => m.id === selectedMatchId) : undefined),
+    [allMatches, selectedMatchId],
+  );
 
   const handleFilterChange = (newFilter: MatchFilter) => {
     setFilter(newFilter);
     setSelectedMatchId(null);
   };
 
-  const handleSelectMatch = (match: Match) => {
+  const handleSelectMatch = useCallback((match: Match) => {
     setSelectedMatchId(match.id);
-  };
+  }, []);
 
-  const handleClearSelection = () => {
+  const handleClearSelection = useCallback(() => {
     setSelectedMatchId(null);
-  };
+  }, []);
 
   return (
     <div className="page-stage space-y-5">

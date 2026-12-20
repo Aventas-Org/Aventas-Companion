@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { useValorantAssets } from '../hooks/useValorantAssets';
 import type { AgentArt, AssetIndex, MapArt, WeaponArt } from '../services/valorant-assets.d.mts';
 import { rankArt } from '../services/valorant-assets.mjs';
@@ -77,7 +77,7 @@ function WeaponSilhouette() {
   );
 }
 
-function WeaponCard({ weapon }: { weapon: WeaponArt }) {
+const WeaponCard = memo(function WeaponCard({ weapon }: { weapon: WeaponArt }) {
   const artSrc = weapon.killStreamIcon || weapon.icon;
   const [imgFailed, setImgFailed] = useState(false);
 
@@ -89,7 +89,7 @@ function WeaponCard({ weapon }: { weapon: WeaponArt }) {
   const costLabel = weapon.cost > 0 ? `${weapon.cost.toLocaleString()} CR` : 'Free';
 
   return (
-    <article className="group flex flex-col justify-between gap-3.5 rounded-[10px] border border-white/[0.07] bg-panel p-4 transition-colors hover:border-white/[0.16] hover:bg-white/[0.02]">
+    <article className="cv-auto group flex flex-col justify-between gap-3.5 rounded-[10px] border border-white/[0.07] bg-panel p-4 transition-colors hover:border-white/[0.16] hover:bg-white/[0.02]">
       <div className="flex items-baseline justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[11.5px] font-semibold text-ink-muted">{categoryLabel}</p>
@@ -108,6 +108,7 @@ function WeaponCard({ weapon }: { weapon: WeaponArt }) {
             src={artSrc}
             alt={weapon.name}
             loading="lazy"
+            decoding="async"
             draggable={false}
             onError={() => setImgFailed(true)}
             className="max-h-14 w-auto max-w-full object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.45)] transition-transform duration-200 group-hover:scale-[1.03]"
@@ -169,7 +170,7 @@ function WeaponCard({ weapon }: { weapon: WeaponArt }) {
       )}
     </article>
   );
-}
+});
 
 function WeaponsTab({ assets }: { assets: AssetIndex | null }) {
   const [category, setCategory] = useState<string>('All');
@@ -270,7 +271,7 @@ function WeaponsTab({ assets }: { assets: AssetIndex | null }) {
   );
 }
 
-function AbilityRow({
+const AbilityRow = memo(function AbilityRow({
   slot,
   displayName,
   description,
@@ -299,6 +300,7 @@ function AbilityRow({
             width={24}
             height={24}
             loading="lazy"
+            decoding="async"
             draggable={false}
             onError={() => setImgFailed(true)}
             className="size-6 object-contain"
@@ -320,13 +322,52 @@ function AbilityRow({
       </div>
     </div>
   );
-}
+});
+
+const AgentCard = memo(function AgentCard({
+  agent,
+  assets,
+  isSelected,
+  onSelect,
+}: {
+  agent: AgentArt;
+  assets: AssetIndex;
+  isSelected: boolean;
+  onSelect: (name: string) => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(agent.name)}
+      aria-pressed={isSelected}
+      className={
+        'cv-auto flex items-center gap-3 rounded-[10px] border bg-panel p-3 text-left transition-colors ' +
+        (isSelected
+          ? 'border-accent/60 bg-accent/[0.08] ring-1 ring-accent/25'
+          : 'border-white/[0.07] hover:border-white/[0.16] hover:bg-white/[0.02]')
+      }
+    >
+      <AgentFace agent={agent.name} art={assets} size={40} />
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-display text-[14px] font-semibold text-ink">{agent.name}</p>
+        <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-ink-muted">
+          {agent.role && <RoleMark role={agent.role} art={assets} size={12} />}
+          <span className="truncate">{agent.role ?? 'Agent'}</span>
+        </p>
+      </div>
+    </button>
+  );
+});
 
 function AgentsTab({ assets }: { assets: AssetIndex | null }) {
   const [roleFilter, setRoleFilter] = useState<string>('All');
   const [query, setQuery] = useState('');
   const [selectedName, setSelectedName] = useState<string | null>(null);
   const [portraitFailed, setPortraitFailed] = useState(false);
+
+  const handleSelectAgent = useCallback((name: string) => {
+    setSelectedName(name);
+  }, []);
 
   const allAgents = useMemo(() => {
     if (!assets?.agents) return [];
@@ -425,34 +466,15 @@ function AgentsTab({ assets }: { assets: AssetIndex | null }) {
       ) : (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(340px,440px)]">
           <div className="grid content-start gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
-            {filtered.map((agent) => {
-              const isSelected = selectedAgent?.name === agent.name;
-              return (
-                <button
-                  key={agent.name}
-                  type="button"
-                  onClick={() => setSelectedName(agent.name)}
-                  aria-pressed={isSelected}
-                  className={
-                    'flex items-center gap-3 rounded-[10px] border bg-panel p-3 text-left transition-colors ' +
-                    (isSelected
-                      ? 'border-accent/60 bg-accent/[0.08] ring-1 ring-accent/25'
-                      : 'border-white/[0.07] hover:border-white/[0.16] hover:bg-white/[0.02]')
-                  }
-                >
-                  <AgentFace agent={agent.name} art={assets} size={40} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-display text-[14px] font-semibold text-ink">
-                      {agent.name}
-                    </p>
-                    <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-ink-muted">
-                      {agent.role && <RoleMark role={agent.role} art={assets} size={12} />}
-                      <span className="truncate">{agent.role ?? 'Agent'}</span>
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
+            {filtered.map((agent) => (
+              <AgentCard
+                key={agent.name}
+                agent={agent}
+                assets={assets}
+                isSelected={selectedAgent?.name === agent.name}
+                onSelect={handleSelectAgent}
+              />
+            ))}
           </div>
 
           {selectedAgent && (
@@ -465,6 +487,7 @@ function AgentsTab({ assets }: { assets: AssetIndex | null }) {
                     width={72}
                     height={72}
                     loading="lazy"
+                    decoding="async"
                     draggable={false}
                     onError={() => setPortraitFailed(true)}
                     className="size-[72px] shrink-0 rounded-[8px] border border-white/[0.08] bg-[#090D14]/70 object-cover object-top"
@@ -827,7 +850,7 @@ function MapLineupsSection({
           {filteredLineups.map((entry) => (
             <article
               key={entry.id}
-              className="flex flex-col justify-between gap-3 rounded-[9px] border border-white/[0.07] bg-[#090D14]/65 p-4 transition-colors hover:border-white/[0.15]"
+              className="cv-auto flex flex-col justify-between gap-3 rounded-[9px] border border-white/[0.07] bg-[#090D14]/65 p-4 transition-colors hover:border-white/[0.15]"
             >
               <div className="space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
@@ -998,6 +1021,8 @@ function MapsTab({ assets }: { assets: AssetIndex | null }) {
                 <img
                   src={heroArt}
                   alt={selectedMap.name}
+                  loading="lazy"
+                  decoding="async"
                   draggable={false}
                   onError={() => setBannerFailed(true)}
                   className="h-full w-full object-cover opacity-85"
@@ -1040,6 +1065,8 @@ function MapsTab({ assets }: { assets: AssetIndex | null }) {
                   <img
                     src={selectedMap.minimap}
                     alt={`${selectedMap.name} minimap`}
+                    loading="lazy"
+                    decoding="async"
                     draggable={false}
                     onError={() => setMinimapFailed(true)}
                     className="h-full w-full object-contain"
