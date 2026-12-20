@@ -129,7 +129,7 @@ export function StatisticsPage() {
             <span className="av-eyebrow">Agent</span>
             <select
               aria-label="Filter by agent"
-              className="rounded-[7px] border border-white/[0.08] bg-[#090D14]/80 px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
+              className="rounded-[7px] border border-white/[0.08] bg-app/80 px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
               value={agent}
               onChange={(e) => setAgent(e.target.value)}
             >
@@ -146,7 +146,7 @@ export function StatisticsPage() {
             <span className="av-eyebrow">Map</span>
             <select
               aria-label="Filter by map"
-              className="rounded-[7px] border border-white/[0.08] bg-[#090D14]/80 px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
+              className="rounded-[7px] border border-white/[0.08] bg-app/80 px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
               value={map}
               onChange={(e) => setMap(e.target.value)}
             >
@@ -163,7 +163,7 @@ export function StatisticsPage() {
             <span className="av-eyebrow">Mode</span>
             <select
               aria-label="Filter by mode"
-              className="rounded-[7px] border border-white/[0.08] bg-[#090D14]/80 px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
+              className="rounded-[7px] border border-white/[0.08] bg-app/80 px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
               value={mode}
               onChange={(e) => setMode(e.target.value)}
             >
@@ -229,7 +229,7 @@ export function StatisticsPage() {
             <div className="flex flex-col justify-between rounded-[10px] border border-white/[0.07] bg-panel p-5">
               <div>
                 <h3 className="av-eyebrow">Kill / Death / Assist Totals</h3>
-                <div className="mt-4 grid grid-cols-3 divide-x divide-white/[0.06] rounded-[8px] border border-white/[0.06] bg-[#090D14]/60 py-3 text-center">
+                <div className="mt-4 grid grid-cols-3 divide-x divide-white/[0.06] rounded-[8px] border border-white/[0.06] bg-app/60 py-3 text-center">
                   <div>
                     <p className="font-display text-2xl font-semibold tabular-nums text-win">
                       {stats.totalKills}
@@ -378,7 +378,7 @@ export function StatisticsPage() {
             {/* Agent breakdown */}
             <section className="rounded-[10px] border border-white/[0.07] bg-panel p-5">
               <h3 className="av-eyebrow">Agent Breakdown</h3>
-              <div className="mt-3.5 divide-y divide-white/[0.06] rounded-[8px] border border-white/[0.06] bg-[#090D14]/45">
+              <div className="mt-3.5 divide-y divide-white/[0.06] rounded-[8px] border border-white/[0.06] bg-app/45">
                 {agentBreakdown.map((row) => (
                   <div
                     key={row.agent}
@@ -413,7 +413,7 @@ export function StatisticsPage() {
             {/* Map breakdown */}
             <section className="rounded-[10px] border border-white/[0.07] bg-panel p-5">
               <h3 className="av-eyebrow">Map Breakdown</h3>
-              <div className="mt-3.5 divide-y divide-white/[0.06] rounded-[8px] border border-white/[0.06] bg-[#090D14]/45">
+              <div className="mt-3.5 divide-y divide-white/[0.06] rounded-[8px] border border-white/[0.06] bg-app/45">
                 {mapBreakdown.map((row) => {
                   const m = mapArt(art, row.map);
                   const banner = m?.banner ?? m?.splash ?? null;
@@ -473,7 +473,7 @@ export function StatisticsPage() {
                     return (
                       <div
                         key={row.weapon}
-                        className="rounded-[8px] border border-white/[0.06] bg-[#090D14]/45 px-3 py-2.5"
+                        className="rounded-[8px] border border-white/[0.06] bg-app/45 px-3 py-2.5"
                       >
                         <div className="flex items-center justify-between gap-2.5">
                           <div className="flex min-w-0 items-center gap-2.5">
@@ -552,7 +552,7 @@ export function StatisticsPage() {
                   No act rank progression recorded in this selection.
                 </p>
               ) : (
-                <div className="mt-3.5 divide-y divide-white/[0.06] rounded-[8px] border border-white/[0.06] bg-[#090D14]/45">
+                <div className="mt-3.5 divide-y divide-white/[0.06] rounded-[8px] border border-white/[0.06] bg-app/45">
                   {actHistory.map((entry) => (
                     <div
                       key={entry.act}
@@ -604,7 +604,7 @@ export function StatisticsPage() {
                   No party / duo matches recorded in this selection.
                 </p>
               ) : (
-                <div className="mt-3.5 divide-y divide-white/[0.06] rounded-[8px] border border-white/[0.06] bg-[#090D14]/45">
+                <div className="mt-3.5 divide-y divide-white/[0.06] rounded-[8px] border border-white/[0.06] bg-app/45">
                   {duoSynergy.map((row) => (
                     <div
                       key={row.teammate}
@@ -682,7 +682,7 @@ function MapBannerThumb({ name, src }: { name: string; src: string | null }) {
   }, [src]);
 
   return (
-    <span className="flex h-9 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[6px] border border-white/[0.08] bg-[#090D14]/70">
+    <span className="flex h-9 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[6px] border border-white/[0.08] bg-app/70">
       {src && !failed ? (
         <img
           src={src}

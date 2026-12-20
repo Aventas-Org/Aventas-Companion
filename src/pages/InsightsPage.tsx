@@ -93,7 +93,7 @@ export function InsightsPage() {
             <span className="av-eyebrow">Agent</span>
             <select
               aria-label="Filter insights by agent"
-              className="rounded-[7px] border border-white/[0.08] bg-[#090D14]/80 px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
+              className="rounded-[7px] border border-white/[0.08] bg-app/80 px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
               value={effectiveAgent}
               onChange={(e) => setSelectedAgent(e.target.value)}
             >
@@ -110,7 +110,7 @@ export function InsightsPage() {
             <span className="av-eyebrow">Map</span>
             <select
               aria-label="Filter insights by map"
-              className="rounded-[7px] border border-white/[0.08] bg-[#090D14]/80 px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
+              className="rounded-[7px] border border-white/[0.08] bg-app/80 px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
               value={effectiveMap}
               onChange={(e) => setSelectedMap(e.target.value)}
             >
@@ -182,7 +182,7 @@ export function InsightsPage() {
         </div>
         <div className="mt-4">
           {view.insights.length === 0 ? (
-            <p className="rounded-[8px] border border-dashed border-white/[0.1] bg-[#090D14]/45 px-4 py-10 text-center text-sm text-ink-muted">
+            <p className="rounded-[8px] border border-dashed border-white/[0.1] bg-app/45 px-4 py-10 text-center text-sm text-ink-muted">
               Not enough data in this slice to generate takeaways yet.
             </p>
           ) : (

@@ -12,12 +12,12 @@
  * them on <html> when the user picks another preset.
  */
 :root {
-  --color-app: 9 13 20;
-  --color-panel: 16 22 34;
-  --color-elevated: 22 30 46;
-  --color-line: 30 41 59;
-  --color-ink: 241 245 249;
-  --color-ink-muted: 142 155 176;
+  --color-app: 10 11 13;
+  --color-panel: 17 19 22;
+  --color-elevated: 24 26 30;
+  --color-line: 37 40 45;
+  --color-ink: 238 240 242;
+  --color-ink-muted: 141 146 154;
   --color-accent: 255 70 85;
   --color-accent-ink: 255 255 255;
   --color-win: 22 229 180;

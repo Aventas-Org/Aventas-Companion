@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { ComponentType } from 'react';
+import { createPortal } from 'react-dom';
 import { Sidebar } from './components/Sidebar';
 import { CommandPalette } from './components/CommandPalette';
 import { OfflineBanner } from './components/OfflineBanner';
@@ -116,6 +117,7 @@ function Workbench() {
 
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
+      if (onboarding) return;
       const target = event.target as HTMLElement | null;
       const isEditable =
         target instanceof HTMLInputElement ||
@@ -148,19 +150,25 @@ function Workbench() {
     };
     window.addEventListener('keydown', keydown);
     return () => window.removeEventListener('keydown', keydown);
-  }, []);
+  }, [onboarding]);
 
   return (
-    <div className="app-shell flex h-screen w-screen min-w-[320px] overflow-hidden text-ink">
+    <div
+      className="app-shell flex h-screen w-screen min-w-[320px] overflow-hidden text-ink"
+      aria-hidden={onboarding || undefined}
+      ref={(node) => {
+        if (node) node.inert = onboarding;
+      }}
+    >
       <Sidebar active={active} onNavigate={setActive} onSearch={() => setSearchOpen(true)} />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="app-topbar z-20 flex h-[56px] shrink-0 items-center justify-between gap-4 border-b border-white/[0.06] bg-[#090D14]/90 px-5 xl:px-8">
+        <header className="app-topbar z-20 flex h-[60px] shrink-0 items-center justify-between gap-4 border-b border-white/[0.06] bg-app/90 px-5 xl:px-8">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="hidden text-[11.5px] font-medium text-ink-muted/80 md:inline">
-              Companion
+            <span className="hud-label hidden !text-[11px] md:inline">Companion</span>
+            <span className="hidden font-display text-accent md:inline" aria-hidden="true">
+              {'//'}
             </span>
-            <span className="hidden h-3 w-px bg-white/[0.1] md:inline" aria-hidden="true" />
-            <span className="truncate font-display text-[13.5px] font-semibold tracking-[-0.01em] text-ink">
+            <span className="truncate font-display text-[17px] font-semibold uppercase tracking-[0.08em] text-ink">
               {item.label}
             </span>
             {isDataPage && (
@@ -174,7 +182,7 @@ function Workbench() {
           </div>
           <div className="flex shrink-0 items-center gap-3 xl:gap-4">
             <LiveStrip game={game} />
-            <span className="hidden items-center gap-2 text-[11px] font-medium text-ink-muted sm:flex">
+            <span className="hud-label hidden items-center gap-2 !text-[11.5px] sm:flex">
               <span
                 className={
                   'a-status-dot ' + (phase === 'signed-in' ? 'text-win' : 'text-ink-muted/70')
@@ -186,7 +194,7 @@ function Workbench() {
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              className="flex items-center gap-2 rounded-[7px] border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-[12px] font-medium text-ink-muted transition-colors hover:border-white/[0.14] hover:bg-white/[0.06] hover:text-ink"
+              className="flex items-center gap-2 border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 font-display text-[13px] font-semibold uppercase tracking-[0.08em] text-ink-muted transition-colors hover:border-white/[0.14] hover:bg-white/[0.06] hover:text-ink"
               title="Find a page (Ctrl+K)"
             >
               <svg
@@ -204,7 +212,7 @@ function Workbench() {
               <span className="sr-only sm:not-sr-only sm:inline">Quick jump</span>
               <kbd
                 aria-hidden="true"
-                className="ml-1 hidden rounded border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] leading-none text-ink-muted lg:inline"
+                className="ml-1 hidden border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] leading-none text-ink-muted lg:inline"
               >
                 Ctrl K
               </kbd>
@@ -242,14 +250,16 @@ function Workbench() {
         onDismiss={dismissRecap}
         onViewMatches={() => setActive('matches')}
       />
-      {onboarding && (
-        <Onboarding
-          onDone={() => {
-            setOnboarding(false);
-            setActive('overview');
-          }}
-        />
-      )}
+      {onboarding &&
+        createPortal(
+          <Onboarding
+            onDone={() => {
+              setOnboarding(false);
+              setActive('overview');
+            }}
+          />,
+          document.body,
+        )}
     </div>
   );
 }

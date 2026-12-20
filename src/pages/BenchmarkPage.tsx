@@ -64,7 +64,7 @@ export function BenchmarkPage() {
 
         <div className="mt-4 flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex flex-col gap-1.5 rounded-[8px] border border-white/[0.07] bg-[#090D14]/65 px-3.5 py-2.5">
+            <div className="flex flex-col gap-1.5 rounded-[8px] border border-white/[0.07] bg-app/65 px-3.5 py-2.5">
               <span className="av-eyebrow">Current rank</span>
               <RankBadge rank={session.player.currentRank} art={art} size="md" />
             </div>
@@ -78,7 +78,7 @@ export function BenchmarkPage() {
               <RankBadge rank={session.player.targetRank} art={art} size="md" />
             </div>
 
-            <div className="ml-auto flex items-center gap-2.5 rounded-[8px] border border-white/[0.07] bg-[#090D14]/55 px-3 py-2">
+            <div className="ml-auto flex items-center gap-2.5 rounded-[8px] border border-white/[0.07] bg-app/55 px-3 py-2">
               <AgentFace agent={session.player.mainAgent} art={art} size={32} />
               <div className="min-w-0">
                 <p className="font-display text-xs font-semibold text-ink">
@@ -107,7 +107,7 @@ export function BenchmarkPage() {
                       ? 'border-accent/50 bg-accent/10'
                       : isCurrent
                         ? 'border-white/[0.16] bg-white/[0.03]'
-                        : 'border-white/[0.06] bg-[#090D14]/45 opacity-80',
+                        : 'border-white/[0.06] bg-app/45 opacity-80',
                   ].join(' ')}
                 >
                   <RankBadge rank={milestone} art={art} size="sm" />
@@ -117,7 +117,7 @@ export function BenchmarkPage() {
           </div>
 
           {best && worst && (
-            <p className="rounded-[8px] border border-white/[0.06] bg-[#090D14]/55 p-3.5 text-sm leading-relaxed tabular-nums text-ink">
+            <p className="rounded-[8px] border border-white/[0.06] bg-app/55 p-3.5 text-sm leading-relaxed tabular-nums text-ink">
               Your <span className="font-semibold text-ink">{best.metric.shortLabel}</span> grades{' '}
               <span className="font-semibold text-ink">{best.playerTier}</span>, but your{' '}
               <span className="font-semibold text-warn">{worst.metric.shortLabel}</span> is{' '}

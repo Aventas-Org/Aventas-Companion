@@ -174,7 +174,7 @@ export function PerformancePage() {
                       'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60',
                       isActive
                         ? 'border-accent/55 bg-accent/15 text-ink'
-                        : 'border-white/[0.07] bg-[#090D14]/60 text-ink-muted hover:border-white/[0.15] hover:text-ink',
+                        : 'border-white/[0.07] bg-app/60 text-ink-muted hover:border-white/[0.15] hover:text-ink',
                     ].join(' ')}
                   >
                     {entry.map}
@@ -218,7 +218,7 @@ export function PerformancePage() {
                     'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60',
                     isActive
                       ? 'border-accent/55 bg-accent/[0.08]'
-                      : 'border-white/[0.07] bg-[#090D14]/55 hover:border-white/[0.15] hover:bg-white/[0.02]',
+                      : 'border-white/[0.07] bg-app/55 hover:border-white/[0.15] hover:bg-white/[0.02]',
                   ].join(' ')}
                 >
                   {banner && (

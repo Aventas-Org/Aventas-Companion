@@ -138,7 +138,7 @@ const BACKDROPS: ReadonlyArray<{
   label: string;
   bgClass: string;
 }> = [
-  { id: 'obsidian', label: 'Obsidian', bgClass: 'bg-[#090D14]' },
+  { id: 'obsidian', label: 'Obsidian', bgClass: 'bg-app' },
   {
     id: 'ascent',
     label: 'Ascent Mid',
@@ -267,7 +267,7 @@ function CrosshairBuilder() {
                   'rounded-[6px] border px-2.5 py-1 font-mono text-[11px] transition-colors ' +
                   (zoom === z
                     ? 'border-accent/55 bg-accent/15 text-ink'
-                    : 'border-white/[0.08] bg-[#090D14]/70 text-ink-muted hover:text-ink')
+                    : 'border-white/[0.08] bg-app/70 text-ink-muted hover:text-ink')
                 }
               >
                 {z}x Zoom
@@ -291,7 +291,7 @@ function CrosshairBuilder() {
                 'rounded-[6px] border px-2.5 py-1.5 text-xs font-medium transition-colors ' +
                 (active
                   ? 'border-[#FF4655]/60 bg-[#FF4655]/15 text-ink'
-                  : 'border-white/[0.07] bg-[#090D14]/65 text-ink-muted hover:border-white/[0.16] hover:text-ink')
+                  : 'border-white/[0.07] bg-app/65 text-ink-muted hover:border-white/[0.16] hover:text-ink')
               }
             >
               {preset.name}
@@ -303,7 +303,7 @@ function CrosshairBuilder() {
       <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
         {/* Preview + Riot Code */}
         <div className="flex flex-col gap-4">
-          <div className="overflow-hidden rounded-[10px] border border-white/[0.08] bg-[#090D14]">
+          <div className="overflow-hidden rounded-[10px] border border-white/[0.08] bg-app">
             <div className="flex items-center justify-between border-b border-white/[0.06] px-3.5 py-2">
               <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-ink-muted">
                 Live Viewport
@@ -396,7 +396,7 @@ function CrosshairBuilder() {
           </div>
 
           {/* Riot Profile Code Export / Import */}
-          <div className="space-y-3 rounded-[10px] border border-white/[0.07] bg-[#090D14]/75 p-4">
+          <div className="space-y-3 rounded-[10px] border border-white/[0.07] bg-app/75 p-4">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
                 Riot Profile Code
@@ -442,7 +442,7 @@ function CrosshairBuilder() {
         </div>
 
         {/* Interactive Controls */}
-        <div className="space-y-4 rounded-[10px] border border-white/[0.07] bg-[#090D14]/65 p-4">
+        <div className="space-y-4 rounded-[10px] border border-white/[0.07] bg-app/65 p-4">
           {/* Color */}
           <div>
             <div className="mb-2 flex items-center justify-between">
@@ -690,7 +690,7 @@ function SensitivityConverter() {
 
       <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
         {/* Inputs */}
-        <div className="space-y-4 rounded-[10px] border border-white/[0.07] bg-[#090D14]/65 p-4">
+        <div className="space-y-4 rounded-[10px] border border-white/[0.07] bg-app/65 p-4">
           <div>
             <div className="mb-1.5 flex items-center justify-between">
               <label
@@ -774,7 +774,7 @@ function SensitivityConverter() {
 
         {/* Outputs */}
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-[10px] border border-[#FF4655]/30 bg-[#090D14]/80 p-4">
+          <div className="rounded-[10px] border border-[#FF4655]/30 bg-app/80 p-4">
             <p className="text-[10px] font-semibold uppercase tracking-[0.09em] text-ink-muted">
               Valorant Sensitivity
             </p>
@@ -784,7 +784,7 @@ function SensitivityConverter() {
             <p className="mt-1 text-[11px] text-ink-muted">Yaw 0.07°/count at {safeDpi} DPI</p>
           </div>
 
-          <div className="rounded-[10px] border border-white/[0.07] bg-[#090D14]/80 p-4">
+          <div className="rounded-[10px] border border-white/[0.07] bg-app/80 p-4">
             <p className="text-[10px] font-semibold uppercase tracking-[0.09em] text-ink-muted">
               Valorant eDPI
             </p>
@@ -794,7 +794,7 @@ function SensitivityConverter() {
             <p className="mt-1 text-[11px] text-ink-muted">Effective DPI (DPI × Sens)</p>
           </div>
 
-          <div className="rounded-[10px] border border-white/[0.07] bg-[#090D14]/80 p-4">
+          <div className="rounded-[10px] border border-white/[0.07] bg-app/80 p-4">
             <p className="text-[10px] font-semibold uppercase tracking-[0.09em] text-ink-muted">
               cm / 360° Turn
             </p>
@@ -806,7 +806,7 @@ function SensitivityConverter() {
             </p>
           </div>
 
-          <div className="rounded-[10px] border border-white/[0.07] bg-[#090D14]/80 p-4">
+          <div className="rounded-[10px] border border-white/[0.07] bg-app/80 p-4">
             <p className="text-[10px] font-semibold uppercase tracking-[0.09em] text-ink-muted">
               Matched Equivalents
             </p>

@@ -13,11 +13,7 @@ interface MatchFilterProps {
 
 export function MatchFilter({ value, onChange }: MatchFilterProps) {
   return (
-    <div
-      role="group"
-      aria-label="Filter matches"
-      className="inline-flex rounded-lg border border-line bg-app p-1"
-    >
+    <div role="group" aria-label="Filter matches" className="inline-flex">
       {OPTIONS.map((opt) => {
         const isActive = value === opt.value;
         return (
@@ -27,9 +23,11 @@ export function MatchFilter({ value, onChange }: MatchFilterProps) {
             onClick={() => onChange(opt.value)}
             aria-pressed={isActive}
             className={[
-              'rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
+              'border-b-2 px-3.5 py-1.5 font-display text-[14px] font-semibold uppercase tracking-[0.08em] transition-colors',
               'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60',
-              isActive ? 'bg-accent/15 text-ink' : 'text-ink-muted hover:text-ink',
+              isActive
+                ? 'border-accent text-ink'
+                : 'border-transparent text-ink-muted hover:text-ink',
             ].join(' ')}
           >
             {opt.label}

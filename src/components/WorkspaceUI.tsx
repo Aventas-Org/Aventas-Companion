@@ -13,14 +13,15 @@ export function PageHeader({
   action?: ReactNode;
 }) {
   return (
-    <header className="flex flex-wrap items-end justify-between gap-4">
+    <header className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.07] pb-5">
       <div className="min-w-0">
-        <p className="sr-only">{eyebrow}</p>
-        <h1 className="font-display text-[24px] font-semibold leading-tight tracking-[-0.02em] text-ink">
-          {title}
-        </h1>
+        <p className="hud-label flex items-center gap-2">
+          <span className="inline-block h-[2px] w-6 bg-accent" aria-hidden="true" />
+          {eyebrow}
+        </p>
+        <h1 className="page-heading mt-2 text-ink">{title}</h1>
         {description && (
-          <p className="mt-1 max-w-[620px] text-[13px] leading-relaxed text-ink-muted">
+          <p className="mt-2 max-w-[640px] text-[14px] leading-relaxed text-ink-muted">
             {description}
           </p>
         )}

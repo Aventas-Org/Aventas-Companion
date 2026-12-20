@@ -247,64 +247,78 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
   ];
 
   return (
-    <div className="page-stage mx-auto max-w-[1180px] space-y-8">
-      {/* Page header: who you are, today, and the game state */}
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-4">
-          <AgentFace agent={userProfile.favoriteAgent} art={art} size={48} />
-          <div className="min-w-0">
-            <p className="text-[12px] text-ink-muted">{today}</p>
-            <h1 className="mt-0.5 truncate font-display text-[24px] font-semibold tracking-[-.02em] text-ink">
-              {profileName}
-              {riotHandle && (
-                <span className="ml-2 font-sans text-[14px] font-normal text-ink-muted">
-                  {riotHandle}
+    <div className="page-stage mx-auto max-w-[1240px] space-y-7">
+      {/* Player card: broadcast lower-third with identity, rank and game state */}
+      <header className="hud-panel hud-stripe overflow-hidden">
+        <div className="flex flex-wrap items-stretch">
+          <div className="flex min-w-0 flex-1 items-center gap-5 px-6 py-6 sm:px-8">
+            <div className="relative shrink-0">
+              <AgentFace agent={userProfile.favoriteAgent} art={art} size={84} />
+              <span
+                className={
+                  'absolute -bottom-1 -right-1 size-3.5 border-2 border-panel ' +
+                  (running ? 'bg-win' : status.phase === 'error' ? 'bg-warn' : 'bg-ink-muted/60')
+                }
+                aria-hidden="true"
+              />
+            </div>
+            <div className="min-w-0">
+              <p className="hud-label">
+                {today}
+                <span className="mx-2 text-accent">/</span>
+                {processLabel}
+              </p>
+              <h1 className="mt-1.5 truncate font-display text-[clamp(36px,4.4vw,60px)] font-bold uppercase leading-[0.9] tracking-[0.01em] text-ink">
+                {profileName}
+              </h1>
+              <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13.5px] text-ink-muted">
+                {riotHandle && (
+                  <span className="font-mono text-[12.5px] text-ink">{riotHandle}</span>
+                )}
+                <span>{userProfile.role}</span>
+                <span aria-hidden="true" className="text-ink-muted/40">
+                  ·
                 </span>
-              )}
-            </h1>
-            <p className="mt-0.5 text-[12.5px] text-ink-muted">
-              {userProfile.role} · {userProfile.favoriteAgent} · {syncNote}
-            </p>
+                <span>{userProfile.favoriteAgent}</span>
+                <span aria-hidden="true" className="text-ink-muted/40">
+                  ·
+                </span>
+                <span>{syncNote}</span>
+              </p>
+            </div>
           </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          {currentRank ? (
-            <RankBadge rank={currentRank} art={art} size="md" showRR />
-          ) : userProfile.showRankOnCard ? (
-            <span className="flex items-center gap-2 text-[12px] text-ink-muted">
-              <RankBadge tier={userProfile.showcaseRank} art={art} size="sm" />
-              <span aria-hidden="true">→</span>
-              <span className="sr-only">target</span>
-              <RankBadge tier={userProfile.targetRank} art={art} size="sm" />
-            </span>
-          ) : null}
-          <span className="h-5 w-px bg-white/[0.08]" aria-hidden="true" />
-          <span className="flex items-center gap-2 text-[12.5px] text-ink-muted">
-            <span
-              className={
-                'size-2 rounded-full ' +
-                (running ? 'bg-win' : status.phase === 'error' ? 'bg-warn' : 'bg-ink-muted/50')
-              }
-              aria-hidden="true"
-            />
-            {processLabel}
-          </span>
-          <button
-            type="button"
-            className="rounded-[8px] px-2.5 py-1.5 text-[12.5px] text-ink-muted transition-colors hover:bg-white/[0.05] hover:text-ink disabled:opacity-50"
-            disabled={refreshing}
-            aria-busy={refreshing}
-            onClick={() => setRevision((value) => value + 1)}
-          >
-            {refreshing ? 'Syncing…' : 'Refresh'}
-          </button>
-          <button
-            type="button"
-            className="rounded-[8px] border border-white/[0.1] px-3 py-1.5 text-[12.5px] font-medium text-ink transition-colors hover:bg-white/[0.05]"
-            onClick={() => onNavigate?.('profile')}
-          >
-            Edit profile
-          </button>
+          <div className="flex flex-wrap items-center gap-4 border-t border-white/[0.07] px-6 py-5 sm:px-8 lg:border-l lg:border-t-0">
+            {currentRank ? (
+              <RankBadge rank={currentRank} art={art} size="md" showRR />
+            ) : userProfile.showRankOnCard ? (
+              <span className="flex items-center gap-2 text-[12px] text-ink-muted">
+                <RankBadge tier={userProfile.showcaseRank} art={art} size="sm" />
+                <span aria-hidden="true" className="text-accent">
+                  →
+                </span>
+                <span className="sr-only">target</span>
+                <RankBadge tier={userProfile.targetRank} art={art} size="sm" />
+              </span>
+            ) : null}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                className="a-button !px-3 text-ink-muted"
+                disabled={refreshing}
+                aria-busy={refreshing}
+                onClick={() => setRevision((value) => value + 1)}
+              >
+                {refreshing ? 'Syncing…' : 'Refresh'}
+              </button>
+              <button
+                type="button"
+                className="a-button a-button-primary"
+                onClick={() => onNavigate?.('profile')}
+              >
+                Edit profile
+              </button>
+            </div>
+          </div>
         </div>
       </header>
 
@@ -312,7 +326,7 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
         <div
           role="status"
           aria-live="polite"
-          className="flex items-center justify-between gap-3 border-l-2 border-warn pl-3 text-[12.5px] text-ink-muted"
+          className="flex items-center justify-between gap-3 border border-warn/25 border-l-[3px] border-l-warn bg-warn/[0.05] px-4 py-2.5 text-[13px] text-ink-muted"
         >
           <p>
             {offline
@@ -321,7 +335,7 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
           </p>
           <button
             type="button"
-            className="shrink-0 text-[12.5px] font-medium text-ink hover:underline"
+            className="shrink-0 font-display text-[13.5px] font-semibold uppercase tracking-[0.08em] text-warn hover:text-ink"
             onClick={() => {
               void refresh();
               setRevision((value) => value + 1);
@@ -332,37 +346,36 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
         </div>
       )}
 
-      {/* KPI strip: one surface, hairline dividers */}
+      {/* Career numbers: big broadcast figures on one rule */}
       <section
         aria-label="Career statistics"
-        className="grid grid-cols-2 overflow-hidden rounded-[12px] border border-white/[0.07] sm:grid-cols-5"
+        className="grid grid-cols-2 border-y border-white/[0.07] sm:grid-cols-5"
       >
         {kpis.map((kpi, index) => (
           <div
             key={kpi.label}
             className={
-              'px-5 py-4 ' +
+              'hud-stat px-5 py-5 ' +
               (index > 0 ? 'sm:border-l sm:border-white/[0.07] ' : '') +
               (index > 1 ? 'border-t border-white/[0.07] sm:border-t-0' : '')
             }
           >
-            <p className="text-[12px] text-ink-muted">{kpi.label}</p>
-            <p
-              className={`mt-1 font-display text-[24px] font-semibold tabular-nums tracking-[-.02em] ${
-                hasResults ? kpi.tone : 'text-ink-muted/40'
-              }`}
-            >
-              {hasResults ? kpi.value : '–'}
+            <p className="hud-label">{kpi.label}</p>
+            <p className={`hud-stat-value ${hasResults ? kpi.tone : '!text-ink-muted/30'}`}>
+              {hasResults ? kpi.value : '––'}
             </p>
           </div>
         ))}
       </section>
 
-      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_320px]">
         {/* Recent matches: dense log table */}
         <section aria-labelledby="recent-heading" className="min-w-0">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <h2 id="recent-heading" className="text-[15px] font-semibold text-ink">
+            <h2
+              id="recent-heading"
+              className="font-display text-[20px] font-bold uppercase tracking-[0.06em] text-ink"
+            >
               Recent matches
             </h2>
             <div className="flex items-center gap-1" role="group" aria-label="Filter matches">
@@ -379,10 +392,10 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
                   aria-pressed={filter === id}
                   onClick={() => setFilter(id)}
                   className={
-                    'rounded-full px-3 py-1 text-[12px] transition-colors ' +
+                    'border-b-2 px-3 py-1.5 font-display text-[13.5px] font-semibold uppercase tracking-[0.08em] transition-colors ' +
                     (filter === id
-                      ? 'bg-ink font-medium text-app'
-                      : 'text-ink-muted hover:bg-white/[0.05] hover:text-ink')
+                      ? 'border-accent text-ink'
+                      : 'border-transparent text-ink-muted hover:text-ink')
                   }
                 >
                   {label} <span className="tabular-nums opacity-70">{count}</span>
@@ -391,20 +404,20 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
               <button
                 type="button"
                 onClick={() => onNavigate?.('live')}
-                className="ml-2 text-[12px] text-ink-muted hover:text-ink"
+                className="ml-3 font-display text-[13.5px] font-semibold uppercase tracking-[0.08em] text-accent hover:text-ink"
               >
                 View all →
               </button>
             </div>
           </div>
 
-          <div className="overflow-hidden rounded-[12px] border border-white/[0.07]">
-            <table className="w-full text-left text-[13px]">
-              <thead className="bg-white/[0.025] text-[12px] text-ink-muted">
+          <div className="hud-panel overflow-hidden">
+            <table className="hud-table w-full text-left text-[13.5px]">
+              <thead className="text-ink-muted">
                 <tr>
-                  <th className="px-4 py-2.5 font-medium">Map</th>
-                  <th className="px-4 py-2.5 font-medium">Agent</th>
-                  <th className="px-4 py-2.5 font-medium">Result</th>
+                  <th className="px-4 py-3 font-medium">Map</th>
+                  <th className="px-4 py-3 font-medium">Agent</th>
+                  <th className="px-4 py-3 font-medium">Result</th>
                   <th className="hidden px-4 py-2.5 text-right font-medium md:table-cell">
                     K / D / A
                   </th>
@@ -436,7 +449,7 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
                         key={String(match.id || index)}
                         className="transition-colors hover:bg-white/[0.025]"
                       >
-                        <td className="px-4 py-2.5 font-medium text-ink">
+                        <td className="px-4 py-3 font-medium text-ink">
                           {String(match.map || 'Unknown')}
                           {match.queue ? (
                             <span className="ml-2 text-[12px] font-normal text-ink-muted">
@@ -454,7 +467,7 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
                             {String(match.agent || '—')}
                           </span>
                         </td>
-                        <td className={`px-4 py-2.5 font-medium ${tone}`}>
+                        <td className={`px-4 py-3 font-medium ${tone}`}>
                           <span className="inline-flex items-center gap-1.5">
                             <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
                             {outcome === 'win' ? 'Win' : outcome === 'loss' ? 'Loss' : 'Draw'}
@@ -487,11 +500,11 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
                   })
                 ) : (
                   <tr>
-                    <td colSpan={6} className="px-4 py-10 text-center">
-                      <p className="text-[13px] text-ink">
-                        {hasResults ? 'No matches in this filter.' : 'No matches yet.'}
+                    <td colSpan={6} className="px-4 py-14 text-center">
+                      <p className="font-display text-[22px] font-bold uppercase tracking-[0.06em] text-ink">
+                        {hasResults ? 'No matches in this filter' : 'No matches yet'}
                       </p>
-                      <p className="mt-1 text-[12.5px] text-ink-muted">
+                      <p className="mt-1.5 text-[13.5px] text-ink-muted">
                         {phase === 'signed-out'
                           ? 'Sign in to load your verified match history.'
                           : 'Finished competitive matches appear here after they sync.'}
@@ -500,7 +513,7 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
                         <button
                           type="button"
                           onClick={() => onNavigate?.('live')}
-                          className="mt-4 rounded-[8px] bg-ink px-3.5 py-1.5 text-[12.5px] font-medium text-app transition-opacity hover:opacity-90"
+                          className="a-button a-button-primary mt-5"
                         >
                           Sign in
                         </button>
@@ -516,23 +529,26 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
         {/* Side lists: plain rows, no card chrome */}
         <aside className="space-y-8">
           <section aria-labelledby="agents-heading">
-            <h2 id="agents-heading" className="mb-3 text-[15px] font-semibold text-ink">
+            <h2
+              id="agents-heading"
+              className="mb-3 font-display text-[20px] font-bold uppercase tracking-[0.06em] text-ink"
+            >
               Top agents
             </h2>
             {topAgents.length > 0 ? (
-              <ul className="divide-y divide-white/[0.06]">
+              <ul className="hud-panel divide-y divide-white/[0.06] px-4">
                 {topAgents.map((agent) => (
                   <li key={agent.agent} className="flex items-center gap-3 py-2.5">
-                    <AgentFace agent={agent.agent} art={art} size={28} />
+                    <AgentFace agent={agent.agent} art={art} size={36} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] font-medium text-ink">
+                      <span className="block truncate font-display text-[17px] font-semibold uppercase tracking-[0.04em] text-ink">
                         {agent.agent}
                       </span>
                       <span className="block text-[12px] text-ink-muted">
                         {agent.games} {agent.games === 1 ? 'match' : 'matches'}
                       </span>
                     </span>
-                    <span className="text-right font-mono text-[12.5px] tabular-nums">
+                    <span className="text-right font-display text-[18px] font-semibold tabular-nums leading-tight">
                       <span
                         className={
                           'block ' +
@@ -549,7 +565,7 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
                 ))}
               </ul>
             ) : (
-              <p className="text-[12.5px] text-ink-muted">
+              <p className="hud-panel hud-stripe px-4 py-5 text-[13.5px] text-ink-muted">
                 Your most played agents show up after a few synced matches.
               </p>
             )}
@@ -557,13 +573,16 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
 
           <section aria-labelledby="events-heading">
             <div className="mb-3 flex items-center justify-between">
-              <h2 id="events-heading" className="text-[15px] font-semibold text-ink">
+              <h2
+                id="events-heading"
+                className="font-display text-[20px] font-bold uppercase tracking-[0.06em] text-ink"
+              >
                 Tournaments
               </h2>
               <button
                 type="button"
                 onClick={() => onNavigate?.('tournaments')}
-                className="text-[12px] text-ink-muted hover:text-ink"
+                className="font-display text-[13.5px] font-semibold uppercase tracking-[0.08em] text-accent hover:text-ink"
               >
                 All →
               </button>
@@ -597,7 +616,7 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
                 ))}
               </ul>
             ) : (
-              <p className="text-[12.5px] text-ink-muted">
+              <p className="hud-panel hud-stripe px-4 py-5 text-[13.5px] text-ink-muted">
                 {eventStatus === 'loading'
                   ? 'Loading…'
                   : eventStatus === 'unavailable'

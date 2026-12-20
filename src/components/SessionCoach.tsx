@@ -33,7 +33,7 @@ export function SessionCoach({ rows }: { rows: unknown[] }) {
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <span
           className={
-            'inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold tracking-tight ' +
+            'inline-flex shrink-0 items-center gap-1.5 rounded-none border px-2 py-0.5 text-[11px] font-semibold tracking-tight ' +
             toneBadge[c.verdict.tone]
           }
         >
@@ -57,7 +57,7 @@ export function SessionCoach({ rows }: { rows: unknown[] }) {
             {c.netRR !== null && (
               <span
                 className={
-                  'rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ' +
+                  'rounded-none border px-2 py-0.5 font-display text-[15px] font-semibold tabular-nums ' +
                   (c.netRR >= 0
                     ? 'border-win/25 bg-win/10 text-win'
                     : 'border-loss/25 bg-loss/10 text-loss')
