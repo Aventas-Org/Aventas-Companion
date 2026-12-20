@@ -4,6 +4,7 @@ import { DemoDataNotice } from '../components/DemoDataNotice';
 import { RoleGradeCard } from '../components/RoleGradeCard';
 import { AgentFace, RankBadge, RoleMark } from '../components/ValorantGrind';
 import { PageHeader, Signal } from '../components/WorkspaceUI';
+import type { NavId } from '../components/nav';
 import { useAnalysis } from '../hooks/useAnalysis';
 import { useValorantAssets } from '../hooks/useValorantAssets';
 
@@ -15,7 +16,7 @@ const LADDER_MILESTONES = [
   'Ascendant 1',
 ] as const;
 
-export function BenchmarkPage() {
+export function BenchmarkPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) {
   const { session, history, isLive } = useAnalysis();
   const art = useValorantAssets();
   const { comparisons, roleGrades } = history;
@@ -117,15 +118,26 @@ export function BenchmarkPage() {
           </div>
 
           {best && worst && (
-            <p className="rounded-[8px] border border-white/[0.06] bg-app/55 p-3.5 text-sm leading-relaxed tabular-nums text-ink">
-              Your <span className="font-semibold text-ink">{best.metric.shortLabel}</span> grades{' '}
-              <span className="font-semibold text-ink">{best.playerTier}</span>, but your{' '}
-              <span className="font-semibold text-warn">{worst.metric.shortLabel}</span> is{' '}
-              <span className="font-semibold text-warn">{worst.playerTier}</span>.
-              {gapCount > 0
-                ? ` ${gapCount} of your ${comparisons.length} metrics are still below ${session.player.currentRank} — that is the climb.`
-                : ` Every metric already meets your current rank, so ${session.player.targetRank} is a realistic next step.`}
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-white/[0.06] bg-app/55 p-3.5">
+              <p className="min-w-0 flex-1 text-sm leading-relaxed tabular-nums text-ink">
+                Your <span className="font-semibold text-ink">{best.metric.shortLabel}</span> grades{' '}
+                <span className="font-semibold text-ink">{best.playerTier}</span>, but your{' '}
+                <span className="font-semibold text-warn">{worst.metric.shortLabel}</span> is{' '}
+                <span className="font-semibold text-warn">{worst.playerTier}</span>.
+                {gapCount > 0
+                  ? ` ${gapCount} of your ${comparisons.length} metrics are still below ${session.player.currentRank} — that is the climb.`
+                  : ` Every metric already meets your current rank, so ${session.player.targetRank} is a realistic next step.`}
+              </p>
+              {onNavigate && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('grind')}
+                  className="a-button a-button-primary shrink-0"
+                >
+                  Practice in The Grind
+                </button>
+              )}
+            </div>
           )}
 
           <BenchmarkLegend />

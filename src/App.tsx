@@ -5,6 +5,7 @@ import { Sidebar } from './components/Sidebar';
 import { CommandPalette } from './components/CommandPalette';
 import { OfflineBanner } from './components/OfflineBanner';
 import { ShortcutsModal } from './components/ShortcutsModal';
+import { SystemTelemetryPill } from './components/SystemTelemetryHud';
 import { useValorantStatus } from './hooks/useValorantStatus';
 import { OverviewPage } from './pages/OverviewPage';
 import { AccountProvider, useAventasAccount } from './platform/AccountContext';
@@ -182,6 +183,7 @@ function Workbench() {
           </div>
           <div className="flex shrink-0 items-center gap-3 xl:gap-4">
             <LiveStrip game={game} />
+            <SystemTelemetryPill onClick={() => setActive('utilities')} />
             <span className="hud-label hidden items-center gap-2 !text-[11.5px] sm:flex">
               <span
                 className={
