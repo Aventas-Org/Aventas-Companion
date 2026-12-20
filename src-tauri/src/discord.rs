@@ -172,7 +172,12 @@ async fn run(app: tauri::AppHandle) {
             }
             if pipe.is_some() { "connected" } else { "waiting_for_discord" }
         };
+        let changed = game != previous;
         state.update(game.clone(), status, if status == "connected" { payload.as_ref() } else { None });
+        if changed {
+            use tauri::Emitter;
+            let _ = app.emit("live-game-changed", &game);
+        }
         previous = game;
         tokio::select! {
             _ = state.changed.notified() => {},

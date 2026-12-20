@@ -33,6 +33,8 @@ export function RoleMark({
       height={size}
       className="role-mark-img shrink-0 opacity-90"
       draggable={false}
+      loading="lazy"
+      decoding="async"
       onError={() => setFailed(true)}
     />
   ) : (
@@ -59,7 +61,14 @@ export function AgentFace({
   return (
     <span className="grind-face" style={{ width: size, height: size }}>
       {icon && !failed ? (
-        <img src={icon} alt="" draggable={false} loading="lazy" onError={() => setFailed(true)} />
+        <img
+          src={icon}
+          alt=""
+          draggable={false}
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(true)}
+        />
       ) : (
         <span className="font-display text-[12px] font-semibold text-ink-muted">
           {(agent ?? '?').slice(0, 1)}
@@ -114,6 +123,7 @@ export function WeaponArt({
             .join(' ')}
           draggable={false}
           loading="lazy"
+          decoding="async"
           onError={() => setFailed(true)}
         />
       ) : (
@@ -626,6 +636,8 @@ export function RankBadge(props: RankBadgeProps) {
           height={s.icon}
           className="shrink-0 object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)]"
           draggable={false}
+          loading="lazy"
+          decoding="async"
           onError={() => setImgFailed(true)}
         />
       ) : (
@@ -714,6 +726,8 @@ export function RankCard({
             height={88}
             className="size-[88px] shrink-0 object-contain drop-shadow-[0_6px_18px_rgba(0,0,0,.45)]"
             draggable={false}
+            loading="lazy"
+            decoding="async"
             onError={() => setImgFailed(true)}
           />
         ) : (
@@ -816,6 +830,7 @@ export function AgentMasteryGrid({
                 className="grind-portrait"
                 draggable={false}
                 loading="lazy"
+                decoding="async"
                 onError={(e) => {
                   e.currentTarget.style.display = 'none';
                 }}
@@ -947,6 +962,7 @@ export function MapPoolTable({ maps, art }: { maps: MapPool[]; art: AssetIndex |
                         alt=""
                         draggable={false}
                         loading="lazy"
+                        decoding="async"
                         className="h-7 w-12 shrink-0 rounded border border-white/10 object-cover"
                         onError={(e) => {
                           e.currentTarget.style.display = 'none';

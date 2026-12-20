@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DemoDataNotice } from '../components/DemoDataNotice';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { TrendChart } from '../components/TrendChart';
@@ -7,20 +7,12 @@ import { PageHeader, Signal } from '../components/WorkspaceUI';
 import { useAnalysis } from '../hooks/useAnalysis';
 import { useValorantAssets } from '../hooks/useValorantAssets';
 import { mapArt, weaponArt } from '../services/valorant-assets.mjs';
+import { formatMetric, type TrendMetric } from '../services/matchStats';
 import {
-  buildActRankHistory,
-  buildMetricTrendSeries,
-  computeAgentBreakdown,
-  computeDuoSynergy,
-  computeHitDistribution,
-  computeMapBreakdown,
-  computeMatchStats,
-  computeWeaponBreakdown,
-  filterMatches,
-  formatMetric,
-  getMatchFilterOptions,
-  type TrendMetric,
-} from '../services/matchStats';
+  computeMatchStatsBundleAsync,
+  computeMatchStatsBundleSync,
+  type MatchStatsBundle,
+} from '../services/analyticsBridge';
 
 const TREND_METRIC_OPTIONS: ReadonlyArray<{ value: TrendMetric; label: string }> = [
   { value: 'acs', label: 'ACS' },
@@ -62,7 +54,6 @@ function StatTile({
 export function StatisticsPage() {
   const art = useValorantAssets();
   const { matches: allMatches, isLive } = useAnalysis();
-  const choices = useMemo(() => getMatchFilterOptions(allMatches), [allMatches]);
 
   const [agent, setAgent] = useState<string>('all');
   const [map, setMap] = useState<string>('all');
@@ -71,26 +62,44 @@ export function StatisticsPage() {
 
   const isFiltered = agent !== 'all' || map !== 'all' || mode !== 'all';
 
-  const matches = useMemo(
-    () =>
-      filterMatches(allMatches, {
-        agent: agent === 'all' ? undefined : agent,
-        map: map === 'all' ? undefined : map,
-        mode: mode === 'all' ? undefined : mode,
-      }),
-    [allMatches, agent, map, mode],
+  const [bundle, setBundle] = useState<MatchStatsBundle>(() =>
+    computeMatchStatsBundleSync(allMatches, { trendMetric: 'acs' }),
   );
 
-  const stats = useMemo(() => computeMatchStats(matches), [matches]);
-  const hitDist = useMemo(() => computeHitDistribution(matches), [matches]);
-  const agentBreakdown = useMemo(() => computeAgentBreakdown(matches), [matches]);
-  const mapBreakdown = useMemo(() => computeMapBreakdown(matches), [matches]);
-  const weaponBreakdown = useMemo(() => computeWeaponBreakdown(matches), [matches]);
-  const trend = useMemo(() => buildMetricTrendSeries(matches, trendMetric), [matches, trendMetric]);
-  const actHistory = useMemo(() => buildActRankHistory(matches), [matches]);
-  const duoSynergy = useMemo(() => computeDuoSynergy(matches), [matches]);
+  useEffect(() => {
+    let cancelled = false;
+    const options = {
+      agent: agent === 'all' ? undefined : agent,
+      map: map === 'all' ? undefined : map,
+      mode: mode === 'all' ? undefined : mode,
+      trendMetric,
+    };
+    if (typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window) {
+      void computeMatchStatsBundleAsync(allMatches, options).then((next) => {
+        if (!cancelled) setBundle(next);
+      });
+    } else {
+      setBundle(computeMatchStatsBundleSync(allMatches, options));
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [allMatches, agent, map, mode, trendMetric]);
 
-  const hasData = matches.length > 0;
+  const {
+    choices,
+    filteredCount,
+    stats,
+    hitDist,
+    agentBreakdown,
+    mapBreakdown,
+    weaponBreakdown,
+    trend,
+    actHistory,
+    duoSynergy,
+  } = bundle;
+
+  const hasData = filteredCount > 0;
   const resetFilters = () => {
     setAgent('all');
     setMap('all');
@@ -175,7 +184,7 @@ export function StatisticsPage() {
         </div>
 
         <p className="font-mono text-xs tabular-nums text-ink-muted">
-          Showing <span className="font-semibold text-ink">{matches.length}</span> of{' '}
+          Showing <span className="font-semibold text-ink">{filteredCount}</span> of{' '}
           <span className="font-semibold text-ink">{allMatches.length}</span> matches
         </p>
       </section>
@@ -284,13 +293,16 @@ export function StatisticsPage() {
                         role="img"
                         aria-label={`Hit distribution: ${formatMetric(hitDist.headshotPercent, 1, '%')} headshot, ${formatMetric(hitDist.bodyshotPercent, 1, '%')} bodyshot, ${formatMetric(hitDist.legshotPercent, 1, '%')} legshot`}
                       >
-                        <div className="bg-win transition-all" style={{ width: `${hsWidth}%` }} />
                         <div
-                          className="bg-accent transition-all"
+                          className="bg-win transition-[width]"
+                          style={{ width: `${hsWidth}%` }}
+                        />
+                        <div
+                          className="bg-accent transition-[width]"
                           style={{ width: `${bsWidth}%` }}
                         />
                         <div
-                          className="bg-ink-muted/60 transition-all"
+                          className="bg-ink-muted/60 transition-[width]"
                           style={{ width: `${lsWidth}%` }}
                         />
                       </div>
@@ -677,6 +689,7 @@ function MapBannerThumb({ name, src }: { name: string; src: string | null }) {
           alt={name}
           className="h-full w-full object-cover"
           loading="lazy"
+          decoding="async"
           draggable={false}
           onError={() => setFailed(true)}
         />

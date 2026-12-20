@@ -33,6 +33,23 @@ pub struct ValorantProcessResponse {
 ///
 /// Official Riot support lists VALORANT-Win64-Shipping alongside VALORANT.exe.
 /// The launcher alone does not establish a playable game session.
+const VALORANT_EXE_ASCII: &[u8] = b"VALORANT-Win64-Shipping.exe";
+
+/// Matches `PROCESSENTRY32W::szExeFile` directly against `VALORANT-Win64-Shipping.exe`
+/// (case-insensitive ASCII) without heap allocation.
+fn is_valorant_game_executable_wide(wide: &[u16]) -> bool {
+    let len = wide.iter().position(|&c| c == 0).unwrap_or(wide.len());
+    let slice = &wide[..len];
+    if slice.len() != VALORANT_EXE_ASCII.len() {
+        return false;
+    }
+    slice
+        .iter()
+        .zip(VALORANT_EXE_ASCII.iter())
+        .all(|(&w, &b)| u8::try_from(w).is_ok_and(|c| c.eq_ignore_ascii_case(&b)))
+}
+
+#[cfg(test)]
 fn is_valorant_game_executable(name: &str) -> bool {
     name.eq_ignore_ascii_case("VALORANT-Win64-Shipping.exe")
 }
@@ -65,13 +82,11 @@ pub fn check_valorant_process() -> ValorantProcessResponse {
     let mut found_name = None;
 
     while has_process {
-        // Convert the wide-char executable name to a Rust String.
-        let exe_name = wide_to_string(&entry.szExeFile);
-
-        // Match only the actual game process, not the launcher or Vanguard.
-        if is_valorant_game_executable(&exe_name) {
+        // Match only the actual game process, not the launcher or Vanguard,
+        // without allocating a String for every process in the snapshot.
+        if is_valorant_game_executable_wide(&entry.szExeFile) {
             found = true;
-            found_name = Some(exe_name);
+            found_name = Some(wide_to_string(&entry.szExeFile));
             break;
         }
 
@@ -103,12 +118,26 @@ fn wide_to_string(wide: &[u16; 260]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::is_valorant_game_executable;
+    use super::{is_valorant_game_executable, is_valorant_game_executable_wide};
+
+    fn to_wide_260(s: &str) -> [u16; 260] {
+        let mut buf = [0u16; 260];
+        for (i, u) in s.encode_utf16().take(259).enumerate() {
+            buf[i] = u;
+        }
+        buf
+    }
 
     #[test]
     fn detects_shipping_binary_case_insensitively() {
         assert!(is_valorant_game_executable("VALORANT-Win64-Shipping.exe"));
         assert!(is_valorant_game_executable("valorant-win64-shipping.EXE"));
+        assert!(is_valorant_game_executable_wide(&to_wide_260(
+            "VALORANT-Win64-Shipping.exe"
+        )));
+        assert!(is_valorant_game_executable_wide(&to_wide_260(
+            "valorant-win64-shipping.EXE"
+        )));
     }
 
     #[test]
@@ -116,6 +145,7 @@ mod tests {
         for name in ["VALORANT.exe", "RiotClientServices.exe", "vgc.exe",
                      "not-VALORANT-Win64-Shipping.exe", "VALORANT-Win64-Shipping.exe.bak"] {
             assert!(!is_valorant_game_executable(name), "{name}");
+            assert!(!is_valorant_game_executable_wide(&to_wide_260(name)), "{name}");
         }
     }
 }

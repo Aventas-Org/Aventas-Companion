@@ -3,6 +3,7 @@ import { DemoDataNotice } from '../components/DemoDataNotice';
 import { INSIGHT_CATEGORY_LABELS, InsightCard } from '../components/InsightCard';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { PageHeader, Signal } from '../components/WorkspaceUI';
+import type { NavId } from '../components/nav';
 import { useAnalysis } from '../hooks/useAnalysis';
 import { filterRoundsByMatches } from '../services/analysisStats';
 import { analyzeWindow } from '../services/analysisView';
@@ -18,7 +19,7 @@ function pct(value: number | null): string {
   return value === null ? 'N/A' : `${Math.round(value)}%`;
 }
 
-export function InsightsPage() {
+export function InsightsPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) {
   const { session, history, recent, isLive } = useAnalysis();
   const [windowId, setWindowId] = useState<WindowId>('recent');
   const [selectedAgent, setSelectedAgent] = useState<string>('all');
@@ -165,11 +166,22 @@ export function InsightsPage() {
             {view.utility.flashAssists} teammate kills created by your flashes
           </p>
         </div>
-        <div className="rounded-[10px] border border-white/[0.07] bg-panel px-4 py-3.5">
-          <p className="av-eyebrow">Top focus right now</p>
-          <p className="mt-2 text-sm font-semibold leading-snug text-warn">
-            {view.insights[0]?.title ?? 'No standout issue — keep grinding.'}
-          </p>
+        <div className="flex flex-col justify-between gap-3 rounded-[10px] border border-white/[0.07] bg-panel px-4 py-3.5">
+          <div>
+            <p className="av-eyebrow">Top focus right now</p>
+            <p className="mt-2 text-sm font-semibold leading-snug text-warn">
+              {view.insights[0]?.title ?? 'No standout issue — keep grinding.'}
+            </p>
+          </div>
+          {onNavigate && (
+            <button
+              type="button"
+              onClick={() => onNavigate('grind')}
+              className="a-button a-button-primary self-start"
+            >
+              Practice in The Grind
+            </button>
+          )}
         </div>
       </div>
 

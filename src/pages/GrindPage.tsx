@@ -100,6 +100,11 @@ function useCountdown(target: number) {
   return d ? `${d}d ${h}h` : `${h}h ${Math.floor((left % HOUR) / 60_000)}m`;
 }
 
+function ResetCountdown({ target }: { target: number }) {
+  const countdown = useCountdown(target);
+  return <>resets in {countdown}</>;
+}
+
 const tierColor = [
   'rgb(var(--color-line))',
   '#C8875A',
@@ -241,7 +246,6 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
     () => (source.phase === 'ready' ? buildGrind(rows, now, source.rank) : null),
     [source, rows, now],
   );
-  const countdown = useCountdown(grind?.weekEndsAt ?? now);
 
   // Level-up moment: compare with the level seen on the last visit (real data only).
   useEffect(() => {
@@ -415,7 +419,7 @@ export function GrindPage({ onNavigate }: { onNavigate?: (id: NavId) => void }) 
           <Rail title="Map pool">
             <MapList maps={grind.maps} art={art} />
           </Rail>
-          <Rail title="Missions" action={`resets in ${countdown}`}>
+          <Rail title="Missions" action={<ResetCountdown target={grind.weekEndsAt} />}>
             <MissionList missions={grind.missions} />
           </Rail>
           <Rail title="Roles">

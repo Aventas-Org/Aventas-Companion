@@ -21,9 +21,47 @@ const metrics = (s: FrameSummary) => [
   ['Long-frame spikes', String(s.spikes)],
 ];
 
+const SAMPLE_CAPTURE_FILENAME = 'sample-valorant-presentmon.csv';
+
+function buildSampleCaptureCsv(): string {
+  const header = 'Application,ProcessID,SwapChainAddress,MsBetweenPresents';
+  const rows: string[] = [header];
+  for (let i = 0; i < 240; i++) {
+    const jitter = ((i * 37) % 19) * 0.11;
+    const spike = i === 64 || i === 148 || i === 203 ? 11.4 : 0;
+    const ms = (4.35 + jitter + spike).toFixed(3);
+    rows.push(`VALORANT-Win64-Shipping.exe,14820,0x00007FF8A1B2C3D0,${ms}`);
+  }
+  return rows.join('\n');
+}
+
+function formatDelta(
+  current: number | null,
+  base: number | null,
+  unit: string,
+  higherIsBetter: boolean,
+  digits = 1,
+) {
+  if (current === null || base === null || base === 0) {
+    return { primary: '—', secondary: 'Not enough frames', tone: 'text-ink-muted' };
+  }
+  const diff = current - base;
+  const pct = (diff / base) * 100;
+  const sign = diff > 0 ? '+' : '';
+  const isNeutral = Math.abs(diff) < 0.05;
+  const improved = higherIsBetter ? diff > 0 : diff < 0;
+  const tone = isNeutral ? 'text-ink-muted' : improved ? 'text-win' : 'text-loss';
+  return {
+    primary: `${sign}${diff.toFixed(digits)}${unit}`,
+    secondary: `${sign}${pct.toFixed(1)}% vs baseline`,
+    tone,
+  };
+}
+
 export function PerformanceLab() {
   const worker = useRef<Worker | null>(null),
-    epoch = useRef(0);
+    epoch = useRef(0),
+    fileInputRef = useRef<HTMLInputElement | null>(null);
   const [file, setFile] = useState(''),
     [metric, setMetric] = useState(''),
     [streams, setStreams] = useState<Stream[]>([]);
@@ -37,6 +75,7 @@ export function PerformanceLab() {
     budget: number;
   } | null>(null);
   const [busy, setBusy] = useState(false),
+    [dragging, setDragging] = useState(false),
     [error, setError] = useState('');
   useEffect(
     () => () => {
@@ -45,11 +84,11 @@ export function PerformanceLab() {
     },
     [],
   );
-  async function importFile(input: File) {
+  function analyzeText(name: string, text: string) {
     const id = ++epoch.current;
     worker.current?.terminate();
     worker.current = null;
-    setFile(input.name);
+    setFile(name);
     setMetric('');
     setStreams([]);
     setKey('');
@@ -57,9 +96,6 @@ export function PerformanceLab() {
     setError('');
     setBusy(true);
     try {
-      if (input.size > MAX_CAPTURE_BYTES) throw Error('Choose a CSV file no larger than 8 MiB.');
-      const text = await input.text();
-      if (id !== epoch.current) return;
       const w = new Worker(new URL('../services/frame-capture.worker.ts', import.meta.url), {
         type: 'module',
       });
@@ -89,10 +125,36 @@ export function PerformanceLab() {
       w.postMessage({ type: 'parse', text });
     } catch (e) {
       if (id === epoch.current) {
+        setError(e instanceof Error ? e.message : 'Unable to analyze CSV.');
+        setBusy(false);
+      }
+    }
+  }
+  async function importFile(input: File) {
+    const id = ++epoch.current;
+    worker.current?.terminate();
+    worker.current = null;
+    setFile(input.name);
+    setMetric('');
+    setStreams([]);
+    setKey('');
+    setResult(null);
+    setError('');
+    setBusy(true);
+    try {
+      if (input.size > MAX_CAPTURE_BYTES) throw Error('Choose a CSV file no larger than 8 MiB.');
+      const text = await input.text();
+      if (id !== epoch.current) return;
+      analyzeText(input.name, text);
+    } catch (e) {
+      if (id === epoch.current) {
         setError(e instanceof Error ? e.message : 'Unable to read CSV.');
         setBusy(false);
       }
     }
+  }
+  function loadSampleCapture() {
+    analyzeText(SAMPLE_CAPTURE_FILENAME, buildSampleCaptureCsv());
   }
   useEffect(() => {
     if (!key || !worker.current) return;
@@ -105,30 +167,116 @@ export function PerformanceLab() {
   const summary = current?.summary,
     stream = streams.find((s) => s.key === key);
   const max = Math.max(1000 / hz, ...(current?.envelope.map((x) => x.max) ?? []));
+
+  const deltaItems =
+    summary && baseline && baseline.metric === metric && baseline.budget === current?.budget
+      ? (() => {
+          const currentMissPct = (100 * summary.budgetMisses) / summary.count;
+          const baseMissPct = (100 * baseline.summary.budgetMisses) / baseline.summary.count;
+          const missDiff = currentMissPct - baseMissPct;
+          const missSign = missDiff > 0 ? '+' : '';
+          const missTone =
+            Math.abs(missDiff) < 0.05 ? 'text-ink-muted' : missDiff < 0 ? 'text-win' : 'text-loss';
+          return [
+            {
+              label: 'FPS',
+              ...formatDelta(summary.averageFps, baseline.summary.averageFps, ' FPS', true),
+            },
+            {
+              label: '1% Low',
+              ...formatDelta(summary.low1, baseline.summary.low1, ' FPS', true),
+            },
+            {
+              label: 'P99',
+              ...formatDelta(summary.p99, baseline.summary.p99, ' ms', false, 2),
+            },
+            {
+              label: 'Misses',
+              primary: `${missSign}${missDiff.toFixed(1)}%`,
+              secondary: `${summary.budgetMisses - baseline.summary.budgetMisses >= 0 ? '+' : ''}${summary.budgetMisses - baseline.summary.budgetMisses} frames`,
+              tone: missTone,
+            },
+          ];
+        })()
+      : null;
+
   return (
     <section className="workspace-panel space-y-5 p-6">
       <SectionHeading
         title="Performance Lab"
         detail="Analyze your own PresentMon frame capture, entirely on this device."
       />
-      <label className="block text-[12px] text-ink">
-        Import PresentMon CSV
+      <div
+        onDragEnter={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setDragging(true);
+        }}
+        onDragOver={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (!dragging) setDragging(true);
+        }}
+        onDragLeave={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.currentTarget === e.target) setDragging(false);
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setDragging(false);
+          const f = e.dataTransfer.files?.[0];
+          if (f) void importFile(f);
+        }}
+        className={
+          'rounded-[10px] border border-dashed p-5 transition-colors ' +
+          (dragging
+            ? 'border-accent bg-accent/10'
+            : 'border-white/[0.14] bg-app/55 hover:border-white/[0.24]')
+        }
+      >
         <input
+          ref={fileInputRef}
           type="file"
           accept=".csv,text/csv"
-          className="mt-2 block max-w-full text-[12px] text-ink-muted"
+          aria-label="Import PresentMon CSV"
+          className="sr-only"
           onChange={(e) => {
             const f = e.target.files?.[0];
             e.target.value = '';
             if (f) void importFile(f);
           }}
         />
-      </label>
-      <p className="text-[11px] text-ink-muted">
-        Up to 8 MiB or 200,000 rows. No upload, game hooks or background capture. Use a compatible
-        tool permitted by your game.
-      </p>
-      {file && <p className="break-all text-[12px] text-ink-muted">{file}</p>}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0 space-y-1">
+            <p className="text-[13px] font-semibold text-ink">
+              Drop a PresentMon CSV here, or choose a capture file
+            </p>
+            <p className="text-[11px] text-ink-muted">
+              Up to 8 MiB or 200,000 rows. No upload, game hooks or background capture. Use a
+              compatible tool permitted by your game.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className="a-button a-button-primary"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              Choose CSV file
+            </button>
+            <button type="button" className="a-button" onClick={loadSampleCapture}>
+              Load sample capture
+            </button>
+          </div>
+        </div>
+        {file && (
+          <p className="mt-3 break-all border-t border-white/[0.07] pt-3 font-mono text-[11px] text-ink-muted">
+            Loaded: <span className="text-ink">{file}</span>
+          </p>
+        )}
+      </div>
       {streams.length > 0 && (
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="text-[12px] text-ink">
@@ -238,20 +386,35 @@ export function PerformanceLab() {
             )}
           </div>
           {baseline && (
-            <div className="a-panel-soft p-4">
-              <p className="break-all text-[12px] text-ink">Baseline: {baseline.label}</p>
-              {baseline.metric !== metric || baseline.budget !== current.budget ? (
-                <p className="mt-2 text-[12px] text-ink-muted">
+            <div className="a-panel-soft space-y-3 p-4">
+              <p className="break-all text-[12px] text-ink">
+                Baseline: <span className="font-mono">{baseline.label}</span>
+              </p>
+              {!deltaItems ? (
+                <p className="text-[12px] text-ink-muted">
                   Choose the same frame metric and target FPS to compare.
                 </p>
               ) : (
-                <p className="mt-2 text-[12px] text-ink-muted">
-                  Average FPS change:{' '}
-                  {((summary.averageFps / baseline.summary.averageFps - 1) * 100).toFixed(1)}% · P99
-                  frame time change: {((summary.p99 / baseline.summary.p99 - 1) * 100).toFixed(1)}%.
-                  Compare equivalent game scenes and settings; this is not a causal hardware
-                  diagnosis.
-                </p>
+                <>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    {deltaItems.map((item) => (
+                      <div
+                        key={item.label}
+                        className="rounded-[8px] border border-white/[0.07] bg-app/55 p-3"
+                      >
+                        <p className="a-eyebrow">{item.label}</p>
+                        <p className={`a-number mt-1.5 text-[20px] ${item.tone}`}>{item.primary}</p>
+                        <p className="mt-1 text-[11px] tabular-nums text-ink-muted">
+                          {item.secondary}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-[11px] text-ink-muted">
+                    Compare equivalent game scenes and settings; this is not a causal hardware
+                    diagnosis.
+                  </p>
+                </>
               )}
             </div>
           )}

@@ -169,11 +169,21 @@ export function useAnalysis(): LiveAnalysisBundle {
 
   useEffect(() => {
     if (phase === 'checking' || loading) return;
-    writeAnalysisSnapshot({
+    const snapshot: AnalysisSnapshot = {
       session: result.session,
       matches: result.matches,
       isLive: result.isLive,
-    });
+    };
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      const idleId = window.requestIdleCallback(() => {
+        writeAnalysisSnapshot(snapshot);
+      });
+      return () => window.cancelIdleCallback(idleId);
+    }
+    const timerId = setTimeout(() => {
+      writeAnalysisSnapshot(snapshot);
+    }, 0);
+    return () => clearTimeout(timerId);
   }, [phase, loading, result.session, result.matches, result.isLive]);
 
   return result;

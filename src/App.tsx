@@ -5,6 +5,7 @@ import { Sidebar } from './components/Sidebar';
 import { CommandPalette } from './components/CommandPalette';
 import { OfflineBanner } from './components/OfflineBanner';
 import { ShortcutsModal } from './components/ShortcutsModal';
+import { SystemTelemetryPill } from './components/SystemTelemetryHud';
 import { useValorantStatus } from './hooks/useValorantStatus';
 import { OverviewPage } from './pages/OverviewPage';
 import { AccountProvider, useAventasAccount } from './platform/AccountContext';
@@ -61,7 +62,6 @@ const SettingsPage = lazy(() =>
 type PageProps = {
   onNavigate?: (id: NavId) => void;
   valorantStatus?: ReturnType<typeof useValorantStatus>;
-  sessionSeconds?: number;
 };
 const PAGES: Record<NavId, ComponentType<PageProps>> = {
   overview: OverviewPage,
@@ -103,8 +103,6 @@ function Workbench() {
   const gameRunning =
     valorantStatus.phase === 'ready' && valorantStatus.response.status === 'running';
   const prevGameRunningRef = useRef(false);
-  const [sessionStart, setSessionStart] = useState<number | null>(null);
-  const [sessionSeconds, setSessionSeconds] = useState(0);
 
   useEffect(() => {
     const wasRunning = prevGameRunningRef.current;
@@ -113,23 +111,6 @@ function Workbench() {
       void setOverlayVisible(false);
     }
   }, [gameRunning]);
-
-  useEffect(() => {
-    if (!gameRunning) {
-      setSessionStart(null);
-      setSessionSeconds(0);
-    } else {
-      setSessionStart((t) => t ?? Date.now());
-    }
-  }, [gameRunning]);
-
-  useEffect(() => {
-    if (!sessionStart || !gameRunning) return;
-    const timer = window.setInterval(() => {
-      setSessionSeconds(Math.floor((Date.now() - sessionStart) / 1000));
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [sessionStart, gameRunning]);
 
   const Page = PAGES[active];
   const item = NAV_ITEMS.find((entry) => entry.id === active)!;
@@ -182,7 +163,7 @@ function Workbench() {
     >
       <Sidebar active={active} onNavigate={setActive} onSearch={() => setSearchOpen(true)} />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="app-topbar z-20 flex h-[60px] shrink-0 items-center justify-between gap-4 border-b border-white/[0.06] bg-app/90 px-5 backdrop-blur-xl xl:px-8">
+        <header className="app-topbar z-20 flex h-[60px] shrink-0 items-center justify-between gap-4 border-b border-white/[0.06] bg-app/90 px-5 xl:px-8">
           <div className="flex min-w-0 items-center gap-2.5">
             <span className="hud-label hidden !text-[11px] md:inline">Companion</span>
             <span className="hidden font-display text-accent md:inline" aria-hidden="true">
@@ -202,6 +183,7 @@ function Workbench() {
           </div>
           <div className="flex shrink-0 items-center gap-3 xl:gap-4">
             <LiveStrip game={game} />
+            <SystemTelemetryPill onClick={() => setActive('utilities')} />
             <span className="hud-label hidden items-center gap-2 !text-[11.5px] sm:flex">
               <span
                 className={
@@ -249,11 +231,7 @@ function Workbench() {
         >
           <div className="app-main-inner a-view-in">
             <Suspense fallback={<p className="px-1 py-8 text-[13px] text-ink-muted">Loading…</p>}>
-              <Page
-                onNavigate={setActive}
-                valorantStatus={valorantStatus}
-                sessionSeconds={sessionSeconds}
-              />
+              <Page onNavigate={setActive} valorantStatus={valorantStatus} />
             </Suspense>
           </div>
         </main>

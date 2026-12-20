@@ -171,6 +171,8 @@ export function PlayerBanner({
             src={splash}
             alt=""
             draggable={false}
+            loading="lazy"
+            decoding="async"
             className="h-full w-full scale-110 object-cover object-top opacity-[0.3]"
             style={{
               WebkitMaskImage:
@@ -194,6 +196,8 @@ export function PlayerBanner({
               alt={rank?.label ?? ''}
               width={104}
               height={104}
+              loading="lazy"
+              decoding="async"
               className="size-[104px] shrink-0 object-contain drop-shadow-[0_6px_16px_rgba(0,0,0,0.5)]"
               draggable={false}
               onError={() => setRankImgFailed(true)}
@@ -449,7 +453,7 @@ export function MatchHistory({
                 const banner = mapArt(art, m.map)?.banner;
 
                 return (
-                  <li key={m.id}>
+                  <li key={m.id} className="cv-auto">
                     <button
                       type="button"
                       onClick={() => onOpen(m.id)}
@@ -473,6 +477,7 @@ export function MatchHistory({
                           alt=""
                           draggable={false}
                           loading="lazy"
+                          decoding="async"
                           className="pointer-events-none absolute inset-y-0 right-0 z-0 h-full w-[42%] object-cover opacity-[0.10] transition-opacity group-hover:opacity-[0.18]"
                           style={{
                             WebkitMaskImage: 'linear-gradient(90deg, transparent 0%, #000 75%)',
@@ -716,6 +721,7 @@ export function MapList({ maps, art = null }: { maps: MapPool[]; art?: AssetInde
                 alt=""
                 draggable={false}
                 loading="lazy"
+                decoding="async"
                 className="h-7 w-11 shrink-0 rounded border border-white/10 object-cover"
                 onError={(e) => {
                   e.currentTarget.style.display = 'none';

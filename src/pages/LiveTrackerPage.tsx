@@ -19,6 +19,7 @@ import {
 } from '../components/WorkspaceUI';
 import { useValorantAssets } from '../hooks/useValorantAssets';
 import { AgentFace, RankBadge } from '../components/ValorantGrind';
+import { MapAdvisorCard } from '../components/MapAdvisorCard';
 import { mapArt } from '../services/valorant-assets.mjs';
 import type { AssetIndex } from '../services/valorant-assets.d.mts';
 import { readRank } from '../services/grind.mjs';
@@ -683,6 +684,16 @@ function TrackerContent({
             hint: 'Damage per round',
           },
         ]}
+      />
+
+      <MapAdvisorCard
+        matches={
+          asArray<Game>(data.matches).length > 0
+            ? asArray<Game>(data.matches)
+            : asArray<Game>(data.recentMatches)
+        }
+        art={art}
+        signedIn
       />
 
       <div className="space-y-3">

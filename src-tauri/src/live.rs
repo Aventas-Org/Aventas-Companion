@@ -28,11 +28,20 @@ impl LiveGame {
 
 /// `name:pid:port:password:protocol`
 pub fn parse_lockfile(text: &str) -> Option<(u16, String)> {
-    let parts: Vec<&str> = text.trim().split(':').collect();
-    if parts.len() != 5 || parts[4] != "https" || parts[3].is_empty() { return None; }
-    let port = parts[2].parse().ok()?;
-    if port == 0 { return None; }
-    Some((port, parts[3].to_owned()))
+    let mut parts = text.trim().split(':');
+    let _name = parts.next()?;
+    let _pid = parts.next()?;
+    let port_str = parts.next()?;
+    let password = parts.next()?;
+    let protocol = parts.next()?;
+    if parts.next().is_some() || protocol != "https" || password.is_empty() {
+        return None;
+    }
+    let port = port_str.parse().ok()?;
+    if port == 0 {
+        return None;
+    }
+    Some((port, password.to_owned()))
 }
 
 fn text(value: Option<&Value>) -> Option<String> {
@@ -67,18 +76,44 @@ pub fn parse_presence(private_b64: &str) -> Option<LiveGame> {
 }
 
 #[cfg(windows)]
+fn lockfile_path() -> Option<&'static std::path::Path> {
+    static LOCKFILE: std::sync::OnceLock<Option<std::path::PathBuf>> = std::sync::OnceLock::new();
+    LOCKFILE
+        .get_or_init(|| {
+            std::env::var_os("LOCALAPPDATA").map(|base| {
+                std::path::Path::new(&base)
+                    .join("Riot Games")
+                    .join("Riot Client")
+                    .join("Config")
+                    .join("lockfile")
+            })
+        })
+        .as_deref()
+}
+
+#[cfg(windows)]
+fn local_client() -> Option<&'static reqwest::Client> {
+    static CLIENT: std::sync::OnceLock<Option<reqwest::Client>> = std::sync::OnceLock::new();
+    CLIENT
+        .get_or_init(|| {
+            // The Riot Client serves a self-signed certificate on loopback only.
+            reqwest::Client::builder()
+                .danger_accept_invalid_certs(true)
+                .no_proxy()
+                .redirect(reqwest::redirect::Policy::none())
+                .timeout(std::time::Duration::from_secs(3))
+                .build()
+                .ok()
+        })
+        .as_ref()
+}
+
+#[cfg(windows)]
 pub async fn read_live_game() -> Option<LiveGame> {
     if crate::process::check_valorant_process().status == crate::process::ValorantProcessStatus::NotRunning { return None; }
-    let base = std::env::var("LOCALAPPDATA").ok()?;
-    let lockfile = std::path::Path::new(&base).join("Riot Games").join("Riot Client").join("Config").join("lockfile");
+    let lockfile = lockfile_path()?;
     let (port, password) = parse_lockfile(&std::fs::read_to_string(lockfile).ok()?)?;
-    // The Riot Client serves a self-signed certificate on loopback only.
-    let client = reqwest::Client::builder()
-        .danger_accept_invalid_certs(true)
-        .no_proxy()
-        .redirect(reqwest::redirect::Policy::none())
-        .timeout(std::time::Duration::from_secs(3))
-        .build().ok()?;
+    let client = local_client()?;
     let base = format!("https://127.0.0.1:{port}");
     let get = |path: &str| client.get(format!("{base}{path}")).basic_auth("riot", Some(&password)).send();
     let session = crate::riot_agent::bounded_json(get("/chat/v1/session").await.ok()?).await?;

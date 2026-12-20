@@ -8,6 +8,9 @@ import type { Tournament } from '../services/tournamentContract.mjs';
 import type { NavId } from '../components/nav';
 import { useValorantAssets } from '../hooks/useValorantAssets';
 import { AgentFace, RankBadge } from '../components/ValorantGrind';
+import { MapAdvisorCard } from '../components/MapAdvisorCard';
+import { SessionCoach } from '../components/SessionCoach';
+import { SystemConnectionCard } from '../components/SystemTelemetryHud';
 import { readRank } from '../services/grind.mjs';
 import { useProfile } from '../services/profile';
 
@@ -135,10 +138,9 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
   const stats = record(dashboard?.statistics);
   const games = !isDemo && online && typeof stats.games === 'number' ? stats.games : null;
   const hasResults = typeof games === 'number' && games > 0;
-  const recent =
-    Array.isArray(dashboard?.recentMatches) && !isDemo
-      ? dashboard.recentMatches.map(record).slice(0, 6)
-      : [];
+  const allRecent =
+    Array.isArray(dashboard?.recentMatches) && !isDemo ? dashboard.recentMatches.map(record) : [];
+  const recent = allRecent.slice(0, 6);
   const currentRank = !isDemo && online ? (readRank(dashboard) ?? readRank(profile)) : null;
 
   const topAgents: Array<{
@@ -368,166 +370,178 @@ export function OverviewPage({ onNavigate }: { onNavigate?: (id: NavId) => void 
         ))}
       </section>
 
-      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_320px]">
-        {/* Recent matches: dense log table */}
-        <section aria-labelledby="recent-heading" className="min-w-0">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <h2
-              id="recent-heading"
-              className="font-display text-[20px] font-bold uppercase tracking-[0.06em] text-ink"
-            >
-              Recent matches
-            </h2>
-            <div className="flex items-center gap-1" role="group" aria-label="Filter matches">
-              {(
-                [
-                  ['all', 'All', recent.length],
-                  ['win', 'Wins', wins],
-                  ['loss', 'Losses', losses],
-                ] as const
-              ).map(([id, label, count]) => (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={filter === id}
-                  onClick={() => setFilter(id)}
-                  className={
-                    'border-b-2 px-3 py-1.5 font-display text-[13.5px] font-semibold uppercase tracking-[0.08em] transition-colors ' +
-                    (filter === id
-                      ? 'border-accent text-ink'
-                      : 'border-transparent text-ink-muted hover:text-ink')
-                  }
-                >
-                  {label} <span className="tabular-nums opacity-70">{count}</span>
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => onNavigate?.('live')}
-                className="ml-3 font-display text-[13.5px] font-semibold uppercase tracking-[0.08em] text-accent hover:text-ink"
-              >
-                View all →
-              </button>
-            </div>
-          </div>
+      {/* Session Delta strip */}
+      <SessionCoach rows={allRecent} />
 
-          <div className="hud-panel overflow-hidden">
-            <table className="hud-table w-full text-left text-[13.5px]">
-              <thead className="text-ink-muted">
-                <tr>
-                  <th className="px-4 py-3 font-medium">Map</th>
-                  <th className="px-4 py-3 font-medium">Agent</th>
-                  <th className="px-4 py-3 font-medium">Result</th>
-                  <th className="hidden px-4 py-2.5 text-right font-medium md:table-cell">
-                    K / D / A
-                  </th>
-                  <th className="px-4 py-2.5 text-right font-medium">ACS</th>
-                  <th className="hidden px-4 py-2.5 text-right font-medium sm:table-cell">
-                    Played
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/[0.06]">
-                {filtered.length > 0 && hasResults ? (
-                  filtered.map((match, index) => {
-                    const outcome = String(match.result || '').toLowerCase();
-                    const tone =
-                      outcome === 'win'
-                        ? 'text-win'
-                        : outcome === 'loss'
-                          ? 'text-loss'
-                          : 'text-ink-muted';
-                    const ratio = kdRatio(match.kills, match.deaths);
-                    const rrDelta =
-                      typeof match.rrDelta === 'number'
-                        ? match.rrDelta
-                        : typeof match.rrChange === 'number'
-                          ? match.rrChange
-                          : null;
-                    return (
-                      <tr
-                        key={String(match.id || index)}
-                        className="transition-colors hover:bg-white/[0.025]"
-                      >
-                        <td className="px-4 py-3 font-medium text-ink">
-                          {String(match.map || 'Unknown')}
-                          {match.queue ? (
-                            <span className="ml-2 text-[12px] font-normal text-ink-muted">
-                              {String(match.queue)}
-                            </span>
-                          ) : null}
-                        </td>
-                        <td className="px-4 py-2.5">
-                          <span className="flex items-center gap-2 text-ink-muted">
-                            <AgentFace
-                              agent={typeof match.agent === 'string' ? match.agent : null}
-                              art={art}
-                              size={22}
-                            />
-                            {String(match.agent || '—')}
-                          </span>
-                        </td>
-                        <td className={`px-4 py-3 font-medium ${tone}`}>
-                          <span className="inline-flex items-center gap-1.5">
-                            <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
-                            {outcome === 'win' ? 'Win' : outcome === 'loss' ? 'Loss' : 'Draw'}
-                            {typeof match.score === 'string' && match.score.trim() ? (
-                              <span className="font-mono text-[12px] font-normal text-ink-muted">
-                                {match.score}
-                              </span>
-                            ) : null}
-                            {rrDelta !== null ? (
-                              <span className="font-mono text-[12px] font-normal">
-                                {rrDelta >= 0 ? `+${rrDelta}` : rrDelta}
-                              </span>
-                            ) : null}
-                          </span>
-                        </td>
-                        <td className="hidden px-4 py-2.5 text-right font-mono text-[12.5px] tabular-nums text-ink md:table-cell">
-                          {[match.kills, match.deaths, match.assists]
-                            .map((value) => numeric(value))
-                            .join(' / ')}
-                          {ratio ? <span className="ml-2 text-ink-muted">{ratio}</span> : null}
-                        </td>
-                        <td className="px-4 py-2.5 text-right font-mono text-[12.5px] tabular-nums text-ink">
-                          {numeric(match.acs)}
-                        </td>
-                        <td className="hidden px-4 py-2.5 text-right text-[12px] tabular-nums text-ink-muted sm:table-cell">
-                          {formatMatchTime(match.playedAt as number | undefined)}
-                        </td>
-                      </tr>
-                    );
-                  })
-                ) : (
+      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-w-0 space-y-8">
+          <MapAdvisorCard matches={allRecent} art={art} signedIn={online} />
+
+          {/* Recent matches: dense log table */}
+          <section aria-labelledby="recent-heading" className="min-w-0">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <h2
+                id="recent-heading"
+                className="font-display text-[20px] font-bold uppercase tracking-[0.06em] text-ink"
+              >
+                Recent matches
+              </h2>
+              <div className="flex items-center gap-1" role="group" aria-label="Filter matches">
+                {(
+                  [
+                    ['all', 'All', recent.length],
+                    ['win', 'Wins', wins],
+                    ['loss', 'Losses', losses],
+                  ] as const
+                ).map(([id, label, count]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={filter === id}
+                    onClick={() => setFilter(id)}
+                    className={
+                      'border-b-2 px-3 py-1.5 font-display text-[13.5px] font-semibold uppercase tracking-[0.08em] transition-colors ' +
+                      (filter === id
+                        ? 'border-accent text-ink'
+                        : 'border-transparent text-ink-muted hover:text-ink')
+                    }
+                  >
+                    {label} <span className="tabular-nums opacity-70">{count}</span>
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => onNavigate?.('live')}
+                  className="ml-3 font-display text-[13.5px] font-semibold uppercase tracking-[0.08em] text-accent hover:text-ink"
+                >
+                  View all →
+                </button>
+              </div>
+            </div>
+
+            <div className="hud-panel overflow-hidden">
+              <table className="hud-table w-full text-left text-[13.5px]">
+                <thead className="text-ink-muted">
                   <tr>
-                    <td colSpan={6} className="px-4 py-14 text-center">
-                      <p className="font-display text-[22px] font-bold uppercase tracking-[0.06em] text-ink">
-                        {hasResults ? 'No matches in this filter' : 'No matches yet'}
-                      </p>
-                      <p className="mt-1.5 text-[13.5px] text-ink-muted">
-                        {phase === 'signed-out'
-                          ? 'Sign in to load your verified match history.'
-                          : 'Finished competitive matches appear here after they sync.'}
-                      </p>
-                      {phase === 'signed-out' && (
-                        <button
-                          type="button"
-                          onClick={() => onNavigate?.('live')}
-                          className="a-button a-button-primary mt-5"
-                        >
-                          Sign in
-                        </button>
-                      )}
-                    </td>
+                    <th className="px-4 py-3 font-medium">Map</th>
+                    <th className="px-4 py-3 font-medium">Agent</th>
+                    <th className="px-4 py-3 font-medium">Result</th>
+                    <th className="hidden px-4 py-2.5 text-right font-medium md:table-cell">
+                      K / D / A
+                    </th>
+                    <th className="px-4 py-2.5 text-right font-medium">ACS</th>
+                    <th className="hidden px-4 py-2.5 text-right font-medium sm:table-cell">
+                      Played
+                    </th>
                   </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </section>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06]">
+                  {filtered.length > 0 && hasResults ? (
+                    filtered.map((match, index) => {
+                      const outcome = String(match.result || '').toLowerCase();
+                      const tone =
+                        outcome === 'win'
+                          ? 'text-win'
+                          : outcome === 'loss'
+                            ? 'text-loss'
+                            : 'text-ink-muted';
+                      const ratio = kdRatio(match.kills, match.deaths);
+                      const rrDelta =
+                        typeof match.rrDelta === 'number'
+                          ? match.rrDelta
+                          : typeof match.rrChange === 'number'
+                            ? match.rrChange
+                            : null;
+                      return (
+                        <tr
+                          key={String(match.id || index)}
+                          className="transition-colors hover:bg-white/[0.025]"
+                        >
+                          <td className="px-4 py-3 font-medium text-ink">
+                            {String(match.map || 'Unknown')}
+                            {match.queue ? (
+                              <span className="ml-2 text-[12px] font-normal text-ink-muted">
+                                {String(match.queue)}
+                              </span>
+                            ) : null}
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <span className="flex items-center gap-2 text-ink-muted">
+                              <AgentFace
+                                agent={typeof match.agent === 'string' ? match.agent : null}
+                                art={art}
+                                size={22}
+                              />
+                              {String(match.agent || '—')}
+                            </span>
+                          </td>
+                          <td className={`px-4 py-3 font-medium ${tone}`}>
+                            <span className="inline-flex items-center gap-1.5">
+                              <span
+                                className="size-1.5 rounded-full bg-current"
+                                aria-hidden="true"
+                              />
+                              {outcome === 'win' ? 'Win' : outcome === 'loss' ? 'Loss' : 'Draw'}
+                              {typeof match.score === 'string' && match.score.trim() ? (
+                                <span className="font-mono text-[12px] font-normal text-ink-muted">
+                                  {match.score}
+                                </span>
+                              ) : null}
+                              {rrDelta !== null ? (
+                                <span className="font-mono text-[12px] font-normal">
+                                  {rrDelta >= 0 ? `+${rrDelta}` : rrDelta}
+                                </span>
+                              ) : null}
+                            </span>
+                          </td>
+                          <td className="hidden px-4 py-2.5 text-right font-mono text-[12.5px] tabular-nums text-ink md:table-cell">
+                            {[match.kills, match.deaths, match.assists]
+                              .map((value) => numeric(value))
+                              .join(' / ')}
+                            {ratio ? <span className="ml-2 text-ink-muted">{ratio}</span> : null}
+                          </td>
+                          <td className="px-4 py-2.5 text-right font-mono text-[12.5px] tabular-nums text-ink">
+                            {numeric(match.acs)}
+                          </td>
+                          <td className="hidden px-4 py-2.5 text-right text-[12px] tabular-nums text-ink-muted sm:table-cell">
+                            {formatMatchTime(match.playedAt as number | undefined)}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  ) : (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-14 text-center">
+                        <p className="font-display text-[22px] font-bold uppercase tracking-[0.06em] text-ink">
+                          {hasResults ? 'No matches in this filter' : 'No matches yet'}
+                        </p>
+                        <p className="mt-1.5 text-[13.5px] text-ink-muted">
+                          {phase === 'signed-out'
+                            ? 'Sign in to load your verified match history.'
+                            : 'Finished competitive matches appear here after they sync.'}
+                        </p>
+                        {phase === 'signed-out' && (
+                          <button
+                            type="button"
+                            onClick={() => onNavigate?.('live')}
+                            className="a-button a-button-primary mt-5"
+                          >
+                            Sign in
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
 
         {/* Side lists: plain rows, no card chrome */}
         <aside className="space-y-8">
+          <SystemConnectionCard onNavigate={onNavigate} />
+
           <section aria-labelledby="agents-heading">
             <h2
               id="agents-heading"

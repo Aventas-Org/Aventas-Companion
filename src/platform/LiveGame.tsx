@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import {
   isPermissionGranted,
   requestPermission,
@@ -75,10 +76,44 @@ async function latestMatchId(): Promise<string | null> {
   return newestMatch(data.matches)?.id ?? null;
 }
 
+function isSameLiveGame(a: LiveGame | null, b: LiveGame): boolean {
+  if (!a) return false;
+  return (
+    a.phase === b.phase &&
+    a.map === b.map &&
+    a.queue === b.queue &&
+    a.allyScore === b.allyScore &&
+    a.enemyScore === b.enemyScore &&
+    a.agent === b.agent &&
+    a.provisioningFlow === b.provisioningFlow &&
+    a.matchmaking === b.matchmaking
+  );
+}
+
+function extractLiveGamePayload(payload: unknown): LiveGame | null {
+  if (!payload || typeof payload !== 'object') return null;
+  const candidate = payload as Record<string, unknown>;
+  if (typeof candidate.phase === 'string') {
+    return candidate as unknown as LiveGame;
+  }
+  const nested = candidate.game;
+  if (
+    nested &&
+    typeof nested === 'object' &&
+    typeof (nested as Record<string, unknown>).phase === 'string'
+  ) {
+    return nested as LiveGame;
+  }
+  return null;
+}
+
+const FALLBACK_POLL_MS = 60_000;
+
 /**
- * Polls the local Riot Client for the player's own game state. When a match
- * ends it re-checks the website until the new match lands, then reloads the
- * open page and shows a Windows notification with the result.
+ * Subscribes to native `"live-game-changed"` events from the backend presence
+ * loop (with an initial read and slow 60s fallback). When a match ends it
+ * re-checks the website until the new match lands, then reloads the open page
+ * and shows a Windows notification with the result.
  */
 export function useLiveGame(signedIn: boolean): LiveGame | null {
   const [game, setGame] = useState<LiveGame | null>(null);
@@ -101,6 +136,8 @@ export function useLiveGame(signedIn: boolean): LiveGame | null {
   useEffect(() => {
     let alive = true;
     let timer = 0;
+    let unlisten: (() => void) | undefined;
+
     const clearSync = () => {
       timers.current.forEach((id) => window.clearTimeout(id));
       timers.current = [];
@@ -143,15 +180,9 @@ export function useLiveGame(signedIn: boolean): LiveGame | null {
       }
     };
 
-    const poll = async () => {
-      let next: LiveGame;
-      try {
-        next = await invoke<LiveGame>('live_game_state');
-      } catch {
-        next = { phase: 'offline', map: null, queue: null, allyScore: null, enemyScore: null };
-      }
+    const applyNext = (next: LiveGame) => {
       if (!alive) return;
-      setGame(next);
+      setGame((prev) => (isSameLiveGame(prev, next) ? prev : next));
       if (next.phase === 'ingame') {
         lastInGame.current = next;
       }
@@ -192,16 +223,51 @@ export function useLiveGame(signedIn: boolean): LiveGame | null {
         }
       }
       previous.current = next.phase;
-      // Faster while playing so the score stays fresh.
-      timer = window.setTimeout(
-        () => void poll(),
-        next.phase === 'ingame' || next.phase === 'pregame' ? 5_000 : 15_000,
-      );
     };
-    void poll();
+
+    const fetchState = async () => {
+      let next: LiveGame;
+      try {
+        next = await invoke<LiveGame>('live_game_state');
+      } catch {
+        next = { phase: 'offline', map: null, queue: null, allyScore: null, enemyScore: null };
+      }
+      applyNext(next);
+    };
+
+    const scheduleFallback = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        void fetchState().finally(() => {
+          if (alive) scheduleFallback();
+        });
+      }, FALLBACK_POLL_MS);
+    };
+
+    listen<unknown>('live-game-changed', ({ payload }) => {
+      if (!alive) return;
+      const parsed = extractLiveGamePayload(payload);
+      if (parsed) {
+        applyNext(parsed);
+      } else {
+        void fetchState();
+      }
+      scheduleFallback();
+    })
+      .then((stop) => {
+        if (!alive) stop();
+        else unlisten = stop;
+      })
+      .catch(() => {});
+
+    void fetchState().finally(() => {
+      if (alive) scheduleFallback();
+    });
+
     return () => {
       alive = false;
       window.clearTimeout(timer);
+      unlisten?.();
       clearSync();
     };
   }, [signedIn]);

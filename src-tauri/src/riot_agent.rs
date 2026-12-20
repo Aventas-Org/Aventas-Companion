@@ -111,17 +111,27 @@ impl AgentReader {
         let get = |path: &str| local.get(format!("https://127.0.0.1:{port}{path}")).basic_auth("riot", Some(&password)).send();
         let sessions = bounded_json(get("/product-session/v1/external-sessions").await.ok()?).await?;
         let host = game_host(&sessions)?;
-        let auth = bounded_json(get("/entitlements/v1/token").await.ok()?).await?;
+        let (auth, session) = tokio::join!(
+            async { bounded_json(get("/entitlements/v1/token").await.ok()?).await },
+            async { bounded_json(get("/chat/v1/session").await.ok()?).await },
+        );
+        let auth = auth?;
+        let session = session?;
         let subject = auth["subject"].as_str().filter(|s| uuid(s))?;
         // Verify the local chat session and entitlement refer to the same user.
-        let session = bounded_json(get("/chat/v1/session").await.ok()?).await?;
         if session["puuid"].as_str() != Some(subject) { return None; }
         let token = auth["accessToken"].as_str()?;
         let entitlement = auth["token"].as_str()?;
-        let platform = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, br#"{"platformType":"PC","platformOS":"Windows","platformOSVersion":"10.0.19042.1.256.64bit","platformChipset":"Unknown"}"#);
+        static PLATFORM: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+        let platform = PLATFORM.get_or_init(|| {
+            base64::Engine::encode(
+                &base64::engine::general_purpose::STANDARD,
+                br#"{"platformType":"PC","platformOS":"Windows","platformOSVersion":"10.0.19042.1.256.64bit","platformChipset":"Unknown"}"#,
+            )
+        });
         let get = |path: &str| remote.get(format!("{host}{path}"))
             .bearer_auth(token).header("X-Riot-Entitlements-JWT", entitlement)
-            .header("X-Riot-ClientVersion", version).header("X-Riot-ClientPlatform", &platform).send();
+            .header("X-Riot-ClientVersion", version).header("X-Riot-ClientPlatform", platform.as_str()).send();
         let pregame = game.phase == "pregame";
         let phase = if pregame { "pregame" } else { "core-game" };
         let player = bounded_json(get(&format!("/{phase}/v1/players/{subject}")).await.ok()?).await?;

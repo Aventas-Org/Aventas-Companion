@@ -194,7 +194,7 @@ function CrosshairSlider({
         value={value}
         disabled={disabled}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/[0.08] accent-[#FF4655] disabled:cursor-not-allowed disabled:opacity-40"
+        className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/[0.08] accent-accent disabled:cursor-not-allowed disabled:opacity-40"
       />
     </label>
   );
@@ -251,7 +251,7 @@ function CrosshairBuilder() {
   const allRects = [...geometry.outerLines, ...geometry.innerLines];
 
   return (
-    <section className="rounded-[10px] border border-white/[0.07] bg-[#101622] p-5 sm:p-6">
+    <section className="rounded-[10px] border border-white/[0.07] bg-panel p-5 sm:p-6">
       <SectionHeading
         title="Crosshair Builder"
         detail="Live Riot 0;P; profile editor, pro presets, and instant import/export."
@@ -290,7 +290,7 @@ function CrosshairBuilder() {
               className={
                 'rounded-[6px] border px-2.5 py-1.5 text-xs font-medium transition-colors ' +
                 (active
-                  ? 'border-[#FF4655]/60 bg-[#FF4655]/15 text-ink'
+                  ? 'border-accent/60 bg-accent/15 text-ink'
                   : 'border-white/[0.07] bg-app/65 text-ink-muted hover:border-white/[0.16] hover:text-ink')
               }
             >
@@ -404,12 +404,12 @@ function CrosshairBuilder() {
               <button
                 type="button"
                 onClick={() => void handleCopy()}
-                className="rounded-[6px] border border-[#FF4655]/50 bg-[#FF4655]/15 px-3 py-1 text-[11px] font-semibold text-ink transition-colors hover:bg-[#FF4655]/25"
+                className="rounded-[6px] border border-accent/50 bg-accent/15 px-3 py-1 text-[11px] font-semibold text-ink transition-colors hover:bg-accent/25"
               >
                 {copied ? 'Copied' : 'Copy Code'}
               </button>
             </div>
-            <p className="break-all rounded-[7px] border border-white/[0.06] bg-[#101622] px-3 py-2 font-mono text-[11px] text-ink">
+            <p className="break-all rounded-[7px] border border-white/[0.06] bg-panel px-3 py-2 font-mono text-[11px] text-ink">
               {code}
             </p>
             <div className="flex gap-2">
@@ -419,7 +419,7 @@ function CrosshairBuilder() {
                 onChange={(e) => setImportText(e.target.value)}
                 placeholder="Paste Riot code (0;P;c;5;h;0;...)"
                 aria-label="Import Riot crosshair code"
-                className="min-w-0 flex-1 rounded-[7px] border border-white/[0.08] bg-[#101622] px-3 py-1.5 font-mono text-xs text-ink placeholder:text-ink-muted focus:border-[#FF4655] focus:outline-none"
+                className="min-w-0 flex-1 rounded-[7px] border border-white/[0.08] bg-panel px-3 py-1.5 font-mono text-xs text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
               />
               <button
                 type="button"
@@ -465,14 +465,14 @@ function CrosshairBuilder() {
                     className={
                       'size-7 rounded-[6px] border transition-transform ' +
                       (active
-                        ? 'scale-105 border-white ring-2 ring-[#FF4655]/70'
+                        ? 'scale-105 border-white ring-2 ring-accent/70'
                         : 'border-white/20 hover:scale-105')
                     }
                     style={{ backgroundColor: c.hex }}
                   />
                 );
               })}
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] border border-white/[0.1] bg-[#101622] px-2 py-1 text-[11px] text-ink-muted hover:text-ink">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] border border-white/[0.1] bg-panel px-2 py-1 text-[11px] text-ink-muted hover:text-ink">
                 <input
                   type="color"
                   value={profile.customColor}
@@ -500,7 +500,7 @@ function CrosshairBuilder() {
                   type="checkbox"
                   checked={profile.outlines}
                   onChange={(e) => update('outlines', e.target.checked)}
-                  className="size-4 accent-[#FF4655]"
+                  className="size-4 accent-accent"
                 />
               </label>
               <CrosshairSlider
@@ -529,7 +529,7 @@ function CrosshairBuilder() {
                   type="checkbox"
                   checked={profile.centerDot}
                   onChange={(e) => update('centerDot', e.target.checked)}
-                  className="size-4 accent-[#FF4655]"
+                  className="size-4 accent-accent"
                 />
               </label>
               <CrosshairSlider
@@ -560,7 +560,7 @@ function CrosshairBuilder() {
                 type="checkbox"
                 checked={profile.innerLines}
                 onChange={(e) => update('innerLines', e.target.checked)}
-                className="size-4 accent-[#FF4655]"
+                className="size-4 accent-accent"
               />
             </label>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -608,7 +608,7 @@ function CrosshairBuilder() {
                 type="checkbox"
                 checked={profile.outerLines}
                 onChange={(e) => update('outerLines', e.target.checked)}
-                className="size-4 accent-[#FF4655]"
+                className="size-4 accent-accent"
               />
             </label>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -677,7 +677,7 @@ function SensitivityConverter() {
         : { label: 'High sens (Wrist aim)', tone: 'text-warn' };
 
   return (
-    <section className="rounded-[10px] border border-white/[0.07] bg-[#101622] p-5 sm:p-6">
+    <section className="rounded-[10px] border border-white/[0.07] bg-panel p-5 sm:p-6">
       <SectionHeading
         title="Sensitivity & eDPI Converter"
         detail="True 360° distance matching across Valorant, CS2, Apex Legends, and Overwatch 2."
@@ -708,8 +708,8 @@ function SensitivityConverter() {
                     className={
                       'rounded-[5px] border px-2 py-0.5 font-mono text-[10px] transition-colors ' +
                       (dpi === preset
-                        ? 'border-[#FF4655]/60 bg-[#FF4655]/15 text-ink'
-                        : 'border-white/[0.08] bg-[#101622] text-ink-muted hover:text-ink')
+                        ? 'border-accent/60 bg-accent/15 text-ink'
+                        : 'border-white/[0.08] bg-panel text-ink-muted hover:text-ink')
                     }
                   >
                     {preset}
@@ -725,7 +725,7 @@ function SensitivityConverter() {
               step={50}
               value={dpi}
               onChange={(e) => setDpi(Number(e.target.value))}
-              className="w-full rounded-[7px] border border-white/[0.08] bg-[#101622] px-3 py-2 font-mono text-sm tabular-nums text-ink focus:border-[#FF4655] focus:outline-none"
+              className="w-full rounded-[7px] border border-white/[0.08] bg-panel px-3 py-2 font-mono text-sm tabular-nums text-ink focus:border-accent focus:outline-none"
             />
           </div>
 
@@ -741,7 +741,7 @@ function SensitivityConverter() {
                 id="sens-source-game"
                 value={sourceGame}
                 onChange={(e) => setSourceGame(e.target.value as SourceGame)}
-                className="w-full rounded-[7px] border border-white/[0.08] bg-[#101622] px-3 py-2 text-xs text-ink focus:border-[#FF4655] focus:outline-none"
+                className="w-full rounded-[7px] border border-white/[0.08] bg-panel px-3 py-2 text-xs text-ink focus:border-accent focus:outline-none"
               >
                 {(Object.keys(GAME_YAW) as SourceGame[]).map((g) => (
                   <option key={g} value={g}>
@@ -766,7 +766,7 @@ function SensitivityConverter() {
                 step={0.01}
                 value={sourceSens}
                 onChange={(e) => setSourceSens(Number(e.target.value))}
-                className="w-full rounded-[7px] border border-white/[0.08] bg-[#101622] px-3 py-2 font-mono text-sm tabular-nums text-ink focus:border-[#FF4655] focus:outline-none"
+                className="w-full rounded-[7px] border border-white/[0.08] bg-panel px-3 py-2 font-mono text-sm tabular-nums text-ink focus:border-accent focus:outline-none"
               />
             </div>
           </div>
@@ -774,7 +774,7 @@ function SensitivityConverter() {
 
         {/* Outputs */}
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-[10px] border border-[#FF4655]/30 bg-app/80 p-4">
+          <div className="rounded-[10px] border border-accent/30 bg-app/80 p-4">
             <p className="text-[10px] font-semibold uppercase tracking-[0.09em] text-ink-muted">
               Valorant Sensitivity
             </p>
