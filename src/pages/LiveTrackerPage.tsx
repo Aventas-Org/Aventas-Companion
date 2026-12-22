@@ -1,6 +1,6 @@
 import { useOnMatchesUpdated } from '../platform/LiveGame';
 import { offlineLabel, offlineSince } from '../platform/offline';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { useAventasAccount } from '../platform/AccountContext';
 import {
@@ -69,35 +69,7 @@ function kdString(kills?: number, deaths?: number): string | null {
 }
 
 function AccountLogin() {
-  const { login, loginWithBrowser, browserError } = useAventasAccount();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy) return;
-    setBusy(true);
-    setError('');
-    try {
-      await login(email, password);
-    } catch (cause: unknown) {
-      const detail =
-        cause instanceof Error
-          ? cause.message.trim()
-          : typeof cause === 'string'
-            ? cause.trim()
-            : '';
-      setError(
-        detail ||
-          'Could not verify those credentials with Aventas. Check your email, password, and connection.',
-      );
-    } finally {
-      setBusy(false);
-      setPassword('');
-    }
-  }
+  const { loginWithBrowser, browserError } = useAventasAccount();
 
   return (
     <div className="mx-auto max-w-[460px] pt-2">
@@ -120,7 +92,7 @@ function AccountLogin() {
           className="a-button a-button-primary mt-5 w-full justify-center !rounded-[10px] !py-2.5"
           onClick={() => void loginWithBrowser()}
         >
-          Sign in with browser (Discord / 2FA)
+          Sign in with browser
         </button>
 
         {browserError && (
@@ -132,55 +104,10 @@ function AccountLogin() {
           </p>
         )}
 
-        <div className="my-5 flex items-center gap-3">
-          <div className="h-px flex-1 bg-white/[0.07]" />
-          <span className="text-[11.5px] font-semibold text-ink-muted">
-            Or email &amp; password
-          </span>
-          <div className="h-px flex-1 bg-white/[0.07]" />
-        </div>
-
-        <form className="space-y-4" onSubmit={(event) => void submit(event)}>
-          <label className="block text-[11px] font-semibold text-ink-muted">
-            Email address
-            <input
-              className="a-input mt-1.5 !rounded-[10px]"
-              required
-              type="email"
-              autoComplete="email"
-              placeholder="you@example.com"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-          </label>
-          <label className="block text-[11px] font-semibold text-ink-muted">
-            Password
-            <input
-              className="a-input mt-1.5 !rounded-[10px]"
-              required
-              type="password"
-              autoComplete="current-password"
-              placeholder="Your account password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          </label>
-          {error && (
-            <p
-              role="alert"
-              className="rounded-[9px] border border-warn/30 bg-warn/10 px-3 py-2.5 text-[12px] leading-5 text-warn"
-            >
-              {error}
-            </p>
-          )}
-          <button
-            className="a-button w-full justify-center !rounded-[10px] !py-2.5"
-            type="submit"
-            disabled={busy}
-          >
-            {busy ? 'Checking account…' : 'Sign in with email'}
-          </button>
-        </form>
+        <p className="mt-3 text-[11.5px] leading-5 text-ink-muted">
+          Your browser opens aventasgaming.com to sign in, then sends you back here. Your password
+          is never typed into this app.
+        </p>
 
         <div className="mt-5 flex items-center justify-between border-t border-white/[0.07] pt-4 text-[11px] text-ink-muted">
           <span>

@@ -57,7 +57,6 @@ fn main() {
             platform_api::fetch_public_tournaments,
             platform_api::fetch_public_tournament_detail,
             platform_api::open_official_tournament,
-            platform_api::desktop_login,
             platform_api::desktop_browser_login_start,
             live::live_game_state,
             discord::discord_presence_status,

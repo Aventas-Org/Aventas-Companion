@@ -114,43 +114,6 @@ async fn read_json(response: reqwest::Response) -> Result<Value, String> {
     serde_json::from_slice(&bytes).map_err(|_| "Website sent an invalid response.".into())
 }
 
-#[tauri::command]
-pub async fn desktop_login(
-    state: State<'_, ApiState>,
-    window: tauri::WebviewWindow,
-    email: String,
-    password: String,
-) -> Result<Value, String> {
-    require_main_window(&window)?;
-    let email = email.trim().to_lowercase();
-    if !email.contains('@') || email.len() > 254 || password.is_empty() || password.len() > 1024 {
-        return Err("Enter a valid email and password.".into());
-    }
-    let request_epoch = state.auth.lock()
-        .map_err(|_| "Session unavailable".to_owned())?.next_attempt();
-    let response = state.client.post(format!("{API_ORIGIN}/api/auth/login"))
-        .json(&json!({ "email": email, "password": password }))
-        .send().await.map_err(|_| CONNECT_ERROR.to_owned())?;
-    let mut data = read_json(response).await?;
-    let bearer = data.get("token").and_then(Value::as_str)
-        .filter(|s| s.len() >= 32 && s.len() <= 512)
-        .ok_or_else(|| "Aventas did not return a valid session.".to_owned())?
-        .to_owned();
-    let account = data.get_mut("account").ok_or_else(|| "Account response missing.".to_owned())?.take();
-    if !account.get("id").is_some_and(Value::is_string) || !account.get("name").is_some_and(Value::is_string) {
-        return Err("Account response is invalid.".into());
-    }
-    // Serialize login completion with logout and competing login attempts.
-    let mut auth = state.auth.lock().map_err(|_| "Session unavailable".to_owned())?;
-    if !auth.finish_login(request_epoch, bearer) {
-        return Err("This sign-in attempt was superseded.".into());
-    }
-    drop(auth);
-    state.remember_account(&account);
-    // Only the account summary enters the webview; never send back the bearer.
-    Ok(account)
-}
-
 async fn authorized_get(state: &ApiState, endpoint: &str) -> Result<Value, String> {
     let bearer = state.token()?;
     let response = state.client.get(format!("{API_ORIGIN}{endpoint}"))
