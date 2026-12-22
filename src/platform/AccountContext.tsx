@@ -24,7 +24,6 @@ interface AccountContextValue {
   account: AventasAccount | null;
   offline: boolean;
   error: string | null;
-  login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   /** Opens the website to approve this app; finishes via the aventas:// link. */
   loginWithBrowser: () => Promise<void>;
@@ -137,17 +136,6 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const operation = ++revision.current;
-    const response = await invoke<unknown>('desktop_login', { email, password });
-    if (!validAccount(response)) throw new Error('The website did not confirm the account.');
-    if (revision.current !== operation) return;
-    setAccount(response);
-    setOffline(false);
-    setError(null);
-    setPhase('signed-in');
-  }, []);
-
   const logout = useCallback(async () => {
     ++revision.current;
     // Hide private profile data immediately. Server revocation is attempted
@@ -169,13 +157,13 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       account,
       offline,
       error,
-      login,
+
       logout,
       refresh,
       loginWithBrowser,
       browserError,
     }),
-    [phase, account, offline, error, login, logout, refresh, loginWithBrowser, browserError],
+    [phase, account, offline, error, logout, refresh, loginWithBrowser, browserError],
   );
 
   return <Context.Provider value={value}>{children}</Context.Provider>;
