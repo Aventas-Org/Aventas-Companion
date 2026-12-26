@@ -7,8 +7,16 @@ $exe = "$app\AventasCompanion.exe"
 function Assert($condition, $message) { if (-not $condition) { throw $message }; Write-Host "ok  $message" }
 function Running { @(Get-Process AventasCompanion -ErrorAction SilentlyContinue).Count }
 
+# Start-Process -Wait would also wait for the app that setup relaunches.
+function RunSetup($file, $arguments) {
+    $process = Start-Process $file $arguments -PassThru
+    $null = $process.Handle # keeps ExitCode readable after exit
+    if (-not $process.WaitForExit(120000)) { throw "$file did not finish" }
+    if ($process.ExitCode) { throw "$file failed with exit code $($process.ExitCode)" }
+}
+
 # A silent install is what the updater runs, so it must relaunch the app.
-Start-Process "$root\dist\AventasCompanionSetup.exe" "/SILENT /NORESTART" -Wait
+RunSetup "$root\dist\AventasCompanionSetup.exe" "/SILENT /NORESTART /LOG=$root\dist\install.log"
 Start-Sleep 10
 Assert (Test-Path $exe) "installs per user"
 Assert ((Running) -eq 1) "relaunches after a silent install and keeps running"
@@ -34,8 +42,8 @@ Start-Process $exe
 Start-Sleep 3
 Assert ((Get-Process AventasCompanion).MainWindowHandle -ne 0) "launching again brings the window back"
 
-Start-Process "$app\unins000.exe" "/VERYSILENT" -Wait
-Start-Sleep 5
+RunSetup "$app\unins000.exe" "/VERYSILENT"
+Start-Sleep 10
 Assert ((Running) -eq 0) "uninstall closes the app"
 Assert (-not (Test-Path $exe)) "uninstall removes the app"
 Assert (-not (Test-Path "HKCU:\Software\Classes\aventas")) "uninstall removes the link handler"
