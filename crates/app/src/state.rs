@@ -1,0 +1,176 @@
+//! What the window knows and what the user can ask of it.
+
+use aventas_core::api::ApiError;
+use aventas_core::model::{
+    Agents, Analytics, Dashboard, Insights, Maps, Match, MatchDetail, MatchResult, Period, PlayerSearch, Profile,
+    Progress, PublicPlayer,
+};
+
+/// A value fetched in the background. Old data stays visible during a refresh.
+pub struct Remote<T> {
+    pub data: Option<T>,
+    pub error: Option<ApiError>,
+    pub loading: bool,
+}
+
+impl<T> Default for Remote<T> {
+    fn default() -> Self {
+        Self { data: None, error: None, loading: false }
+    }
+}
+
+impl<T> Remote<T> {
+    pub fn untouched(&self) -> bool {
+        self.data.is_none() && self.error.is_none() && !self.loading
+    }
+
+    pub fn begin(&mut self) {
+        self.loading = true;
+        self.error = None;
+    }
+
+    pub fn finish(&mut self, result: Result<T, ApiError>) {
+        self.loading = false;
+        match result {
+            Ok(data) => {
+                self.data = Some(data);
+                self.error = None;
+            }
+            Err(error) => self.error = Some(error),
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct MatchList {
+    pub total: usize,
+    pub items: Vec<Match>,
+}
+
+/// Everything loaded for one identity; dropped whole on sign-out.
+#[derive(Default)]
+pub struct Data {
+    pub profile: Remote<Profile>,
+    pub dashboard: Remote<Dashboard>,
+    pub matches: Remote<MatchList>,
+    pub detail: Remote<MatchDetail>,
+    pub agents: Remote<Agents>,
+    pub maps: Remote<Maps>,
+    pub progress: Remote<Progress>,
+    pub analytics: Remote<Analytics>,
+    pub insights: Remote<Insights>,
+    pub search: Remote<PlayerSearch>,
+    pub player: Remote<PublicPlayer>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum Page {
+    #[default]
+    Overview,
+    Matches,
+    Match(String),
+    Agents,
+    Maps,
+    Progress,
+    Players,
+    Player(String),
+    Settings,
+}
+
+impl Page {
+    pub const NAV: [(Self, &'static str); 7] = [
+        (Self::Overview, "Overview"),
+        (Self::Matches, "Matches"),
+        (Self::Agents, "Agents"),
+        (Self::Maps, "Maps"),
+        (Self::Progress, "Progress"),
+        (Self::Players, "Players"),
+        (Self::Settings, "Settings"),
+    ];
+
+    /// The sidebar entry a page belongs to.
+    pub fn section(&self) -> Self {
+        match self {
+            Self::Match(_) => Self::Matches,
+            Self::Player(_) => Self::Players,
+            other => other.clone(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MatchFilter {
+    pub result: Option<MatchResult>,
+    pub mode: Option<String>,
+    pub agent: Option<String>,
+    pub map: Option<String>,
+}
+
+impl MatchFilter {
+    pub fn accepts(&self, game: &Match) -> bool {
+        self.result.is_none_or(|r| r == game.result)
+            && self.mode.as_ref().is_none_or(|m| *m == game.mode)
+            && self.agent.as_ref().is_none_or(|a| *a == game.agent)
+            && self.map.as_ref().is_none_or(|m| *m == game.map)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Sort {
+    pub column: usize,
+    pub descending: bool,
+}
+
+impl Default for Sort {
+    /// Most played first.
+    fn default() -> Self {
+        Self { column: 1, descending: true }
+    }
+}
+
+/// Choices that survive moving between pages.
+#[derive(Default)]
+pub struct View {
+    pub page: Page,
+    pub period: Period,
+    pub filter: MatchFilter,
+    pub agent_sort: Sort,
+    pub map_sort: Sort,
+    pub search: String,
+}
+
+/// Something the user did. Pages push these; `App` carries them out.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Action {
+    Go(Page),
+    Refresh,
+    SetPeriod(Period),
+    LoadOlderMatches,
+    Search,
+    SignIn,
+    CancelSignIn,
+    OpenBrowserAgain,
+    ViewSample,
+    LeaveSample,
+    SignOut,
+    SetPublic(bool),
+    SettingsChanged,
+    CheckForUpdate,
+    InstallUpdate,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn refresh_failure_keeps_old_data() {
+        let mut remote = Remote::default();
+        remote.finish(Ok(1));
+        remote.begin();
+        remote.finish(Err(ApiError::Offline));
+        assert_eq!(remote.data, Some(1));
+        assert_eq!(remote.error, Some(ApiError::Offline));
+        assert!(!remote.untouched());
+    }
+}

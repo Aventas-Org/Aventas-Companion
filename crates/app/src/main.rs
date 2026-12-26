@@ -1,0 +1,40 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+use aventas_companion::app::App;
+use aventas_companion::platform::{Launch, TRAY_FLAG, claim};
+use aventas_core::auth::is_app_link;
+use eframe::egui::{IconData, ViewportBuilder};
+
+fn icon() -> Option<IconData> {
+    let image = image::load_from_memory(include_bytes!("../assets/icon-256.png")).ok()?.to_rgba8();
+    let (width, height) = image.dimensions();
+    Some(IconData { rgba: image.into_raw(), width, height })
+}
+
+fn main() -> eframe::Result {
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let link = arguments.iter().find(|a| is_app_link(a)).cloned();
+    let Launch::First(inbox) = claim(link.as_deref()) else { return Ok(()) };
+
+    let mut viewport = ViewportBuilder::default()
+        .with_title("Aventas Companion")
+        .with_app_id("AventasCompanion")
+        .with_inner_size([1240.0, 800.0])
+        .with_min_inner_size([1000.0, 640.0])
+        .with_visible(!arguments.iter().any(|a| a == TRAY_FLAG));
+    if let Some(icon) = icon() {
+        viewport = viewport.with_icon(icon);
+    }
+    let options = eframe::NativeOptions { viewport, centered: true, ..Default::default() };
+    eframe::run_native(
+        "Aventas Companion",
+        options,
+        Box::new(move |context| {
+            let mut app = App::launch(&context.egui_ctx, inbox);
+            if let Some(link) = link {
+                app.accept_link(&link);
+            }
+            Ok(Box::new(app))
+        }),
+    )
+}

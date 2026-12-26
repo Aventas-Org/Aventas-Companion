@@ -1,0 +1,316 @@
+//! Wire types for `/api/companion/*`, mirroring `src/companion/data/types.ts`
+//! in the website repository. `tests` decode real handler output against them.
+
+use serde::{Deserialize, Deserializer};
+
+/// The API sends `null` where a rollup is undefined; read it as the default.
+fn nullable<'de, D: Deserializer<'de>, T: Default + Deserialize<'de>>(d: D) -> Result<T, D::Error> {
+    Ok(Option::<T>::deserialize(d)?.unwrap_or_default())
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct RankRef {
+    pub tier: String,
+    pub division: u32,
+    pub rr: i32,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Player {
+    pub riot_id: String,
+    pub tagline: String,
+    pub region: String,
+    pub account_level: u32,
+    pub current_rank: RankRef,
+    pub peak_rank: RankRef,
+    pub last_updated: i64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfileMeta {
+    pub has_riot_link: bool,
+    pub is_demo: bool,
+    pub is_public: bool,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Profile {
+    pub player: Player,
+    pub meta: ProfileMeta,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MatchResult {
+    Victory,
+    Defeat,
+    /// Anything newer than this client understands, e.g. a draw.
+    #[serde(other)]
+    Other,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Match {
+    pub id: String,
+    pub map: String,
+    pub agent: String,
+    pub mode: String,
+    pub result: MatchResult,
+    pub rounds_won: u32,
+    pub rounds_lost: u32,
+    pub kills: u32,
+    pub deaths: u32,
+    pub assists: u32,
+    pub acs: f64,
+    pub adr: f64,
+    pub headshot_percent: f64,
+    /// Unix milliseconds.
+    pub played_at: i64,
+    #[serde(default)]
+    pub rr_change: Option<i32>,
+}
+
+impl Match {
+    pub fn kd(&self) -> f64 {
+        f64::from(self.kills) / f64::from(self.deaths.max(1))
+    }
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Deltas {
+    #[serde(deserialize_with = "nullable")]
+    pub win_rate_pts: f64,
+    #[serde(deserialize_with = "nullable")]
+    pub kd: f64,
+    #[serde(deserialize_with = "nullable")]
+    pub acs_pct: f64,
+    #[serde(deserialize_with = "nullable")]
+    pub adr_pct: f64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Statistics {
+    pub win_rate: f64,
+    pub kd: f64,
+    pub acs: f64,
+    pub adr: f64,
+    pub headshot_percent: f64,
+    pub games: u32,
+    #[serde(default)]
+    pub deltas: Deltas,
+}
+
+/// One row of the agents or maps table. The two endpoints differ only in the
+/// name of the key column and which comparison fields they send.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Breakdown {
+    #[serde(alias = "agent", alias = "map")]
+    pub name: String,
+    pub games: u32,
+    pub wins: u32,
+    pub losses: u32,
+    pub win_rate: f64,
+    pub kd: f64,
+    pub acs: f64,
+    pub adr: f64,
+    pub headshot_percent: f64,
+    #[serde(default)]
+    pub pick_rate: Option<f64>,
+    #[serde(default)]
+    pub recent_games: u32,
+    #[serde(default)]
+    pub recent_win_rate: Option<f64>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Insight {
+    pub id: String,
+    pub title: String,
+    pub body: String,
+    pub stat: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Dashboard {
+    pub player: Player,
+    pub statistics: Statistics,
+    pub recent_matches: Vec<Match>,
+    pub agents: Vec<Breakdown>,
+    pub maps: Vec<Breakdown>,
+    pub insights: Vec<Insight>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct MatchPage {
+    pub total: usize,
+    pub offset: usize,
+    pub matches: Vec<Match>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MatchComparison {
+    pub recent_acs: f64,
+    pub acs_delta_pct: f64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MatchDetail {
+    #[serde(rename = "match")]
+    pub game: Match,
+    pub comparison: MatchComparison,
+    pub rank_at_match: RankRef,
+    #[serde(default)]
+    pub rr_change: Option<i32>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Agents {
+    pub agents: Vec<Breakdown>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Maps {
+    pub maps: Vec<Breakdown>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct RankSnapshot {
+    pub at: i64,
+    #[serde(flatten)]
+    pub rank: RankRef,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WindowSummary {
+    pub games: u32,
+    pub win_rate: f64,
+    pub acs: f64,
+    pub adr: f64,
+    pub kd: f64,
+    pub headshot_percent: f64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Comparison {
+    pub current: WindowSummary,
+    pub previous: WindowSummary,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Progress {
+    pub rank_history: Vec<RankSnapshot>,
+    /// Competitive matches, newest first, capped at 50 by the API.
+    pub series: Vec<Match>,
+    pub comparison: Comparison,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PersonalRecord {
+    pub id: String,
+    pub metric: String,
+    pub value: f64,
+    pub format: String,
+    pub match_id: String,
+    pub map: String,
+    pub agent: String,
+    pub played_at: i64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionBucket {
+    pub slot: String,
+    pub games: u32,
+    pub win_rate: f64,
+    pub kd: f64,
+    pub acs: f64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Analytics {
+    pub records: Vec<PersonalRecord>,
+    pub sessions: Vec<SessionBucket>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Insights {
+    pub insights: Vec<Insight>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PublicSummary {
+    pub handle: String,
+    pub riot_id: String,
+    pub tagline: String,
+    pub region: String,
+    pub account_level: u32,
+    pub current_rank: RankRef,
+    pub peak_rank: RankRef,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct PlayerSearch {
+    pub players: Vec<PublicSummary>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PublicProfile {
+    #[serde(flatten)]
+    pub summary: PublicSummary,
+    /// `null` when the member is listed but has no matches yet.
+    pub statistics: Option<Statistics>,
+    pub top_agents: Vec<Breakdown>,
+    pub top_maps: Vec<Breakdown>,
+    /// Newest first.
+    pub recent_form: Vec<MatchResult>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct PublicPlayer {
+    pub player: PublicProfile,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Period {
+    Last10,
+    Last20,
+    Last50,
+    #[default]
+    All,
+}
+
+impl Period {
+    pub const ALL: [Self; 4] = [Self::Last10, Self::Last20, Self::Last50, Self::All];
+
+    pub fn query(self) -> &'static str {
+        match self {
+            Self::Last10 => "10",
+            Self::Last20 => "20",
+            Self::Last50 => "50",
+            Self::All => "all",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Last10 => "Last 10",
+            Self::Last20 => "Last 20",
+            Self::Last50 => "Last 50",
+            Self::All => "All matches",
+        }
+    }
+}
