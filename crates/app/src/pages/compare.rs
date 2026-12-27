@@ -4,7 +4,7 @@ use eframe::egui::{Align2, Color32, CornerRadius, Rect, Role, Sense, Ui, UiBuild
 
 use super::overview::top;
 use crate::state::{Action, Data, Page};
-use crate::theme::{self, BG, EDGE, GOLD, MUTED, TEXT};
+use crate::theme::{self, BG, EDGE, MUTED, TEXT};
 use crate::widgets::{message, muted, quiet, remote, section};
 use crate::{art, format};
 
@@ -89,7 +89,7 @@ fn back_to(data: &Data) -> Page {
 /// Both players facing the middle, each in front of their own map.
 fn stage(ui: &mut Ui, sides: &[Side; 2]) {
     let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), STAGE), Sense::hover());
-    let r = theme::RADIUS;
+    let r = theme::CARD;
     for (index, side) in sides.iter().enumerate() {
         let mine = index == 0;
         let half = if mine { area.with_max_x(area.center().x - 2.0) } else { area.with_min_x(area.center().x + 2.0) };
@@ -158,7 +158,7 @@ fn figures(ui: &mut Ui, mine: &Statistics, theirs: &Statistics, name: &str) {
             let start = row.center().x + side * 80.0;
             let end = start + side * reach * (value / longest) as f32;
             let bar = Rect::from_two_pos(pos2(start, y - 4.0), pos2(end, y + 4.0));
-            painter.rect_filled(bar, CornerRadius::same(3), if side < 0.0 { GOLD } else { EDGE });
+            painter.rect_filled(bar, CornerRadius::same(3), if side < 0.0 { TEXT } else { EDGE });
             let align = if side < 0.0 { Align2::RIGHT_CENTER } else { Align2::LEFT_CENTER };
             let color = if ahead || level { TEXT } else { MUTED };
             painter.text(pos2(end + side * 12.0, y), align, show(value), theme::number(18.0), color);

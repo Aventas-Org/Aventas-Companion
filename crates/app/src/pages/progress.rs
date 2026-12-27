@@ -1,28 +1,28 @@
-use aventas_core::model::{Analytics, Progress, WindowSummary};
+use aventas_core::model::{Analytics, Progress, RankSnapshot, WindowSummary};
 use eframe::egui::Ui;
 
+use super::last_played;
 use super::overview::insights;
 use crate::state::{Action, Data, Page, View};
 use crate::table::{self, Cell, left, right};
-use crate::theme::{LOSS, WIN};
-use crate::widgets::{header, message, muted, period_picker, remote, section};
+use crate::theme::{self, LOSS, TEXT, WIN};
+use crate::widgets::{header, message, period_picker, remote, section, segmented, text};
 use crate::{charts, format};
 
 pub fn progress(ui: &mut Ui, data: &Data, view: &View, now: i64, actions: &mut Vec<Action>) {
-    header(ui, "Progress", |_| {});
+    header(ui, "Progress", last_played(data, 2));
     remote(ui, &data.progress, actions, |ui, progress, actions| {
         if progress.series.is_empty() && progress.rank_history.is_empty() {
             message(ui, "No matches yet", "Play a competitive match and your progress will start here.", |_| {});
             return;
         }
         if !progress.rank_history.is_empty() {
-            muted(ui, "Rank over time");
-            charts::rank_history(ui, &progress.rank_history, 240.0);
+            climb(ui, &progress.rank_history, view.whole_climb, 300.0, now, actions);
         }
         comparison(ui, progress);
-        section(ui, "Match by match");
+        section(ui, "RR match by match");
         period_picker(ui, view.period, actions);
-        if let Some(id) = charts::form(ui, &progress.series, 150.0, now) {
+        if let Some(id) = charts::rr_by_match(ui, &progress.series, 190.0, now) {
             actions.push(Action::Go(Page::Match(id)));
         }
         if let Some(analytics) = &data.analytics.data {
@@ -33,6 +33,29 @@ pub fn progress(ui: &mut Ui, data: &Data, view: &View, now: i64, actions: &mut V
             insights(ui, &found.insights);
         }
     });
+}
+
+/// Rank over time, with a choice between lately and the whole climb.
+pub(super) fn climb(
+    ui: &mut Ui,
+    history: &[RankSnapshot],
+    whole: bool,
+    height: f32,
+    now: i64,
+    actions: &mut Vec<Action>,
+) {
+    let recent = charts::lately(history, now);
+    ui.horizontal(|ui| {
+        ui.label(text("Rank over time", theme::semibold(18.0), TEXT).extra_letter_spacing(-0.4));
+        if recent.len() < history.len() {
+            ui.add_space(8.0);
+            if let Some(whole) = segmented(ui, whole, &[(false, "3 months"), (true, "Everything")]) {
+                actions.push(Action::ShowWholeClimb(whole));
+            }
+        }
+    });
+    ui.add_space(6.0);
+    charts::rank_history(ui, if whole { history } else { recent }, height);
 }
 
 type Metric = (&'static str, fn(&WindowSummary) -> f64, fn(f64) -> String, usize, &'static str);

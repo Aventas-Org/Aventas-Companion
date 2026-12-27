@@ -6,8 +6,9 @@ use eframe::egui::{
     WidgetInfo, vec2,
 };
 
+use super::last_played;
 use crate::state::{Action, Data, Draft, View};
-use crate::theme::{self, EDGE, GOLD, HOVER, MUTED, PANEL, TEXT, WIN};
+use crate::theme::{self, EDGE, HOVER, MUTED, NOTICE, PANEL, TEXT, WIN};
 use crate::widgets::{Figure, figures, header, message, meter, muted, primary, quiet, remote, section, text};
 use crate::{art, format};
 
@@ -22,9 +23,9 @@ pub fn goals(
     now: i64,
     actions: &mut Vec<Action>,
 ) {
-    header(ui, "Goals", |_| {});
+    header(ui, "Goals", last_played(data, 3));
     if let Some(notice) = notice {
-        ui.label(text(notice, theme::body(14.0), GOLD));
+        ui.label(text(notice, theme::body(14.0), NOTICE));
     }
     remote(ui, &data.dashboard, actions, |ui, dashboard, actions| {
         remote(ui, &data.matches, actions, |ui, list, actions| {
@@ -67,7 +68,7 @@ fn remaining(goal: &Goal, value: f64) -> String {
 
 fn card(ui: &mut Ui, goal: &Goal, value: f64, now: i64, actions: &mut Vec<Action>) {
     let reached = goal.reached(value);
-    Frame::new().fill(PANEL).corner_radius(theme::RADIUS).inner_margin(Margin::symmetric(20, 16)).show(ui, |ui| {
+    Frame::new().fill(PANEL).corner_radius(theme::CARD).inner_margin(Margin::symmetric(20, 16)).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 8.0;
         ui.horizontal(|ui| {
             if goal.kind == Kind::Rank {
@@ -89,7 +90,7 @@ fn card(ui: &mut Ui, goal: &Goal, value: f64, now: i64, actions: &mut Vec<Action
                 ui.label(text(words, theme::medium(14.0), color));
             });
         });
-        meter(ui, ui.available_width(), goal.progress(value) * 100.0, if reached { WIN } else { GOLD });
+        meter(ui, ui.available_width(), goal.progress(value) * 100.0, if reached { WIN } else { TEXT });
         let basis = match goal.kind {
             Kind::Rank => String::new(),
             _ => format!(" over your last {WINDOW} competitive matches"),
@@ -232,9 +233,9 @@ fn calendar(ui: &mut Ui, now: i64, today: i64, played: impl Fn(i64) -> usize) {
             let games = played(today - back);
             let fill = match games {
                 0 => PANEL,
-                1 => HOVER.lerp_to_gamma(GOLD, 0.45),
-                2 => HOVER.lerp_to_gamma(GOLD, 0.7),
-                _ => GOLD,
+                1 => HOVER.lerp_to_gamma(TEXT, 0.45),
+                2 => HOVER.lerp_to_gamma(TEXT, 0.7),
+                _ => TEXT,
             };
             let corners = CornerRadius::same(5);
             ui.painter().rect_filled(rect, corners, fill);

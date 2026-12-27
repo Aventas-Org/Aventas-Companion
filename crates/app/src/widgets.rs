@@ -1,17 +1,19 @@
 //! Small shared pieces.
 
 use aventas_core::api::ApiError;
-use aventas_core::model::{MatchResult, Period, RankRef, Statistics};
+use aventas_core::model::{Match, MatchResult, Period, RankRef, Statistics};
 use aventas_core::rank;
 use eframe::egui::{
-    self, Align, Align2, Button, Color32, CornerRadius, FontId, Layout, Rect, Response, RichText, Role, Sense, Stroke,
-    StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
+    self, Align, Align2, Button, Color32, CornerRadius, FontId, Layout, Pos2, Rect, Response, RichText, Role, Sense,
+    Stroke, StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo, pos2,
+    text::{LayoutJob, TextFormat},
+    vec2,
 };
 
 use crate::art;
 use crate::format;
 use crate::state::{Action, Remote};
-use crate::theme::{self, BG, EDGE, GOLD, GOLD_HOVER, LINE, LOSS, MUTED, PANEL, TEXT, WIN};
+use crate::theme::{self, BG, EDGE, LINE, LOSS, MUTED, NOTICE, PANEL, SOFT, TEXT, WIN};
 
 pub fn text(value: impl Into<String>, font: FontId, color: Color32) -> RichText {
     RichText::new(value).font(font).color(color)
@@ -21,20 +23,34 @@ pub fn muted(ui: &mut Ui, value: impl Into<String>) -> Response {
     ui.label(text(value, theme::body(14.0), MUTED))
 }
 
+/// Large type set tight, as on the website.
+pub fn display(value: impl Into<String>, size: f32) -> RichText {
+    text(value, theme::semibold(size), TEXT).extra_letter_spacing(size * -0.04)
+}
+
+/// The same for painted text.
+fn paint_display(ui: &Ui, at: Pos2, align: Align2, value: &str, size: f32, color: Color32) -> Rect {
+    let format = TextFormat { extra_letter_spacing: size * -0.04, ..TextFormat::simple(theme::semibold(size), color) };
+    let galley = ui.painter().layout_job(LayoutJob::single_section(value.to_owned(), format));
+    let rect = align.anchor_size(at, galley.size());
+    ui.painter().galley(rect.min, galley, color);
+    rect
+}
+
 pub fn title(ui: &mut Ui, value: impl Into<String>) {
-    ui.label(text(value, theme::semibold(26.0), TEXT));
+    ui.label(display(value, 44.0));
 }
 
 pub fn section(ui: &mut Ui, value: &str) {
     ui.add_space(24.0);
-    ui.label(text(value, theme::semibold(16.0), TEXT));
-    ui.add_space(2.0);
+    ui.label(text(value, theme::semibold(18.0), TEXT).extra_letter_spacing(-0.4));
+    ui.add_space(4.0);
 }
 
 /// Shows keyboard focus on custom-painted controls.
 pub fn focus_ring(ui: &Ui, response: &Response) {
     if response.has_focus() {
-        ui.painter().rect_stroke(response.rect, theme::RADIUS, Stroke::new(2.0, GOLD), StrokeKind::Inside);
+        ui.painter().rect_stroke(response.rect, theme::RADIUS, Stroke::new(2.0, TEXT), StrokeKind::Outside);
     }
 }
 
@@ -42,12 +58,12 @@ pub fn primary(ui: &mut Ui, label: &str) -> Response {
     ui.scope(|ui| {
         let widgets = &mut ui.visuals_mut().widgets;
         for (state, fill) in
-            [(&mut widgets.inactive, GOLD), (&mut widgets.hovered, GOLD_HOVER), (&mut widgets.active, GOLD_HOVER)]
+            [(&mut widgets.inactive, TEXT), (&mut widgets.hovered, Color32::WHITE), (&mut widgets.active, SOFT)]
         {
             state.weak_bg_fill = fill;
             state.bg_stroke = Stroke::NONE;
         }
-        let response = ui.add(Button::new(text(label, theme::semibold(14.0), BG)));
+        let response = ui.add(Button::new(text(label, theme::semibold(14.0), BG)).corner_radius(theme::PILL));
         focus_ring(ui, &response);
         response
     })
@@ -55,18 +71,17 @@ pub fn primary(ui: &mut Ui, label: &str) -> Response {
 }
 
 pub fn secondary(ui: &mut Ui, label: &str) -> Response {
-    let response = ui.button(label);
+    let response = ui.add(Button::new(label).corner_radius(theme::PILL));
     focus_ring(ui, &response);
     response
 }
 
 /// Text that acts, for the least important option on a screen.
 pub fn quiet(ui: &mut Ui, label: &str) -> Response {
-    let response = ui.add(Button::new(text(label, theme::medium(14.0), GOLD)).frame(false));
-    if response.hovered() {
-        let r = response.rect;
-        ui.painter().hline(r.x_range(), r.bottom() - 6.0, Stroke::new(1.0, GOLD));
-    }
+    let response = ui.add(Button::new(text(label, theme::medium(14.0), TEXT)).frame(false));
+    // The rule is always there, so it reads as something to click.
+    let (r, rule) = (response.rect, if response.hovered() { TEXT } else { EDGE });
+    ui.painter().hline(r.x_range(), r.bottom() - 6.0, Stroke::new(1.0, rule));
     focus_ring(ui, &response);
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
@@ -95,8 +110,8 @@ pub fn switch(ui: &mut Ui, value: &mut bool, label: &str, detail: &str) -> bool 
         ui.painter().rect(
             track,
             round,
-            if on { GOLD } else { PANEL },
-            Stroke::new(1.0, if on { GOLD } else { EDGE }),
+            if on { TEXT } else { PANEL },
+            Stroke::new(1.0, if on { TEXT } else { EDGE }),
             StrokeKind::Inside,
         );
         let x = egui::lerp((track.left() + 11.0)..=(track.right() - 11.0), t);
@@ -114,9 +129,10 @@ pub fn segmented<T: Copy + PartialEq>(ui: &mut Ui, current: T, options: &[(T, &s
         ui.spacing_mut().item_spacing.x = 4.0;
         for (value, label) in options {
             let on = *value == current;
-            let button = Button::new(text(*label, theme::medium(13.0), if on { TEXT } else { MUTED }))
-                .fill(if on { theme::HOVER } else { Color32::TRANSPARENT })
-                .stroke(Stroke::new(1.0, if on { EDGE } else { Color32::TRANSPARENT }));
+            let button = Button::new(text(*label, theme::medium(13.0), if on { BG } else { SOFT }))
+                .fill(if on { TEXT } else { Color32::TRANSPARENT })
+                .stroke(Stroke::NONE)
+                .corner_radius(theme::PILL);
             let response = ui.add(button);
             response.widget_info(|| WidgetInfo::selected(Role::RadioButton, true, on, *label));
             focus_ring(ui, &response);
@@ -134,13 +150,50 @@ pub fn period_picker(ui: &mut Ui, current: Period, actions: &mut Vec<Action>) {
     }
 }
 
-/// Page title on the left, controls on the right.
-pub fn header(ui: &mut Ui, name: &str, controls: impl FnOnce(&mut Ui)) {
-    ui.horizontal(|ui| {
-        title(ui, name);
-        ui.with_layout(Layout::right_to_left(Align::Center), controls);
-    });
-    ui.add_space(12.0);
+/// A map with an agent in front of it, behind the top of a page.
+#[derive(Clone, Copy, Default)]
+pub struct Scene<'a> {
+    pub map: Option<&'a str>,
+    pub agent: Option<&'a str>,
+}
+
+/// Where a page's first line starts, below the window buttons.
+pub const PAGE_TOP: f32 = 68.0;
+
+/// Paints `scene` from the top of the window, under everything that follows.
+/// Call it before anything else on the page.
+fn backdrop(ui: &Ui, scene: Scene, height: f32) {
+    if scene.map.is_none() && scene.agent.is_none() {
+        return;
+    }
+    let window = ui.clip_rect();
+    let top = ui.cursor().top() - PAGE_TOP;
+    let area = Rect::from_min_size(pos2(window.left(), top), vec2(window.width(), height));
+    if let Some(map) = scene.map {
+        art::map_splash(ui, area, map, CornerRadius::ZERO);
+        ui.painter().rect_filled(area, 0, BG.gamma_multiply(0.36));
+    }
+    if let Some(agent) = scene.agent {
+        // Tall heroes show the agent to the hip; short headers, head and shoulders.
+        let width = (height * 1.05).min(window.width() * 0.52);
+        // In a narrow window the agent steps partly out of it, clear of the words.
+        let aside = if height > 400.0 { ((1200.0 - window.width()) * 0.6).max(0.0) } else { 0.0 };
+        let right = window.right() - (window.width() * 0.05).min(90.0) + aside;
+        let figure = Rect::from_min_max(pos2(right - width, top + height * 0.07), pos2(right, area.bottom()));
+        // Room for capes and rifles, which reach past the agent's own middle.
+        let figure = figure.expand2(vec2(width * 0.3, 0.0));
+        art::agent_portrait(ui, figure, agent, if height > 400.0 { 1.5 } else { 2.1 }, CornerRadius::ZERO);
+    }
+    let words = area.with_max_x(area.left() + area.width() * 0.62);
+    art::wash(ui, words, BG.gamma_multiply(0.92), Color32::TRANSPARENT);
+    art::wash_down(ui, area.with_min_y(top + height * 0.42), Color32::TRANSPARENT, BG);
+}
+
+/// Opens every page but the ones with a [`hero`].
+pub fn header(ui: &mut Ui, name: &str, scene: Scene) {
+    backdrop(ui, scene, 244.0);
+    title(ui, name);
+    ui.add_space(14.0);
 }
 
 pub struct Figure {
@@ -172,7 +225,7 @@ pub fn figures(ui: &mut Ui, items: &[Figure]) {
         if index > 0 {
             painter.vline(left, rect.y_range().shrink(14.0), Stroke::new(1.0, LINE));
         }
-        painter.text(pos2(x, rect.top() + 14.0), Align2::LEFT_TOP, item.label, theme::body(13.0), MUTED);
+        painter.text(pos2(x, rect.top() + 14.0), Align2::LEFT_TOP, item.label, theme::body(13.0), SOFT);
         let value =
             painter.text(pos2(x, rect.bottom() - 11.0), Align2::LEFT_BOTTOM, &item.value, theme::number(24.0), TEXT);
         if let Some((change, better)) = &item.change {
@@ -190,22 +243,6 @@ pub fn figures(ui: &mut Ui, items: &[Figure]) {
         ui.interact(cell, ui.scope_id().with(("figure", index, item.label)), Sense::hover())
             .widget_info(|| WidgetInfo::labeled(Role::Label, true, &spoken));
     }
-}
-
-pub fn statistics_strip(ui: &mut Ui, s: &Statistics, with_changes: bool) {
-    let d = &s.deltas;
-    let change = |value: f64, decimals, unit| if with_changes { format::signed(value, decimals, unit) } else { None };
-    figures(
-        ui,
-        &[
-            Figure::new("Win rate", format::percent(s.win_rate))
-                .change(change(d.win_rate_pts, 0, " pts"), d.win_rate_pts > 0.0),
-            Figure::new("K/D", format::ratio(s.kd)).change(change(d.kd, 2, ""), d.kd > 0.0),
-            Figure::new("Combat score", format::int(s.acs)).change(change(d.acs_pct, 0, "%"), d.acs_pct > 0.0),
-            Figure::new("Damage per round", format::int(s.adr)).change(change(d.adr_pct, 0, "%"), d.adr_pct > 0.0),
-            Figure::new("Headshots", format::percent(s.headshot_percent)),
-        ],
-    );
 }
 
 /// Runs from 0 to 1 when something first appears, and again if it returns.
@@ -229,92 +266,202 @@ pub fn arrive(ui: &Ui, id: impl std::hash::Hash + std::fmt::Debug, seconds: f32)
     1.0 - (1.0 - t).powi(3)
 }
 
-pub const HERO: f32 = 234.0;
+pub const HERO: f32 = 424.0;
 
 pub struct Hero<'a> {
     pub name: &'a str,
     pub tag: Option<&'a str>,
-    pub detail: String,
     pub rank: &'a RankRef,
     pub peak: &'a RankRef,
-    /// The scene: a map, with an agent in front of it.
-    pub map: Option<&'a str>,
-    pub agent: Option<&'a str>,
+    pub scene: Scene<'a>,
+    /// RR won or lost lately, and over how many ranked games.
+    pub lately: Option<(i32, usize)>,
+    pub statistics: &'a Statistics,
+    /// Whether to show how the last games compare with the ones before.
+    pub changes: bool,
 }
 
-/// Opens a player's page: who they are and where they stand, across the full
+/// Opens a player's page: who they are and where they stand, over the full
 /// width of the window. `controls` go under the name.
 pub fn hero(ui: &mut Ui, hero: &Hero, controls: impl FnOnce(&mut Ui)) {
-    let window = ui.clip_rect();
+    backdrop(ui, hero.scene, 620.0);
     let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), HERO), Sense::hover());
-    // Past the page margins on every side but the bottom.
-    let scene = Rect::from_min_max(pos2(window.left(), area.top() - 60.0), pos2(window.right(), area.bottom()));
-    if let Some(map) = hero.map {
-        art::map_splash(ui, scene, map, CornerRadius::ZERO);
-        ui.painter().rect_filled(scene, CornerRadius::ZERO, BG.gamma_multiply(0.45));
-        art::wash(ui, scene.with_max_x(scene.center().x), BG.gamma_multiply(0.85), Color32::TRANSPARENT);
-        art::wash(ui, scene.with_min_x(area.right() - 380.0), Color32::TRANSPARENT, BG.gamma_multiply(0.8));
-    }
-    if let Some(agent) = hero.agent {
-        let right = area.right() - 215.0;
-        let figure = Rect::from_min_max(pos2(right - 300.0, area.top() - 14.0), pos2(right, scene.bottom()));
-        art::agent_portrait(ui, figure, agent, 1.75, CornerRadius::ZERO);
-    }
-    art::wash_down(ui, scene.with_min_y(scene.bottom() - 120.0), Color32::TRANSPARENT, BG);
-
-    let left = Rect::from_min_max(area.min + vec2(0.0, 40.0), pos2(area.right() - 400.0, area.bottom()));
-    let who = &mut ui.new_child(UiBuilder::new().max_rect(left));
-    who.spacing_mut().item_spacing.y = 6.0;
+    let who = &mut ui.new_child(UiBuilder::new().max_rect(area));
+    who.spacing_mut().item_spacing.y = 8.0;
     who.horizontal(|ui| {
-        ui.label(text(hero.name, theme::semibold(44.0), TEXT));
+        ui.label(display(hero.name, 44.0));
         if let Some(tag) = hero.tag {
-            ui.label(text(format!("#{tag}"), theme::body(24.0), MUTED));
+            ui.label(text(format!("#{tag}"), theme::body(22.0), SOFT));
         }
     });
-    who.label(text(&hero.detail, theme::body(14.0), TEXT));
-    who.add_space(12.0);
     who.horizontal(controls);
-
-    standing(ui, area, hero);
+    standing(ui, area.with_min_y(area.top() + 116.0), hero);
+    averages(ui, area.with_min_y(area.top() + 340.0), hero);
 }
 
-/// Rank at the right of the hero, with RR as the biggest thing on the page.
+/// The emblem, with RR as the biggest thing on the page.
 fn standing(ui: &Ui, area: Rect, hero: &Hero) {
+    const EMBLEM: f32 = 132.0;
     let painter = ui.painter();
-    let right = area.right();
     let label = rank::label(hero.rank);
-    let name = painter.text(pos2(right, area.top() + 30.0), Align2::RIGHT_CENTER, &label, theme::semibold(20.0), TEXT);
-    art::rank_emblem(
+    let drawn = art::rank_emblem(ui, Rect::from_min_size(area.min, Vec2::splat(EMBLEM)), hero.rank);
+    let left = area.left() + if drawn { EMBLEM + 26.0 } else { 0.0 };
+    let name = paint_display(ui, pos2(left, area.top() - 2.0), Align2::LEFT_TOP, &label, 22.0, TEXT);
+    let peak = format!("Peak {}", rank::label(hero.peak));
+    painter.text(name.right_bottom() + vec2(14.0, -3.0), Align2::LEFT_BOTTOM, &peak, theme::body(14.0), SOFT);
+    // Figures sit on the emblem's own base line.
+    let base = area.top() + EMBLEM + 20.0;
+    let points = hero.rank.rr.to_string();
+    let points = paint_display(ui, pos2(left - 6.0, base), Align2::LEFT_BOTTOM, &points, 116.0, TEXT);
+    paint_display(ui, pos2(points.right() + 2.0, base - 21.0), Align2::LEFT_BOTTOM, "RR", 26.0, TEXT);
+
+    let bar = Rect::from_min_size(pos2(area.left(), area.top() + 152.0), vec2(440.0, 6.0));
+    let filled = bar.width() * (hero.rank.rr as f32 / 100.0).clamp(0.0, 1.0) * arrive(ui, "rank", 0.6);
+    painter.rect_filled(bar, CornerRadius::same(3), Color32::from_white_alpha(40));
+    painter.rect_filled(bar.with_max_x(bar.left() + filled), CornerRadius::same(3), TEXT);
+
+    let mut line = LayoutJob::default();
+    let mut say = |words: &str, color| line.append(words, 0.0, TextFormat::simple(theme::body(16.0), color));
+    if let Some((next, left)) = rank::next(hero.rank) {
+        say(&format!("{left} RR to {next}. "), TEXT);
+    }
+    if let Some((change, games)) = hero.lately {
+        let games = format!(" over the last {games} ranked games.");
+        match change {
+            0 => say(&format!("Level{games}"), TEXT),
+            _ => {
+                let (word, color) = if change > 0 { ("Up ", WIN) } else { ("Down ", LOSS) };
+                say(word, TEXT);
+                say(&format!("{} RR", change.abs()), color);
+                say(&games, TEXT);
+            }
+        }
+    }
+    let sentence = line.text.clone();
+    let galley = painter.layout_job(line);
+    painter.galley(bar.left_bottom() + vec2(0.0, 12.0), galley, TEXT);
+    let spoken = format!("{label}, {} RR. {peak}. {sentence}", hero.rank.rr);
+    ui.interact(area.with_max_y(bar.bottom() + 34.0), ui.scope_id().with("rank"), Sense::hover())
+        .widget_info(|| WidgetInfo::labeled(Role::Label, true, &spoken));
+}
+
+fn averages(ui: &Ui, area: Rect, hero: &Hero) {
+    let (s, d) = (hero.statistics, &hero.statistics.deltas);
+    let items = [
+        ("Win rate", format::percent(s.win_rate), d.win_rate_pts, format::signed(d.win_rate_pts, 0, " pts")),
+        ("K/D", format::ratio(s.kd), d.kd, format::signed(d.kd, 2, "")),
+        ("Combat score", format::int(s.acs), d.acs_pct, format::signed(d.acs_pct, 0, "%")),
+        ("Headshots", format::percent(s.headshot_percent), 0.0, None),
+    ];
+    for (index, (label, value, change, words)) in items.into_iter().enumerate() {
+        let left = area.left() + 138.0 * index as f32;
+        let figure = paint_display(ui, pos2(left, area.top()), Align2::LEFT_TOP, &value, 28.0, TEXT);
+        if let Some(words) = words.filter(|_| hero.changes) {
+            let color = if change > 0.0 { WIN } else { LOSS };
+            let at = figure.right_bottom() + vec2(8.0, -5.0);
+            ui.painter().text(at, Align2::LEFT_BOTTOM, words, theme::number(13.0), color);
+        }
+        ui.painter().text(pos2(left, figure.bottom() + 2.0), Align2::LEFT_TOP, label, theme::body(14.0), SOFT);
+        let cell = Rect::from_min_size(pos2(left, area.top()), vec2(130.0, 60.0));
+        ui.interact(cell, ui.scope_id().with(("average", index)), Sense::hover())
+            .widget_info(|| WidgetInfo::labeled(Role::Label, true, format!("{label}: {value}")));
+    }
+    if hero.changes {
+        let note = "Changes compare your last 10 ranked games with the 10 before.";
+        ui.painter().text(area.min + vec2(0.0, 62.0), Align2::LEFT_TOP, note, theme::body(13.0), MUTED);
+    }
+}
+
+const TILE: Vec2 = vec2(168.0, 206.0);
+
+/// How many [`match_tiles`] fit side by side.
+pub fn tiles_across(width: f32) -> usize {
+    ((width + 10.0) / (TILE.x + 10.0)) as usize
+}
+
+/// Matches as pictures, newest first, in as many rows as they need. Returns
+/// the one clicked.
+pub fn match_tiles<'a>(ui: &mut Ui, games: &[&'a Match], now: i64) -> Option<&'a Match> {
+    let mut clicked = None;
+    let across = tiles_across(ui.available_width()).clamp(1, 6);
+    let width = (ui.available_width() + 10.0) / across as f32 - 10.0;
+    ui.spacing_mut().item_spacing = Vec2::splat(10.0);
+    for row in games.chunks(across) {
+        ui.horizontal(|ui| {
+            for game in row {
+                if match_tile(ui, vec2(width, TILE.y), game, now) {
+                    clicked = Some(*game);
+                }
+            }
+        });
+    }
+    clicked
+}
+
+fn match_tile(ui: &mut Ui, size: Vec2, game: &Match, now: i64) -> bool {
+    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    let (change, color) = rr(game);
+    response.widget_info(|| {
+        let result = format::result(game.result);
+        let score = format::score(game);
+        let kda = format!("{}/{}/{}", game.kills, game.deaths, game.assists);
+        let words = format!("Match {result} on {} as {}, {score}, {kda}, {change}", game.map, game.agent);
+        WidgetInfo::labeled(Role::Button, true, words)
+    });
+    if !ui.is_rect_visible(rect) {
+        return response.clicked();
+    }
+    let hot = response.hovered() || response.has_focus();
+    art::map_splash(ui, rect, &game.map, theme::CARD);
+    let painter = ui.painter();
+    painter.rect_filled(rect, theme::CARD, BG.gamma_multiply(if hot { 0.2 } else { 0.4 }));
+    // The bottom corners are drawn solid, so the fade can be square above them.
+    let foot = rect.with_min_y(rect.bottom() - 14.0);
+    let ground = BG.gamma_multiply(0.94);
+    art::wash_down(
         ui,
-        Rect::from_center_size(pos2(name.left() - 26.0, name.center().y), Vec2::splat(36.0)),
-        hero.rank,
+        Rect::from_min_max(pos2(rect.left(), rect.top() + 56.0), foot.right_top()),
+        Color32::TRANSPARENT,
+        ground,
     );
-    let unit = painter.text(pos2(right, area.top() + 138.0), Align2::RIGHT_BOTTOM, "RR", theme::semibold(24.0), TEXT);
-    painter.text(
-        pos2(unit.left() - 6.0, area.top() + 156.0),
-        Align2::RIGHT_BOTTOM,
-        hero.rank.rr,
-        theme::semibold(104.0),
-        TEXT,
+    painter.rect_filled(foot, CornerRadius { nw: 0, ne: 0, ..theme::CARD }, ground);
+    // Clipping a full tile's outline gives the edge its rounded ends.
+    painter.with_clip_rect(rect.with_min_y(rect.bottom() - 4.0)).rect_filled(
+        rect,
+        theme::CARD,
+        result_color(game.result),
     );
 
-    let bar = Rect::from_min_max(pos2(right - 190.0, area.top() + 162.0), pos2(right, area.top() + 168.0));
-    let filled = bar.width() * (hero.rank.rr as f32 / 100.0).clamp(0.0, 1.0) * arrive(ui, "rank", 0.6);
-    painter.rect_filled(bar, CornerRadius::same(3), EDGE);
-    painter.rect_filled(bar.with_max_x(bar.left() + filled), CornerRadius::same(3), GOLD);
-    let next = rank::next(hero.rank).map(|(name, rr)| format!("{rr} RR to {name}"));
-    let peak = format!("Peak {}", rank::label(hero.peak));
-    let mut y = bar.bottom() + 10.0;
-    for line in next.iter().chain([&peak]) {
-        y = painter.text(pos2(right, y), Align2::RIGHT_TOP, line, theme::body(14.0), TEXT).bottom() + 4.0;
+    let face = Rect::from_min_size(rect.min + vec2(14.0, 14.0), Vec2::splat(38.0));
+    art::agent_icon(ui, face, &game.agent);
+    let (left, right) = (rect.left() + 14.0, rect.right() - 14.0);
+    let y = rect.bottom() - 18.0;
+    let kda = format!("{}/{}/{}", game.kills, game.deaths, game.assists);
+    painter.text(pos2(left, y), Align2::LEFT_BOTTOM, kda, theme::number(14.0), TEXT);
+    painter.text(pos2(right, y), Align2::RIGHT_BOTTOM, change, theme::semibold(14.0), color);
+    let score = match game.result {
+        MatchResult::Other => TEXT,
+        result => result_color(result),
+    };
+    let score = paint_display(ui, pos2(left, y - 19.0), Align2::LEFT_BOTTOM, &format::score(game), 28.0, score);
+    let when = format!("{}, {}", game.map, format::recent(game.played_at, now));
+    painter.text(pos2(left, score.top() + 1.0), Align2::LEFT_BOTTOM, when, theme::body(13.0), SOFT);
+    if hot {
+        painter.rect_stroke(rect, theme::CARD, Stroke::new(1.0, EDGE), StrokeKind::Inside);
     }
-    let spoken = format!("{label}, {} RR. {peak}", hero.rank.rr);
-    ui.interact(
-        Rect::from_min_max(pos2(right - 190.0, area.top()), pos2(right, y)),
-        ui.scope_id().with("rank"),
-        Sense::hover(),
-    )
-    .widget_info(|| WidgetInfo::labeled(Role::Label, true, &spoken));
+    focus_ring(ui, &response);
+    response.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
+}
+
+/// The RR a match was worth, or its mode where RR isn't at stake.
+pub fn rr(game: &Match) -> (String, Color32) {
+    match game.rr_change {
+        Some(change) if game.competitive() => {
+            let words = format::signed(f64::from(change), 0, " RR").unwrap_or_else(|| "0 RR".into());
+            (words, if change < 0 { LOSS } else { WIN })
+        }
+        _ => (format::title_case(&game.mode), MUTED),
+    }
 }
 
 /// A titled part of a side panel, with a rule above all but the first.
@@ -407,7 +554,7 @@ pub fn remote<T>(
         (Some(data), error) => {
             if let Some(error) = error {
                 ui.horizontal(|ui| {
-                    ui.label(text(format!("Showing earlier data. {error}"), theme::body(13.0), GOLD));
+                    ui.label(text(format!("Showing earlier data. {error}"), theme::body(13.0), NOTICE));
                 });
             }
             show(ui, data, actions);

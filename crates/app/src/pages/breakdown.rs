@@ -3,10 +3,11 @@ use std::cmp::Ordering;
 use aventas_core::model::Breakdown;
 use eframe::egui::Ui;
 
+use super::last_played;
 use crate::format;
 use crate::state::{Action, Data, Sort, View};
 use crate::table::{self, Cell, left, right};
-use crate::widgets::{header, message, muted, period_picker, remote};
+use crate::widgets::{Scene, header, message, muted, period_picker, remote};
 
 fn order(a: &Breakdown, b: &Breakdown, sort: Sort) -> Ordering {
     let by = match sort.column {
@@ -63,7 +64,9 @@ fn breakdown(ui: &mut Ui, name: &'static str, picture: fn(String) -> Cell, rows:
 }
 
 pub fn agents(ui: &mut Ui, data: &Data, view: &mut View, actions: &mut Vec<Action>) {
-    header(ui, "Agents", |_| {});
+    let top = |rows: &aventas_core::model::Agents| rows.agents.iter().max_by_key(|a| a.games).map(|a| a.name.clone());
+    let agent = data.agents.data.as_ref().and_then(top);
+    header(ui, "Agents", Scene { agent: agent.as_deref(), ..last_played(data, 0) });
     period_picker(ui, view.period, actions);
     ui.add_space(8.0);
     remote(ui, &data.agents, actions, |ui, data, _| {
@@ -72,7 +75,9 @@ pub fn agents(ui: &mut Ui, data: &Data, view: &mut View, actions: &mut Vec<Actio
 }
 
 pub fn maps(ui: &mut Ui, data: &Data, view: &mut View, actions: &mut Vec<Action>) {
-    header(ui, "Maps", |_| {});
+    let top = |rows: &aventas_core::model::Maps| rows.maps.iter().max_by_key(|m| m.games).map(|m| m.name.clone());
+    let map = data.maps.data.as_ref().and_then(top);
+    header(ui, "Maps", Scene { map: map.as_deref(), agent: None });
     period_picker(ui, view.period, actions);
     ui.add_space(8.0);
     remote(ui, &data.maps, actions, |ui, data, _| breakdown(ui, "Map", Cell::MapCard, &data.maps, &mut view.map_sort));

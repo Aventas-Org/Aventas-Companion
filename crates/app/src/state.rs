@@ -96,7 +96,7 @@ impl Page {
         (Self::Settings, "Settings"),
     ];
 
-    /// The top bar entry a page belongs to.
+    /// The rail entry a page belongs to.
     pub fn section(&self) -> Self {
         match self {
             Self::Match(_) => Self::Matches,
@@ -164,6 +164,8 @@ pub struct View {
     pub map_sort: Sort,
     pub search: String,
     pub goal: Draft,
+    /// Show the whole climb rather than the last three months of it.
+    pub whole_climb: bool,
 }
 
 /// Something the user did. Pages push these; `App` carries them out.
@@ -172,6 +174,7 @@ pub enum Action {
     Go(Page),
     Refresh,
     SetPeriod(Period),
+    ShowWholeClimb(bool),
     LoadOlderMatches,
     Search,
     SignIn,

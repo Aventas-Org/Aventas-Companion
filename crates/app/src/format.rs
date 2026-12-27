@@ -24,6 +24,15 @@ pub fn day(ms: i64, now: i64) -> String {
     }
 }
 
+/// "today", "yesterday" or the date, for the end of a phrase.
+pub fn recent(ms: i64, now: i64) -> String {
+    match day_number(now) - day_number(ms) {
+        0 => "today".into(),
+        1 => "yesterday".into(),
+        _ => date(ms, now),
+    }
+}
+
 /// The local calendar day as a running number, for counting days in a row.
 pub fn day_number(ms: i64) -> i64 {
     local(ms).map_or(0, |t| i64::from(t.date_naive().num_days_from_ce()))

@@ -4,8 +4,8 @@ use eframe::egui::Ui;
 
 use crate::app::Update;
 use crate::state::{Action, Data};
-use crate::theme::{self, GOLD, MUTED, TEXT};
-use crate::widgets::{header, muted, primary, quiet, secondary, section, switch, text};
+use crate::theme::{self, MUTED, NOTICE, TEXT};
+use crate::widgets::{Scene, header, muted, primary, quiet, secondary, section, switch, text};
 
 pub fn settings(
     ui: &mut Ui,
@@ -16,9 +16,9 @@ pub fn settings(
     notice: Option<&str>,
     actions: &mut Vec<Action>,
 ) {
-    header(ui, "Settings", |_| {});
+    header(ui, "Settings", Scene::default());
     if let Some(notice) = notice {
-        ui.label(text(notice, theme::body(14.0), GOLD));
+        ui.label(text(notice, theme::body(14.0), NOTICE));
     }
 
     section(ui, "Account");
@@ -117,7 +117,7 @@ pub fn settings(
             }
         });
         if let Update::Failed(_, error) = update {
-            ui.label(text(error.to_string(), theme::body(14.0), GOLD));
+            ui.label(text(error.to_string(), theme::body(14.0), NOTICE));
         }
     } else {
         muted(ui, "This is a development build, so it doesn't receive updates.");

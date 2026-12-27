@@ -1,4 +1,5 @@
-//! Aventas dark: the website's midnight navy, heated red and gold signal.
+//! The website's look: near-black, off-white and colour only where it means
+//! something.
 
 use std::sync::Arc;
 
@@ -6,23 +7,29 @@ use eframe::egui::{
     self, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Stroke, TextStyle, Theme, Vec2, Visuals,
 };
 
-pub const BG: Color32 = Color32::from_rgb(0x06, 0x13, 0x19);
-pub const SIDEBAR: Color32 = Color32::from_rgb(0x09, 0x1A, 0x23);
-pub const PANEL: Color32 = Color32::from_rgb(0x0F, 0x20, 0x2C);
-pub const HOVER: Color32 = Color32::from_rgb(0x14, 0x29, 0x37);
-pub const LINE: Color32 = Color32::from_rgb(0x1E, 0x33, 0x40);
-pub const EDGE: Color32 = Color32::from_rgb(0x49, 0x5C, 0x69);
-pub const TEXT: Color32 = Color32::from_rgb(0xE4, 0xE7, 0xE6);
-pub const MUTED: Color32 = Color32::from_rgb(0x9C, 0xA8, 0xAA);
-/// Actions, focus and progress. Red belongs to losses.
-pub const GOLD: Color32 = Color32::from_rgb(0xE6, 0xBA, 0x70);
-pub const GOLD_HOVER: Color32 = Color32::from_rgb(0xF0, 0xCB, 0x8C);
+pub const BG: Color32 = Color32::from_rgb(0x0A, 0x0A, 0x0A);
+/// Text fields, sunk below the panels around them.
+pub const FIELD: Color32 = Color32::from_rgb(0x0E, 0x0E, 0x0E);
+pub const PANEL: Color32 = Color32::from_rgb(0x14, 0x14, 0x14);
+pub const HOVER: Color32 = Color32::from_rgb(0x1F, 0x1F, 0x1F);
+pub const LINE: Color32 = Color32::from_rgb(0x2A, 0x2A, 0x2A);
+pub const EDGE: Color32 = Color32::from_rgb(0x4A, 0x4A, 0x48);
+pub const TEXT: Color32 = Color32::from_rgb(0xF2, 0xF2, 0xEE);
+/// Words that must stay readable over pictures.
+pub const SOFT: Color32 = Color32::from_rgb(0xC9, 0xC9, 0xC4);
+pub const MUTED: Color32 = Color32::from_rgb(0x9A, 0x9A, 0x95);
+/// Notices that need reading, never decoration.
+pub const NOTICE: Color32 = Color32::from_rgb(0xE8, 0xBE, 0x74);
 /// Results and change. Checked for colour-blind separation against `BG` and
 /// `PANEL`; still, always pair them with a word, sign or position.
-pub const WIN: Color32 = Color32::from_rgb(0x2B, 0xB5, 0x9A);
-pub const LOSS: Color32 = Color32::from_rgb(0xE0, 0x45, 0x4A);
+pub const WIN: Color32 = Color32::from_rgb(0x3F, 0xB5, 0x8A);
+pub const LOSS: Color32 = Color32::from_rgb(0xE0, 0x50, 0x4A);
 
-pub const RADIUS: CornerRadius = CornerRadius::same(6);
+pub const RADIUS: CornerRadius = CornerRadius::same(10);
+/// Pictures and panels.
+pub const CARD: CornerRadius = CornerRadius::same(14);
+/// Buttons, which are always 32 high.
+pub const PILL: CornerRadius = CornerRadius::same(16);
 
 fn family(name: &str) -> FontFamily {
     FontFamily::Name(name.into())
@@ -73,7 +80,7 @@ pub fn install(ctx: &egui::Context) {
         ]
         .into();
         style.spacing.item_spacing = Vec2::new(8.0, 8.0);
-        style.spacing.button_padding = Vec2::new(12.0, 7.0);
+        style.spacing.button_padding = Vec2::new(14.0, 7.0);
         style.spacing.interact_size.y = 32.0;
         style.interaction.selectable_labels = false;
 
@@ -81,16 +88,16 @@ pub fn install(ctx: &egui::Context) {
         v.panel_fill = BG;
         v.window_fill = PANEL;
         v.window_stroke = Stroke::new(1.0, EDGE);
-        v.extreme_bg_color = SIDEBAR;
+        v.extreme_bg_color = FIELD;
         v.override_text_color = Some(TEXT);
         v.selection.bg_fill = EDGE;
         v.selection.stroke = Stroke::new(1.0, TEXT);
-        v.hyperlink_color = GOLD;
+        v.hyperlink_color = TEXT;
         for (state, fill, edge) in [
             (&mut v.widgets.noninteractive, PANEL, LINE),
             (&mut v.widgets.inactive, PANEL, EDGE),
             (&mut v.widgets.hovered, HOVER, MUTED),
-            (&mut v.widgets.active, HOVER, GOLD),
+            (&mut v.widgets.active, HOVER, TEXT),
             (&mut v.widgets.open, HOVER, EDGE),
         ] {
             state.bg_fill = fill;

@@ -24,12 +24,16 @@ use crate::theme::{self, BG, HOVER, MUTED, PANEL};
 
 const WORKERS: usize = 4;
 const RETRY: Duration = Duration::from_secs(60);
+/// The largest texture every graphics card takes.
+const MAX_SIDE: u32 = 2048;
 const FADE: f32 = 0.18;
 
 /// What to do with a downloaded picture before keeping it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Fit {
     Whole,
+    /// Maps lose some colour, so they sit behind words and results.
+    Scene,
     /// Portraits float in a large transparent square; cut it away.
     Trimmed,
 }
@@ -90,9 +94,20 @@ fn prepare(bytes: Vec<u8>, wanted: &Wanted) -> Option<Vec<u8>> {
     if wanted.fit == Fit::Trimmed {
         picture = trim(&picture)?;
     }
-    if picture.height() > wanted.height {
-        let width = (picture.width() * wanted.height / picture.height()).max(1);
-        picture = imageops::resize(&picture, width, wanted.height, FilterType::CatmullRom);
+    if wanted.fit == Fit::Scene {
+        for pixel in picture.pixels_mut() {
+            let [r, g, b, _] = pixel.0.map(f32::from);
+            let grey = 0.299 * r + 0.587 * g + 0.114 * b;
+            for channel in &mut pixel.0[..3] {
+                *channel = (grey + (f32::from(*channel) - grey) * 0.75) as u8;
+            }
+        }
+    }
+    // Wide pictures on dense screens would pass what a graphics card accepts.
+    let height = wanted.height.min(picture.height() * MAX_SIDE / picture.width().max(1)).clamp(1, MAX_SIDE);
+    if picture.height() > height {
+        let width = (picture.width() * height / picture.height()).max(1);
+        picture = imageops::resize(&picture, width, height, FilterType::CatmullRom);
     }
     let mut png = Vec::new();
     picture.write_to(&mut Cursor::new(&mut png), ImageFormat::Png).ok()?;
@@ -252,7 +267,7 @@ pub fn role(ui: &Ui, name: &str) -> Option<String> {
     agent(ui, name).map(|a| a.role).filter(|r| !r.is_empty())
 }
 
-/// The agent's signature colour, held close to the app's own navy.
+/// The agent's signature colour, held close to the app's own black.
 pub fn agent_tint(ui: &Ui, name: &str) -> Color32 {
     agent(ui, name).map_or(PANEL, |a| {
         let [r, g, b] = a.colors[0];
@@ -260,9 +275,9 @@ pub fn agent_tint(ui: &Ui, name: &str) -> Color32 {
     })
 }
 
-/// Square head shot, or the agent's initial until it loads.
+/// Round head shot, or the agent's initial until it loads.
 pub fn agent_icon(ui: &Ui, rect: Rect, name: &str) {
-    let corners = CornerRadius::same(5);
+    let corners = CornerRadius::same((rect.height() / 2.0) as u8);
     ui.painter().rect_filled(rect, corners, if name.is_empty() { PANEL } else { agent_tint(ui, name) });
     if let Some(picture) = find(ui, Fit::Whole, rect.height(), |i| Some(i.agent(name)?.icon.clone())) {
         picture.cover(ui, rect, 0.0, corners, 1.0);
@@ -295,7 +310,11 @@ pub fn map_strip(ui: &Ui, rect: Rect, name: &str, corners: CornerRadius) -> bool
 
 pub fn map_splash(ui: &Ui, rect: Rect, name: &str, corners: CornerRadius) {
     ui.painter().rect_filled(rect, corners, PANEL);
-    if let Some(picture) = find(ui, Fit::Whole, 640.0, |i| Some(i.map(name)?.splash.clone())) {
+    if let Some(picture) =
+        find(ui, Fit::Scene, if rect.width() < 420.0 && rect.height() < 260.0 { 260.0 } else { 720.0 }, |i| {
+            Some(i.map(name)?.splash.clone())
+        })
+    {
         picture.cover(ui, rect, 0.5, corners, 1.0);
     }
 }
@@ -370,6 +389,10 @@ mod tests {
         assert_eq!(small.dimensions(), (25, 80));
         // Premultiplied: half-transparent red is half as bright.
         assert_eq!(small.get_pixel(12, 40), &Rgba([128, 0, 0, 128]));
+        let mut wide = Vec::new();
+        RgbaImage::new(3000, 100).write_to(&mut Cursor::new(&mut wide), ImageFormat::Png).unwrap();
+        let wide = prepare(wide, &Wanted { url: String::new(), fit: Fit::Scene, height: 1440 }).unwrap();
+        assert_eq!(image::load_from_memory(&wide).unwrap().to_rgba8().dimensions(), (2040, 68));
         assert!(prepare(b"not a picture".to_vec(), &wanted).is_none());
         assert!(trim(&RgbaImage::new(4, 4)).is_none());
     }

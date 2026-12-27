@@ -13,9 +13,7 @@ use aventas_core::recap::Recap;
 use aventas_core::settings::Settings;
 use aventas_core::update::{self, Release, UpdateError};
 use aventas_core::{SITE, token};
-use eframe::egui::{
-    self, CentralPanel, Frame, Key, Margin, Panel, ScrollArea, Stroke, TextureHandle, Ui, ViewportCommand,
-};
+use eframe::egui::{self, CentralPanel, Frame, Key, ScrollArea, TextureHandle, Ui, UiBuilder, ViewportCommand, vec2};
 
 use crate::art::Art;
 use crate::chrome;
@@ -24,10 +22,12 @@ use crate::pages::{self, SignIn};
 use crate::platform::{self, Tray};
 use crate::state::{Action, Data, Page, Play, View};
 use crate::tasks::{Event, Poster, Tasks};
-use crate::theme::{self, LINE, PANEL, TEXT};
-use crate::widgets::{arrive, quiet, text};
+use crate::theme::{self, TEXT};
+use crate::widgets::{PAGE_TOP, arrive, quiet, text};
 
 const MATCH_PAGE: usize = 200;
+/// Lines get hard to follow past this; wider windows centre the page.
+const PAGE_WIDTH: f32 = 1240.0;
 const GAME_POLL: Duration = Duration::from_secs(10);
 /// Scores settle on Riot's side shortly after a match; don't refresh too early.
 const REFRESH_AFTER_GAME: Duration = Duration::from_secs(90);
@@ -272,7 +272,8 @@ impl App {
                     let reply = api.match_detail(&id).map(Box::new);
                     Event::Detail(id, reply)
                 });
-                // For the player's averages.
+                // For the list beside it, then the player's averages.
+                need!(matches, |api: Api| Event::Matches(api.matches(0, MATCH_PAGE)));
                 need!(dashboard, |api: Api| Event::Dashboard(api.dashboard()));
             }
             Page::Agents => need!(agents, |api: Api| Event::Agents(period, api.agents(period))),
@@ -307,7 +308,7 @@ impl App {
         match self.view.page {
             Page::Overview => keep!(dashboard, progress),
             Page::Matches | Page::Live => keep!(matches),
-            Page::Match(_) => keep!(detail, dashboard),
+            Page::Match(_) => keep!(detail, matches, dashboard),
             Page::Agents => keep!(agents),
             Page::Maps => keep!(maps),
             Page::Progress => keep!(progress, analytics, insights),
@@ -344,6 +345,7 @@ impl App {
                 self.data.progress = Default::default();
                 self.data.analytics = Default::default();
             }
+            Action::ShowWholeClimb(whole) => self.view.whole_climb = whole,
             Action::LoadOlderMatches => {
                 let offset = self.data.matches.data.as_ref().map_or(0, |list| list.items.len());
                 self.data.matches.begin();
@@ -668,28 +670,58 @@ impl App {
         if ui.input(|i| i.key_pressed(Key::F5)) && self.mode != Mode::SignedOut {
             actions.push(Action::Refresh);
         }
+        if matches!(self.view.page, Page::Match(_)) && ui.input(|i| i.key_pressed(Key::Escape)) {
+            actions.push(Action::Go(Page::Matches));
+        }
         chrome::resize_edges(ui);
-        let nav = (self.mode != Mode::SignedOut).then(|| self.view.page.section());
-        chrome::top_bar(ui, &self.logo, nav.as_ref(), self.game_running, &mut actions);
         if self.mode == Mode::SignedOut {
             CentralPanel::default().frame(Frame::new().fill(theme::BG)).show(ui, |ui| {
                 pages::sign_in(ui, &self.logo, self.sign_in, self.notice.as_deref(), &mut actions);
             });
+            chrome::strip(ui, 0.0, 0.0, None, false, |_| {});
         } else {
-            self.banner(ui, &mut actions);
-            CentralPanel::default().frame(Frame::new().fill(theme::BG)).show(ui, |ui| {
-                // A salt per page so each one opens at the top.
-                ScrollArea::vertical().id_salt(format!("{:?}", self.view.page)).auto_shrink(false).show(ui, |ui| {
-                    let side = ((ui.available_width() - 1180.0) / 2.0).max(32.0) as i8;
-                    Frame::new().inner_margin(Margin { left: side, right: side, top: 24, bottom: 40 }).show(ui, |ui| {
-                        ui.multiply_opacity(arrive(ui, &self.view.page, 0.16));
-                        self.content(ui, &mut actions);
-                    });
-                });
-            });
+            CentralPanel::default().frame(Frame::new().fill(theme::BG)).show(ui, |ui| self.pages(ui, &mut actions));
         }
         for action in actions {
             self.act(action);
+        }
+    }
+
+    /// The page, with an open match beside it, under the rail and the strip.
+    fn pages(&mut self, ui: &mut Ui, actions: &mut Vec<Action>) {
+        let full = ui.max_rect();
+        let open = matches!(self.view.page, Page::Match(_));
+        let beside = if open { (full.width() * 0.34).clamp(364.0, 480.0) } else { 0.0 };
+        chrome::rail(ui, &self.logo, &self.view.page.section(), self.game_running, actions);
+
+        let main = full.with_max_x(full.right() - beside);
+        let list = &mut ui.new_child(UiBuilder::new().max_rect(main).id_salt("page"));
+        list.set_clip_rect(main);
+        // A salt per page so each one opens at the top. A match keeps the
+        // place in the list it was opened from.
+        let place = if open { Page::Matches } else { self.view.page.clone() };
+        let scrolled = ScrollArea::vertical().id_salt(format!("{place:?}")).auto_shrink(false).show(list, |ui| {
+            let left = chrome::RAIL + 40.0;
+            let spare = ((main.width() - left - 32.0 - PAGE_WIDTH) / 2.0).max(0.0);
+            let mut page = ui.available_rect_before_wrap();
+            page.min += vec2(left + spare, PAGE_TOP);
+            page.max.x -= 32.0 + spare;
+            ui.scope_builder(UiBuilder::new().max_rect(page), |ui| {
+                ui.multiply_opacity(arrive(ui, &place, 0.16));
+                self.content(ui, actions);
+            });
+            ui.add_space(40.0);
+        });
+        let cover = |offset: f32| (offset / 48.0).clamp(0.0, 1.0);
+        let beside = open.then(|| {
+            let pane = full.with_min_x(main.right());
+            let offset = pages::match_detail(ui, pane, &self.data, &self.view.page, actions);
+            chrome::Beside { width: beside, cover: cover(offset) }
+        });
+        let page = cover(scrolled.state.clamped_offset().y);
+        let closed = chrome::strip(ui, chrome::RAIL, page, beside, self.game_running, |ui| self.banner(ui, actions));
+        if closed {
+            actions.push(Action::Go(Page::Matches));
         }
     }
 
@@ -709,10 +741,9 @@ impl App {
         let play = self.play();
         let (data, view) = (&self.data, &mut self.view);
         match view.page {
-            Page::Overview => pages::overview(ui, data, now, actions),
+            Page::Overview => pages::overview(ui, data, view, now, actions),
             Page::Live => pages::live(ui, data, play, now, actions),
-            Page::Matches => pages::matches(ui, data, view, now, actions),
-            Page::Match(_) => pages::match_detail(ui, data, actions),
+            Page::Matches | Page::Match(_) => pages::matches(ui, data, view, now, actions),
             Page::Agents => pages::agents(ui, data, view, actions),
             Page::Maps => pages::maps(ui, data, view, actions),
             Page::Progress => pages::progress(ui, data, view, now, actions),
@@ -735,7 +766,7 @@ impl App {
         }
     }
 
-    /// One line above the page: sample data first, then a waiting update.
+    /// One line in the strip: sample data first, then a waiting update.
     fn banner(&self, ui: &mut Ui, actions: &mut Vec<Action>) {
         let sample = self.mode == Mode::Sample || self.data.profile.data.as_ref().is_some_and(|p| p.meta.is_demo);
         let update = match &self.update {
@@ -745,26 +776,21 @@ impl App {
         if !sample && update.is_none() {
             return;
         }
-        let frame = Frame::new().fill(PANEL).inner_margin(Margin::symmetric(32, 4)).stroke(Stroke::new(1.0, LINE));
-        Panel::top("banner").show_separator_line(false).frame(frame).show(ui, |ui| {
-            ui.horizontal(|ui| {
-                let (label, button, action) = match update {
-                    Some(release) if !sample => (
-                        format!("Version {} is ready to install.", release.version),
-                        "Update and restart",
-                        Action::InstallUpdate,
-                    ),
-                    _ => {
-                        let (button, action) = leave_sample(self.member.is_some());
-                        ("You're viewing sample data, not your own matches.".to_owned(), button, action)
-                    }
-                };
-                ui.label(text(label, theme::body(13.0), TEXT));
-                if quiet(ui, button).clicked() {
-                    actions.push(action);
-                }
-            });
-        });
+        let (label, button, action) = match update {
+            Some(release) if !sample => (
+                format!("Version {} is ready to install.", release.version),
+                "Update and restart",
+                Action::InstallUpdate,
+            ),
+            _ => {
+                let (button, action) = leave_sample(self.member.is_some());
+                ("You're viewing sample data.".to_owned(), button, action)
+            }
+        };
+        ui.label(text(label, theme::body(13.0), TEXT));
+        if quiet(ui, button).clicked() {
+            actions.push(action);
+        }
     }
 }
 

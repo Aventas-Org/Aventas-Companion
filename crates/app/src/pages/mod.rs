@@ -27,9 +27,25 @@ pub use sign_in::{SignIn, sign_in};
 use aventas_core::model::{Match, MatchResult};
 
 use crate::format;
+use crate::state::Data;
 use crate::table::{Cell, Column, left, right};
 use crate::theme::{LOSS, MUTED, WIN};
-use crate::widgets::result_color;
+use crate::widgets::{Scene, result_color};
+
+/// A recent match to set behind a page that has no picture of its own. `turn`
+/// counts back through the agents played, so pages can be told apart.
+pub(crate) fn last_played(data: &Data, turn: usize) -> Scene<'_> {
+    let listed = data.matches.data.as_ref().map(|list| list.items.as_slice());
+    let games = listed.or_else(|| Some(data.dashboard.data.as_ref()?.recent_matches.as_slice()));
+    let games = games.or_else(|| Some(data.progress.data.as_ref()?.series.as_slice())).unwrap_or_default();
+    let mut found: Vec<&Match> = Vec::new();
+    for game in games {
+        if found.len() <= turn && found.iter().all(|f| f.agent != game.agent) {
+            found.push(game);
+        }
+    }
+    found.last().map_or_else(Scene::default, |g| Scene { map: Some(&g.map), agent: Some(&g.agent) })
+}
 
 pub(crate) const MATCH_COLUMNS: [Column; 8] = [
     left("Match", 3.1),
@@ -55,7 +71,13 @@ pub(crate) fn match_row(game: &Match, now: i64) -> Vec<Cell> {
         result => result_color(result),
     };
     vec![
-        Cell::Game { map: game.map.clone(), agent: game.agent.clone(), result: game.result, mode: game.mode.clone() },
+        Cell::Game {
+            map: game.map.clone(),
+            agent: game.agent.clone(),
+            result: game.result,
+            mode: game.mode.clone(),
+            open: false,
+        },
         Cell::Tinted(format::score(game), score),
         Cell::Number(format!("{}/{}/{}", game.kills, game.deaths, game.assists)),
         Cell::Number(format::ratio(game.kd())),

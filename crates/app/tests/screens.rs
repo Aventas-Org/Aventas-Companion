@@ -12,6 +12,7 @@ use aventas_core::api::{Api, ApiError, Reply, Transport};
 use aventas_core::demo::{Demo, EmptyMember};
 use aventas_core::game::GameEvent;
 use aventas_core::recap::Recap;
+use eframe::egui::UiBuilder;
 use egui_kittest::{Harness, kittest::Queryable};
 
 struct Status(u16);
@@ -21,23 +22,33 @@ impl Transport for Status {
     }
 }
 
+/// `AVENTAS_SCALE=2` takes the pictures at twice the size.
+fn scale() -> f32 {
+    std::env::var("AVENTAS_SCALE").ok().and_then(|s| s.parse().ok()).unwrap_or(1.0)
+}
+
 type Window = Harness<'static, Option<App>>;
 
 fn open(transport: impl Transport + 'static, mode: Mode, size: [f32; 2]) -> Window {
     let api = Api::new(transport);
-    let mut window = Harness::builder().with_size(size).with_max_steps(64).build_ui_state(
-        move |ui, slot: &mut Option<App>| {
-            let app = slot.get_or_insert_with(|| {
-                if let Some(dir) = std::env::var_os("AVENTAS_ART") {
-                    Art::install(ui.ctx(), dir.into());
-                }
-                App::with_api(ui.ctx(), api.clone(), mode)
-            });
-            app.tick(ui.ctx());
-            app.draw(ui);
-        },
-        None,
-    );
+    let mut window =
+        Harness::builder().with_pixels_per_point(scale()).with_size(size).with_max_steps(64).build_ui_state(
+            move |ui, slot: &mut Option<App>| {
+                let app = slot.get_or_insert_with(|| {
+                    if let Some(dir) = std::env::var_os("AVENTAS_ART") {
+                        Art::install(ui.ctx(), dir.into());
+                    }
+                    App::with_api(ui.ctx(), api.clone(), mode)
+                });
+                app.tick(ui.ctx());
+                // The harness leaves a margin that the real window doesn't have.
+                let window = ui.ctx().content_rect();
+                let ui = &mut ui.new_child(UiBuilder::new().max_rect(window));
+                ui.set_clip_rect(window);
+                app.draw(ui);
+            },
+            None,
+        );
     window.run_steps(4);
     window
 }
@@ -76,7 +87,7 @@ fn shoot<T>(window: &mut Harness<'static, T>, name: &str) {
 }
 
 #[test]
-fn the_top_bar_reaches_every_page() {
+fn the_rail_reaches_every_page() {
     let mut window = sample();
     window.get_by_label("Most played agents");
     for (page, label) in Page::NAV {
@@ -100,17 +111,62 @@ fn the_overview_shows_its_side_panel() {
 }
 
 #[test]
-fn a_match_opens_from_the_list_and_returns() {
+fn a_match_opens_beside_the_list() {
     let mut window = sample();
     go(&mut window, Page::Matches);
     window.get_all_by_label_contains("Match Win on Bind as Jett").next().unwrap().click();
     window.run_steps(4);
-    assert!(matches!(app(&mut window).page(), Page::Match(_)));
+    let first = app(&mut window).page().clone();
+    assert!(matches!(first, Page::Match(_)));
     window.get_by_label("Rounds and scoreboard");
+    window.get_by_label_contains("K/D: 1.50, your average is 1.19");
     shoot(&mut window, "match");
-    window.get_by_label("Back to matches").click();
+
+    // The list is still there to pick another from.
+    window.get_all_by_label_contains("Match Loss").next().unwrap().click();
+    window.run_steps(4);
+    let second = app(&mut window).page().clone();
+    assert!(matches!(second, Page::Match(_)) && second != first);
+    window.get_by_label("Close match").click();
     window.run_steps(4);
     assert_eq!(app(&mut window).page(), &Page::Matches);
+
+    go(&mut window, first);
+    window.key_press(eframe::egui::Key::Escape);
+    window.run_steps(4);
+    assert_eq!(app(&mut window).page(), &Page::Matches);
+}
+
+#[test]
+fn progress_charts_the_climb_and_every_match() {
+    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1500.0]);
+    go(&mut window, Page::Progress);
+    window.get_by_label("Rank history from Diamond 1 to Diamond 2");
+    shoot(&mut window, "progress-tall");
+    window.get_by_label("Everything").click();
+    window.run_steps(4);
+    window.get_by_label("Rank history from Silver 1 to Diamond 2");
+    shoot(&mut window, "progress-everything");
+    window.get_by_label_contains("+17 RR on Bind as Jett").click();
+    window.run_steps(4);
+    assert!(matches!(app(&mut window).page(), Page::Match(_)));
+}
+
+#[test]
+fn a_wide_window_keeps_the_page_together() {
+    let mut window = open(Demo::default(), Mode::Sample, [1920.0, 1080.0]);
+    shoot(&mut window, "wide");
+    window.event(eframe::egui::Event::PointerMoved(eframe::egui::pos2(900.0, 700.0)));
+    window.event(eframe::egui::Event::MouseWheel {
+        unit: eframe::egui::MouseWheelUnit::Point,
+        delta: eframe::egui::vec2(0.0, -320.0),
+        phase: eframe::egui::TouchPhase::Move,
+        source: eframe::egui::MouseWheelSource::Wheel,
+        modifiers: Default::default(),
+    });
+    window.run_steps(30);
+    assert!(window.get_by_label("Last matches").rect().top() < 400.0, "the page scrolls");
+    shoot(&mut window, "wide-scrolled");
 }
 
 #[test]
@@ -197,7 +253,7 @@ fn live_follows_the_session_and_never_the_opponents() {
 
 #[test]
 fn the_recap_fits_its_window() {
-    let mut window = Harness::builder().with_size(recap::SIZE).build_ui_state(
+    let mut window = Harness::builder().with_pixels_per_point(scale()).with_size(recap::SIZE).build_ui_state(
         |ui, choice: &mut Option<recap::Choice>| {
             if choice.is_none() {
                 aventas_companion::theme::install(ui.ctx());
@@ -299,4 +355,10 @@ fn fits_the_smallest_window() {
         }
         shoot(&mut window, &format!("small-{}", label.to_lowercase()));
     }
+    let game = Api::new(Demo::default()).matches(0, 1).unwrap().matches.remove(0);
+    go(&mut window, Page::Match(game.id));
+    for node in window.query_all_by_label_contains("") {
+        assert!(node.rect().right() <= 1000.0, "{node:?} runs off the window");
+    }
+    shoot(&mut window, "small-match");
 }

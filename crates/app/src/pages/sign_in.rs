@@ -1,9 +1,9 @@
-use eframe::egui::{Align, CornerRadius, Layout, Rect, Ui, pos2, vec2};
+use eframe::egui::{Align, Color32, CornerRadius, Layout, Rect, Ui, pos2, vec2};
 
 use crate::art;
 use crate::state::Action;
-use crate::theme::{self, GOLD, MUTED, TEXT};
-use crate::widgets::{primary, quiet, secondary, text};
+use crate::theme::{self, NOTICE, SOFT, TEXT};
+use crate::widgets::{display, primary, quiet, secondary, text};
 
 /// Where browser sign-in has got to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -22,8 +22,11 @@ pub fn sign_in(
     actions: &mut Vec<Action>,
 ) {
     let room = ui.max_rect();
+    art::map_splash(ui, room, "Ascent", CornerRadius::ZERO);
+    ui.painter().rect_filled(room, 0, theme::BG.gamma_multiply(0.36));
+    let words = room.with_max_x(room.left() + room.width() * 0.7);
+    art::wash(ui, words, theme::BG.gamma_multiply(0.95), Color32::TRANSPARENT);
     let stage_area = Rect::from_min_max(pos2(room.left() + room.width() * 0.55, room.top()), room.max);
-    art::wash(ui, stage_area, theme::BG, art::agent_tint(ui, "Jett"));
     let figure = Rect::from_min_max(stage_area.min + vec2(0.0, room.height() * 0.07), stage_area.max);
     art::agent_portrait(ui, figure, "Jett", 1.45, CornerRadius::ZERO);
     ui.add_space((ui.available_height() * 0.24).max(24.0));
@@ -32,12 +35,12 @@ pub fn sign_in(
         ui.allocate_ui_with_layout(vec2(460.0, 420.0), Layout::top_down(Align::Min), |ui| {
             ui.add(eframe::egui::Image::new(logo).fit_to_exact_size(vec2(66.0, 44.0)));
             ui.add_space(20.0);
-            ui.label(text("Know how you're really playing", theme::semibold(34.0), TEXT));
+            ui.label(display("Know how you're really playing", 48.0));
             ui.add_space(4.0);
             ui.label(text(
                 "Your VALORANT matches, agents, maps and rank in one window that stays out of the way while you play.",
                 theme::body(16.0),
-                MUTED,
+                SOFT,
             ));
             ui.add_space(20.0);
             match stage {
@@ -69,7 +72,7 @@ pub fn sign_in(
             }
             if let Some(notice) = notice {
                 ui.add_space(12.0);
-                ui.label(text(notice, theme::body(14.0), GOLD));
+                ui.label(text(notice, theme::body(14.0), NOTICE));
             }
         });
     });

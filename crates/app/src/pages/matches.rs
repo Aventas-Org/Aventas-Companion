@@ -3,12 +3,16 @@ use std::collections::BTreeSet;
 use aventas_core::model::{Match, MatchResult};
 use eframe::egui::{ComboBox, Ui};
 
-use super::{MATCH_COLUMNS, match_row};
+use super::{MATCH_COLUMNS, last_played, match_row};
 use crate::format;
 use crate::state::{Action, Data, MatchFilter, Page, View};
-use crate::table;
+use crate::table::{self, Cell, Column, left, right};
 use crate::theme;
-use crate::widgets::{header, message, muted, quiet, remote, secondary, segmented, text};
+use crate::widgets::{Scene, header, message, muted, quiet, remote, secondary, segmented, text};
+
+/// What fits while a match is open beside the list.
+const BESIDE: [Column; 5] =
+    [left("Match", 2.6), right("Score", 0.9), right("K/D/A", 1.1), right("RR", 0.7), right("Played", 1.3)];
 
 fn picker(ui: &mut Ui, id: &str, any: &str, value: &mut Option<String>, options: BTreeSet<&str>) {
     let label = |v: &str| if id == "mode" { format::title_case(v) } else { v.to_owned() };
@@ -25,7 +29,7 @@ fn picker(ui: &mut Ui, id: &str, any: &str, value: &mut Option<String>, options:
 }
 
 fn filters(ui: &mut Ui, filter: &mut MatchFilter, items: &[Match]) {
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         let options = [(None, "All"), (Some(MatchResult::Victory), "Wins"), (Some(MatchResult::Defeat), "Losses")];
         if let Some(result) = segmented(ui, filter.result, &options) {
             filter.result = result;
@@ -41,7 +45,13 @@ fn filters(ui: &mut Ui, filter: &mut MatchFilter, items: &[Match]) {
 }
 
 pub fn matches(ui: &mut Ui, data: &Data, view: &mut View, now: i64, actions: &mut Vec<Action>) {
-    header(ui, "Matches", |_| {});
+    let open = match &view.page {
+        Page::Match(id) => Some(id.clone()),
+        _ => None,
+    };
+    // An open match brings its own picture.
+    let scene = if open.is_some() { Scene::default() } else { last_played(data, 0) };
+    header(ui, "Matches", scene);
     let loading = data.matches.loading;
     remote(ui, &data.matches, actions, |ui, list, actions| {
         if list.items.is_empty() {
@@ -58,8 +68,19 @@ pub fn matches(ui: &mut Ui, data: &Data, view: &mut View, now: i64, actions: &mu
         if shown.is_empty() {
             table::empty_row(ui, "No matches fit these filters.");
         } else {
-            let rows: Vec<_> = shown.iter().map(|m| match_row(m, now)).collect();
-            if let Some(index) = table::show(ui, "matches", &MATCH_COLUMNS, None, &rows, true) {
+            let mut rows: Vec<_> = shown.iter().map(|m| match_row(m, now)).collect();
+            for (row, game) in rows.iter_mut().zip(&shown) {
+                if let Cell::Game { open: marked, .. } = &mut row[0] {
+                    *marked = open.as_ref() == Some(&game.id);
+                }
+                // The open match has the rest beside the list.
+                if open.is_some() {
+                    row.drain(3..6);
+                    row[4] = Cell::Muted(format::title_case(&format::recent(game.played_at, now)));
+                }
+            }
+            let columns = if open.is_some() { &BESIDE[..] } else { &MATCH_COLUMNS[..] };
+            if let Some(index) = table::show(ui, "matches", columns, None, &rows, true) {
                 actions.push(Action::Go(Page::Match(shown[index].id.clone())));
             }
         }

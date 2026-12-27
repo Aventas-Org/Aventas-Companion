@@ -2,16 +2,16 @@ use aventas_core::model::MatchResult;
 use aventas_core::recap::Recap;
 use eframe::egui::{Sense, Ui, vec2};
 
-use super::{MATCH_COLUMNS, match_row};
+use super::last_played;
+use crate::format;
 use crate::state::{Action, Data, Page, Play};
-use crate::theme::{self, EDGE, GOLD, TEXT};
-use crate::widgets::{Figure, figures, header, message, muted, primary, remote, section, text};
-use crate::{format, table};
+use crate::theme::{self, EDGE, TEXT, WIN};
+use crate::widgets::{Figure, figures, header, match_tiles, message, muted, primary, remote, section, text};
 
 /// Riot offers no feed of the match being played, and its rules forbid looking
 /// up opponents beforehand, so this follows the session one result at a time.
 pub fn live(ui: &mut Ui, data: &Data, play: Play, now: i64, actions: &mut Vec<Action>) {
-    header(ui, "Live", |_| {});
+    header(ui, "Live", last_played(data, 1));
     if !play.watching && play.since.is_none() {
         message(
             ui,
@@ -27,7 +27,7 @@ pub fn live(ui: &mut Ui, data: &Data, play: Play, now: i64, actions: &mut Vec<Ac
     }
     ui.horizontal(|ui| {
         let (dot, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
-        ui.painter().circle_filled(dot.center(), 6.0, if play.running { GOLD } else { EDGE });
+        ui.painter().circle_filled(dot.center(), 6.0, if play.running { WIN } else { EDGE });
         let words = if play.running { "VALORANT is open" } else { "VALORANT isn't open" };
         ui.label(text(words, theme::semibold(24.0), TEXT));
     });
@@ -56,9 +56,8 @@ pub fn live(ui: &mut Ui, data: &Data, play: Play, now: i64, actions: &mut Vec<Ac
         );
         ui.add_space(8.0);
         let shown: Vec<_> = list.items.iter().filter(|m| m.played_at >= since).collect();
-        let rows: Vec<_> = shown.iter().map(|m| match_row(m, now)).collect();
-        if let Some(index) = table::show(ui, "live", &MATCH_COLUMNS, None, &rows, true) {
-            actions.push(Action::Go(Page::Match(shown[index].id.clone())));
+        if let Some(game) = match_tiles(ui, &shown, now) {
+            actions.push(Action::Go(Page::Match(game.id.clone())));
         }
     });
     ui.add_space(16.0);
