@@ -695,6 +695,22 @@ fn an_update_never_interrupts_a_game_or_installs_unsigned() {
     shoot(&mut window, "new-version-failed");
 }
 
+#[test]
+fn manual_check_reshows_dismissed_update() {
+    let mut window = open(EmptyMember, Mode::Member, [1240.0, 800.0]);
+    app(&mut window).update_checked(Ok(Some(release("9.0.0"))));
+    window.run_steps(4);
+    window.get_by_label("Later").click();
+    window.run_steps(4);
+    assert!(window.query_by_label("New update").is_none());
+
+    app(&mut window).check_for_update();
+    app(&mut window).update_checked(Ok(Some(release("9.0.0"))));
+    window.run_steps(4);
+    window.get_by_label("New update");
+    window.get_by_label("Update now");
+}
+
 /// The release workflow shows players this version's part of the change log.
 #[test]
 fn this_version_says_what_is_new() {

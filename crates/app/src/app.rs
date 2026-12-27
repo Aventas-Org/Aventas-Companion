@@ -337,7 +337,8 @@ impl App {
         Recap::week(matches, week_start(week - 12 * 3_600_000, 0), week)
     }
 
-    fn check_for_update(&mut self) {
+    pub fn check_for_update(&mut self) {
+        self.update_later = None;
         self.update = Update::Checking;
         self.tasks.run_detached(|| Event::UpdateChecked(update::check()));
     }
