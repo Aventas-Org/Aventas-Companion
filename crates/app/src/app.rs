@@ -555,7 +555,7 @@ impl App {
                 let api = self.api.clone();
                 self.signed_out();
                 // Best effort: the token is already gone from this computer.
-                std::thread::spawn(move || api.logout());
+                self.tasks.run(move || Event::SignedOut(api.logout()));
             }
             Action::SetPublic(public) => {
                 let api = self.api.clone();
@@ -699,6 +699,11 @@ impl App {
                 self.sign_in = SignIn::Idle;
                 self.pending = None;
                 self.notice = Some(error.to_string());
+            }
+            Event::SignedOut(Ok(())) => {}
+            Event::SignedOut(Err(error)) => {
+                self.notice =
+                    Some(format!("Signed out on this computer, but couldn't end the session on the website. {error}"));
             }
             Event::UpdateChecked(reply) => self.update_checked(reply),
             Event::UpdateReady(Ok(installer)) => {

@@ -703,3 +703,16 @@ fn this_version_says_what_is_new() {
     let part = parts.find(|part| part.lines().next() == Some(aventas_core::VERSION)).expect("a part for this version");
     assert!(part.lines().any(|line| line.starts_with("- ")));
 }
+
+#[test]
+fn offline_sign_out_warns_that_the_website_session_was_not_ended() {
+    let mut window = open(Status(0), Mode::Member, [1240.0, 800.0]);
+    go(&mut window, Page::Settings);
+    window.get_by_label("Sign out").click();
+    window.run_steps(4);
+    assert_eq!(app(&mut window).mode(), Mode::SignedOut);
+    assert!(
+        window.query_all_by_label_contains("couldn't end the session on the website").next().is_some(),
+        "offline sign-out should explain that the website session may still be active"
+    );
+}

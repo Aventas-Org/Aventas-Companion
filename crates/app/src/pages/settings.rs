@@ -47,7 +47,7 @@ pub fn settings(
                 actions.push(Action::SignOut);
             }
             if quiet(ui, "Manage account on the website").clicked() {
-                ui.ctx().open_url(eframe::egui::OpenUrl::new_tab(format!("{SITE}/account")));
+                ui.ctx().open_url(eframe::egui::OpenUrl::new_tab(format!("{SITE}/dashboard")));
             }
         });
     }

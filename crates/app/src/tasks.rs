@@ -31,6 +31,7 @@ pub enum Event {
     Player(String, Reply<Box<PublicPlayer>>),
     Visibility(Reply<bool>),
     SignedIn(Reply<String>),
+    SignedOut(Reply<()>),
     UpdateChecked(Result<Option<Release>, UpdateError>),
     UpdateReady(Result<std::path::PathBuf, UpdateError>),
     /// Another launch of the app, possibly carrying an `aventas://` link.
