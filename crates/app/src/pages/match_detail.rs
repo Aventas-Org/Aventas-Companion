@@ -4,11 +4,13 @@ use eframe::egui::{
     Align2, Color32, CornerRadius, Rect, Role, ScrollArea, Sense, Stroke, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
 };
 
+use super::review::match_review;
 use crate::art;
 use crate::format;
+use crate::share::Subject;
 use crate::state::{Action, Data, Page};
 use crate::theme::{self, BG, FIELD, LINE, LOSS, MUTED, SOFT, TEXT, WIN};
-use crate::widgets::{arrive, display, muted, remote, result_color, rr, section, text};
+use crate::widgets::{arrive, display, muted, remote, result_color, rr, secondary, section, text};
 
 const BANNER: f32 = 300.0;
 const PAD: f32 = 24.0;
@@ -30,9 +32,16 @@ pub fn match_detail(ui: &mut Ui, pane: Rect, data: &Data, page: &Page, actions: 
         let mut words = ui.available_rect_before_wrap();
         words = Rect::from_min_max(words.min + vec2(PAD, 0.0), words.max - vec2(PAD, 0.0));
         ui.scope_builder(UiBuilder::new().max_rect(words), |ui| {
-            remote(ui, &data.detail, actions, |ui, detail, _| {
+            remote(ui, &data.detail, actions, |ui, detail, actions| {
                 rounds(ui, &detail.game);
                 figures(ui, &detail.game);
+                ui.add_space(8.0);
+                if secondary(ui, "Share this match").clicked() {
+                    let mut game = detail.game.clone();
+                    game.rr_change = detail.rr_change.or(game.rr_change);
+                    actions.push(Action::Share(Subject::Match(Box::new(game))));
+                }
+                match_review(ui, data, &detail.game, actions);
                 let averages = data.dashboard.data.as_ref().map(|d| &d.statistics).filter(|s| s.games > 0);
                 if let Some(averages) = averages {
                     comparison(ui, &detail.game, averages);

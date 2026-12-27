@@ -6,12 +6,14 @@
 
 use aventas_companion::app::{App, Mode};
 use aventas_companion::art::Art;
-use aventas_companion::recap;
+use aventas_companion::share::{self, Card, Studio, Subject};
 use aventas_companion::state::Page;
+use aventas_companion::{recap, theme};
 use aventas_core::api::{Api, ApiError, Reply, Transport};
 use aventas_core::demo::{Demo, EmptyMember};
 use aventas_core::game::GameEvent;
-use aventas_core::recap::Recap;
+use aventas_core::model::MatchResult;
+use aventas_core::recap::{Recap, Span};
 use eframe::egui::UiBuilder;
 use egui_kittest::{Harness, kittest::Queryable};
 
@@ -253,21 +255,16 @@ fn live_follows_the_session_and_never_the_opponents() {
 
 #[test]
 fn the_recap_fits_its_window() {
-    let mut window = Harness::builder().with_pixels_per_point(scale()).with_size(recap::SIZE).build_ui_state(
-        |ui, choice: &mut Option<recap::Choice>| {
-            if choice.is_none() {
-                aventas_companion::theme::install(ui.ctx());
-                if let Some(dir) = std::env::var_os("AVENTAS_ART")
-                    && ui.ctx().data(|d| d.get_temp::<Art>(eframe::egui::Id::NULL)).is_none()
-                {
-                    Art::install(ui.ctx(), dir.into());
-                }
-            }
-            *choice = recap::draw(ui, &Recap::example()).or(*choice);
-        },
-        None,
-    );
-    window.run_steps(4);
+    let games = Api::new(Demo::default()).matches(0, 200).unwrap().matches;
+    let week = Recap::week(&games, games[12].played_at, games[0].played_at + 1).unwrap();
+    let mut window = recap_window(week);
+    window.get_by_label_contains("Last week: ");
+    window.get_by_label_contains("Best agent ");
+    let button = window.get_by_label("See matches").rect();
+    assert!(button.bottom() <= recap::SIZE[1] - 8.0, "{button:?}");
+    shoot(&mut window, "recap-week");
+
+    let mut window = recap_window(Recap::example());
     window.get_by_label("3 won, 0 lost");
     window.get_by_label("+32 RR");
     let button = window.get_by_label("See matches").rect();
@@ -276,6 +273,25 @@ fn the_recap_fits_its_window() {
     window.get_by_label("See matches").click();
     window.run_steps(2);
     assert_eq!(*window.state(), Some(recap::Choice::Matches));
+}
+
+fn recap_window(shown: Recap) -> Harness<'static, Option<recap::Choice>> {
+    let mut window = Harness::builder().with_pixels_per_point(scale()).with_size(recap::SIZE).build_ui_state(
+        move |ui, choice: &mut Option<recap::Choice>| {
+            if choice.is_none() {
+                aventas_companion::theme::install(ui.ctx());
+                if let Some(dir) = std::env::var_os("AVENTAS_ART")
+                    && ui.ctx().data(|d| d.get_temp::<Art>(eframe::egui::Id::NULL)).is_none()
+                {
+                    Art::install(ui.ctx(), dir.into());
+                }
+            }
+            *choice = recap::draw(ui, &shown).or(*choice);
+        },
+        None,
+    );
+    window.run_steps(4);
+    window
 }
 
 /// The sample transport under a member's session, as after a real game.
@@ -361,4 +377,149 @@ fn fits_the_smallest_window() {
         assert!(node.rect().right() <= 1000.0, "{node:?} runs off the window");
     }
     shoot(&mut window, "small-match");
+}
+
+/// Scrolls the open match, which has its own scroll area, by `points`.
+fn scroll_match(window: &mut Window, points: f32) {
+    let at = window.ctx.content_rect().right_center() - eframe::egui::vec2(120.0, 0.0);
+    window.event(eframe::egui::Event::PointerMoved(at));
+    window.event(eframe::egui::Event::MouseWheel {
+        unit: eframe::egui::MouseWheelUnit::Point,
+        delta: eframe::egui::vec2(0.0, -points),
+        phase: eframe::egui::TouchPhase::Move,
+        source: eframe::egui::MouseWheelSource::Wheel,
+        modifiers: Default::default(),
+    });
+    window.run_steps(30);
+}
+
+fn latest_match() -> Page {
+    Page::Match(Api::new(Demo::default()).matches(0, 1).expect("sample data").matches.remove(0).id)
+}
+
+#[test]
+fn pro_members_see_why_a_match_scored_as_it_did() {
+    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1200.0]);
+    window.get_by_label("Entry Fragger, Heater badge");
+    go(&mut window, latest_match());
+    window.get_by_label("Match review");
+    window.get_by_label("Aventas Score");
+    window.get_by_label_contains("Next game: ");
+    assert!(window.query_by_label("See why with Aventas Pro").is_none());
+    scroll_match(&mut window, 300.0);
+    shoot(&mut window, "review-pro");
+}
+
+/// The sample player's matches on an account without Pro.
+struct Free(Demo);
+impl Transport for Free {
+    fn send(&self, path: &str, body: Option<&serde_json::Value>) -> Result<Reply, ApiError> {
+        if path.ends_with("/pro") { EmptyMember.send(path, body) } else { self.0.send(path, body) }
+    }
+}
+
+#[test]
+fn everyone_sees_the_score_but_not_the_reasons() {
+    let mut window = open(Free(Demo::default()), Mode::Sample, [1240.0, 1200.0]);
+    assert!(window.query_by_label_contains("Heater badge").is_none());
+    go(&mut window, latest_match());
+    window.get_by_label("Aventas Score");
+    window.get_by_label("See why with Aventas Pro");
+    assert!(window.query_by_label_contains("Next game: ").is_none());
+    scroll_match(&mut window, 300.0);
+    shoot(&mut window, "review-free");
+}
+
+#[test]
+fn a_match_can_be_shared() {
+    let mut window = sample();
+    let drawing = std::env::var_os("AVENTAS_SHOTS").is_some();
+    if drawing {
+        let setup = egui_kittest::wgpu::default_wgpu_setup();
+        let graphics = egui_kittest::wgpu::create_render_state(setup, Default::default());
+        app(&mut window).draw_with(graphics, std::env::var_os("AVENTAS_ART").map(Into::into));
+    }
+    go(&mut window, latest_match());
+    window.get_by_label("Share this match").click();
+    window.run_steps(4);
+    if drawing {
+        window.get_by_label("Copy picture");
+        shoot(&mut window, "share");
+    } else {
+        window.get_by_label("The picture couldn't be drawn.");
+    }
+    window.get_by_label("Stop sharing").click();
+    window.run_steps(4);
+    assert!(window.query_by_label("Stop sharing").is_none());
+    assert!(matches!(app(&mut window).page(), Page::Match(_)), "the match stays open");
+}
+
+/// The pictures themselves, which need a graphics adapter.
+#[test]
+fn shared_pictures_are_full_size() {
+    let Some(dir) = std::env::var_os("AVENTAS_SHOTS").map(std::path::PathBuf::from) else { return };
+    let setup = egui_kittest::wgpu::default_wgpu_setup();
+    let graphics = egui_kittest::wgpu::create_render_state(setup, Default::default());
+    let studio = Studio::new(&graphics, std::env::var_os("AVENTAS_ART").map(Into::into));
+    let games = Api::new(Demo::default()).matches(0, 200).unwrap().matches;
+    let loss = games.iter().find(|m| m.result == MatchResult::Defeat).unwrap();
+    let week = Recap::week(&games, games[12].played_at, games[0].played_at + 1).unwrap();
+    for (name, subject) in [
+        ("card-match", Subject::Match(Box::new(games[0].clone()))),
+        ("card-loss", Subject::Match(Box::new(loss.clone()))),
+        ("card-session", Subject::Recap(Box::new(Recap::example()))),
+        ("card-week", Subject::Recap(Box::new(week))),
+    ] {
+        let accent = theme::accent_named("teal").unwrap();
+        let now = aventas_companion::format::now_ms();
+        let title = Some("Entry Fragger".to_owned());
+        let card = Card { player: "Nova#AVNT".into(), title, accent, subject, now };
+        let picture = studio.picture(&card).expect("a picture");
+        assert_eq!(picture.resolution(), [1080, 1350]);
+        std::fs::rename(share::save(&picture, &card, &dir).unwrap(), dir.join(format!("{name}.png"))).unwrap();
+    }
+}
+
+#[test]
+fn a_first_sign_in_leads_to_settings_and_a_goal() {
+    let mut window = open(Demo::default(), Mode::Member, [1000.0, 640.0]);
+    app(&mut window).welcome();
+    window.run_steps(4);
+    window.get_by_label("You're signed in");
+    assert!(window.query_all_by_label("Start with Windows").next().is_some());
+    shoot(&mut window, "welcome");
+    window.get_by_label("Next").click();
+    window.run_steps(4);
+    window.get_by_label("Pick something to aim for");
+    shoot(&mut window, "welcome-goal");
+    window.get_by_label("Set goal").click();
+    window.run_steps(4);
+    window.get_by_label("Open Companion").click();
+    window.run_steps(4);
+    assert_eq!(app(&mut window).page(), &Page::Overview);
+    app(&mut window).welcome();
+    assert_eq!(app(&mut window).page(), &Page::Overview, "the welcome shows once");
+    go(&mut window, Page::Goals);
+    assert!(window.query_all_by_label("Remove").next().is_some(), "the goal was kept");
+
+    // Without matches there is nothing to set a goal from.
+    let mut window = open(EmptyMember, Mode::Member, [1240.0, 800.0]);
+    app(&mut window).welcome();
+    window.run_steps(4);
+    assert!(window.query_by_label("Next").is_none());
+    window.get_by_label("Open Companion").click();
+    window.run_steps(4);
+    assert_eq!(app(&mut window).page(), &Page::Overview);
+}
+
+#[test]
+fn last_week_is_summed_up_once() {
+    let mut window = open(Demo::default(), Mode::Member, [1240.0, 800.0]);
+    let games = Api::new(Demo::default()).matches(0, 200).unwrap().matches;
+    let next_week = aventas_companion::format::week_start(games[0].played_at, 0) + 7 * 86_400_000;
+    let app = app(&mut window);
+    let recap = app.week_from(next_week, &games).expect("a week with matches");
+    assert_eq!(recap.span, Span::Week);
+    assert!(app.week_from(next_week, &games).is_none());
+    assert!(app.week_from(next_week + 7 * 86_400_000, &games).is_none(), "nothing was played that week");
 }

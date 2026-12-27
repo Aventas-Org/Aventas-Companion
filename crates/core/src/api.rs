@@ -8,7 +8,7 @@ use thiserror::Error;
 
 use crate::http::{MAX_JSON_BYTES, api_agent};
 use crate::model::{
-    Agents, Analytics, Dashboard, Insights, Maps, MatchDetail, MatchPage, Period, PlayerSearch, Profile, Progress,
+    Agents, Analytics, Dashboard, Insights, Maps, MatchDetail, MatchPage, Period, PlayerSearch, Pro, Profile, Progress,
     PublicPlayer,
 };
 
@@ -169,6 +169,10 @@ impl Api {
 
     pub fn insights(&self) -> Result<Insights, ApiError> {
         self.get_core("insights")
+    }
+
+    pub fn pro(&self) -> Result<Pro, ApiError> {
+        self.get_core("pro")
     }
 
     pub fn search_players(&self, term: &str) -> Result<PlayerSearch, ApiError> {

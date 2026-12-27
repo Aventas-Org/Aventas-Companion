@@ -9,8 +9,11 @@ mod matches;
 mod overview;
 mod players;
 mod progress;
+mod review;
 mod settings;
+mod share;
 mod sign_in;
+mod welcome;
 
 pub use breakdown::{agents, maps};
 pub use compare::compare;
@@ -22,7 +25,9 @@ pub use overview::overview;
 pub use players::{player, players};
 pub use progress::progress;
 pub use settings::settings;
+pub use share::{Note, Picture, Sharing, sharing};
 pub use sign_in::{SignIn, sign_in};
+pub use welcome::welcome;
 
 use aventas_core::model::{Match, MatchResult};
 

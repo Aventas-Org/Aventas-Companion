@@ -126,7 +126,7 @@ fn suggestion(kind: Kind, value: f64) -> f64 {
     }
 }
 
-fn add(
+pub(super) fn add(
     ui: &mut Ui,
     goals: &[Goal],
     draft: &mut Draft,

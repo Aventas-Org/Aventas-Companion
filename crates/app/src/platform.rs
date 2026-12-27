@@ -109,10 +109,15 @@ impl Inbox {
 #[cfg(windows)]
 mod imp {
     use super::{Event, Path, Poster, TRAY_FLAG};
+    use std::os::windows::ffi::OsStringExt;
+    use std::os::windows::process::CommandExt;
+    use std::path::PathBuf;
     use std::sync::Arc;
     use tray_icon::menu::{Menu, MenuEvent, MenuItem};
     use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
     use windows_sys::Win32::Foundation::RECT;
+    use windows_sys::Win32::System::Com::CoTaskMemFree;
+    use windows_sys::Win32::UI::Shell::{FOLDERID_Pictures, SHGetKnownFolderPath};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         ASFW_ANY, AllowSetForegroundWindow, SPI_GETCLIENTAREAANIMATION, SPI_GETWORKAREA, SystemParametersInfoW,
     };
@@ -139,6 +144,35 @@ mod imp {
         // which is valid for the whole call.
         let read = unsafe { SystemParametersInfoW(SPI_GETWORKAREA, 0, std::ptr::from_mut(&mut area).cast(), 0) };
         (read != 0).then_some([area.right as f32, area.bottom as f32])
+    }
+
+    /// The user's Pictures folder, wherever they or OneDrive moved it.
+    pub fn pictures() -> Option<PathBuf> {
+        let mut path = std::ptr::null_mut();
+        // SAFETY: Windows stores a pointer to a new string through the last
+        // argument, which is valid for the whole call. A null token means the
+        // current user.
+        let found = unsafe { SHGetKnownFolderPath(&FOLDERID_Pictures, 0, std::ptr::null_mut(), &mut path) };
+        let folder = (found == 0 && !path.is_null()).then(|| {
+            // SAFETY: on success the string is null-terminated, so every read
+            // up to the terminator, and the slice before it, is inside it.
+            let wide = unsafe {
+                let length = (0..).take_while(|&i| *path.add(i) != 0).count();
+                std::slice::from_raw_parts(path, length)
+            };
+            std::ffi::OsString::from_wide(wide).into()
+        });
+        // SAFETY: the caller frees the string even on failure, null included,
+        // and nothing borrows it any more.
+        unsafe { CoTaskMemFree(path.cast()) };
+        folder
+    }
+
+    /// Opens the folder holding `file` with it selected.
+    pub fn show_file(file: &Path) {
+        // Explorer reads its own quoting, which `arg` would get wrong. File
+        // names on Windows can't hold a quote.
+        let _ = std::process::Command::new("explorer").raw_arg(format!("/select,\"{}\"", file.display())).spawn();
     }
 
     /// Lets the running copy take focus on behalf of this launch.
@@ -226,6 +260,7 @@ mod imp {
 #[cfg(not(windows))]
 mod imp {
     use super::{Path, Poster};
+    use std::path::PathBuf;
 
     pub fn allow_foreground() {}
     pub fn animations_enabled() -> bool {
@@ -234,6 +269,10 @@ mod imp {
     pub fn corner() -> Option<[f32; 2]> {
         None
     }
+    pub fn pictures() -> Option<PathBuf> {
+        Some(PathBuf::from(std::env::var_os("HOME")?).join("Pictures"))
+    }
+    pub fn show_file(_: &Path) {}
     pub fn register_link_handler() {}
     pub fn set_start_with_windows(_: bool) -> bool {
         true
@@ -251,7 +290,9 @@ mod imp {
 }
 
 use imp::allow_foreground;
-pub use imp::{Tray, animations_enabled, corner, register_link_handler, run_installer, set_start_with_windows};
+pub use imp::{
+    Tray, animations_enabled, corner, pictures, register_link_handler, run_installer, set_start_with_windows, show_file,
+};
 
 #[cfg(test)]
 mod tests {

@@ -42,7 +42,7 @@ fn main() -> eframe::Result {
         "Aventas Companion",
         options,
         Box::new(move |context| {
-            let mut app = App::launch(&context.egui_ctx, inbox);
+            let mut app = App::launch(&context.egui_ctx, context.wgpu_render_state.clone(), inbox);
             if let Some(link) = link {
                 app.accept_link(&link);
             }

@@ -1,0 +1,345 @@
+//! Turns a match, a session or a week into a picture to post elsewhere. The
+//! picture is drawn away from the screen, always at the same size.
+
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError, mpsc};
+use std::time::{Duration, Instant};
+use std::{fs, io};
+
+use aventas_core::model::{Match, MatchResult};
+use aventas_core::recap::{Recap, Span};
+use eframe::egui::{
+    self, Align2, Color32, ColorImage, CornerRadius, Pos2, RawInput, Rect, TextureHandle, TexturesDelta, Ui, Vec2,
+    ViewportId, pos2, vec2,
+};
+use eframe::egui_wgpu::{RenderState, Renderer, RendererOptions, ScreenDescriptor, wgpu};
+
+use crate::art::{self, Art};
+use crate::format;
+use crate::theme::{self, BG, LOSS, SOFT, TEXT, WIN};
+use crate::widgets::{paint_display, result_color, rr};
+
+/// Four by five, the tallest shape Instagram shows whole.
+pub const SIZE: Vec2 = vec2(540.0, 675.0);
+/// Pictures are 1080 by 1350 pixels.
+const DENSITY: f32 = 2.0;
+/// How long to wait for game art before going without it.
+const PATIENCE: Duration = Duration::from_secs(8);
+const PAD: f32 = 36.0;
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Subject {
+    Match(Box<Match>),
+    Recap(Box<Recap>),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Card {
+    pub player: String,
+    /// The title a Pro member picked.
+    pub title: Option<String>,
+    pub accent: Color32,
+    pub subject: Subject,
+    pub now: i64,
+}
+
+impl Card {
+    /// What the saved file is called, without the ending.
+    fn file_name(&self) -> String {
+        let name = match &self.subject {
+            Subject::Match(game) => format!("{} on {} {}", format::result(game.result), game.map, game.id),
+            Subject::Recap(recap) => {
+                let what = if recap.span == Span::Week { "Week" } else { "Session" };
+                format!("{what} {}", format::date(self.now, 0))
+            }
+        };
+        // Names come from the server; keep to what any file system takes.
+        name.chars().filter(|c| c.is_ascii_alphanumeric() || *c == ' ' || *c == '-').take(80).collect()
+    }
+}
+
+struct Words {
+    heading: String,
+    big: String,
+    color: Color32,
+    line: String,
+    figures: [(String, &'static str); 3],
+}
+
+fn tally(recap: &Recap) -> String {
+    format!("{} won, {} lost", recap.count(MatchResult::Victory), recap.count(MatchResult::Defeat))
+}
+
+fn words(card: &Card) -> Words {
+    match &card.subject {
+        Subject::Match(game) => {
+            let (change, _) = rr(game);
+            let last = if game.competitive() && game.rr_change.is_some() {
+                (change.trim_end_matches(" RR").to_owned(), "RR")
+            } else {
+                (format::percent(game.headshot_percent), "Headshots")
+            };
+            Words {
+                heading: format::result(game.result).into(),
+                big: format::score(game),
+                color: if game.result == MatchResult::Other { TEXT } else { result_color(game.result) },
+                line: format!("{} on {}, {}", game.agent, game.map, format::date(game.played_at, card.now)),
+                figures: [
+                    (format!("{}/{}/{}", game.kills, game.deaths, game.assists), "K/D/A"),
+                    (format::int(game.acs), "Combat score"),
+                    last,
+                ],
+            }
+        }
+        Subject::Recap(recap) => {
+            let (big, color) = match recap.rr {
+                Some(rr) => {
+                    let change = format::signed(f64::from(rr), 0, " RR").unwrap_or_else(|| "0 RR".into());
+                    (change, if rr < 0 { LOSS } else { WIN })
+                }
+                None => (tally(recap), TEXT),
+            };
+            let line = recap.best.as_ref().map_or_else(
+                || format!("Last played {} on {}", recap.agent, recap.map),
+                |best| format!("Best agent {}, {} of {} won", best.name, best.won, best.games),
+            );
+            Words {
+                heading: if recap.span == Span::Week { "My week" } else { "My session" }.into(),
+                big,
+                color,
+                line,
+                figures: [
+                    (tally(recap).replace(" won, ", "\u{2013}").replace(" lost", ""), "Won and lost"),
+                    (format::ratio(recap.kd), "K/D"),
+                    (format::int(recap.acs), "Combat score"),
+                ],
+            }
+        }
+    }
+}
+
+/// Fills the whole of `ui` with `card`.
+pub fn draw(ui: &Ui, logo: &TextureHandle, card: &Card) {
+    let all = ui.max_rect();
+    let (map, agent) = match &card.subject {
+        Subject::Match(game) => (&game.map, &game.agent),
+        Subject::Recap(recap) => (&recap.map, recap.best.as_ref().map_or(&recap.agent, |b| &b.name)),
+    };
+    art::map_splash(ui, all, map, CornerRadius::ZERO);
+    ui.painter().rect_filled(all, 0, BG.gamma_multiply(0.3));
+    let figure = Rect::from_min_max(pos2(all.left() + 120.0, all.top() + 56.0), pos2(all.right() + 60.0, all.bottom()));
+    art::agent_portrait(ui, figure, agent, 1.35, CornerRadius::ZERO);
+    art::wash_down(ui, all.with_max_y(all.top() + 130.0), BG.gamma_multiply(0.8), Color32::TRANSPARENT);
+    let lower = all.top() + 260.0;
+    art::wash_down(
+        ui,
+        Rect::from_min_max(pos2(all.left(), lower), pos2(all.right(), lower + 200.0)),
+        Color32::TRANSPARENT,
+        BG.gamma_multiply(0.92),
+    );
+    ui.painter().rect_filled(all.with_min_y(lower + 200.0), 0, BG.gamma_multiply(0.92));
+
+    let painter = ui.painter();
+    let (left, right) = (all.left() + PAD, all.right() - PAD);
+    let mark = Rect::from_min_size(pos2(left, all.top() + PAD), vec2(48.0, 32.0));
+    egui::Image::new(logo).paint_at(ui, mark);
+    let name =
+        painter.text(pos2(right, mark.center().y), Align2::RIGHT_CENTER, &card.player, theme::semibold(20.0), TEXT);
+    if let Some(title) = &card.title {
+        let below = pos2(right, name.bottom() + 2.0);
+        painter.text(below, Align2::RIGHT_TOP, title, theme::medium(15.0), card.accent);
+    }
+
+    let words = words(card);
+    let at = |y: f32| Pos2::new(left, all.top() + y);
+    paint_display(ui, at(376.0), Align2::LEFT_TOP, &words.heading, 30.0, TEXT);
+    // Long tallies shrink rather than run off the edge.
+    let size = if words.big.chars().count() > 9 { 64.0 } else { 96.0 };
+    paint_display(ui, at(512.0), Align2::LEFT_BOTTOM, &words.big, size, words.color);
+    painter.text(at(516.0), Align2::LEFT_TOP, &words.line, theme::medium(18.0), TEXT);
+    let column = (right - left) / 3.0;
+    for (index, (value, label)) in words.figures.iter().enumerate() {
+        let corner = at(558.0) + vec2(column * index as f32, 0.0);
+        let value = paint_display(ui, corner, Align2::LEFT_TOP, value, 28.0, TEXT);
+        painter.text(pos2(corner.x, value.bottom()), Align2::LEFT_TOP, label, theme::body(14.0), SOFT);
+    }
+    let foot = pos2(right, all.bottom() - 18.0);
+    painter.text(foot, Align2::RIGHT_BOTTOM, "aventasgaming.com", theme::medium(14.0), SOFT);
+    painter.rect_filled(all.with_min_y(all.bottom() - 6.0), 0, card.accent);
+}
+
+/// Draws cards with the window's graphics card but out of sight.
+pub struct Studio {
+    state: RenderState,
+    ctx: egui::Context,
+    renderer: Mutex<Renderer>,
+    art: Option<Art>,
+    logo: TextureHandle,
+}
+
+impl Studio {
+    pub fn new(state: &RenderState, art: Option<PathBuf>) -> Self {
+        let ctx = egui::Context::default();
+        theme::install(&ctx);
+        ctx.all_styles_mut(|style| style.animation_time = 0.0);
+        let renderer = Renderer::new(&state.device, FORMAT, RendererOptions::default());
+        Self {
+            logo: theme::logo(&ctx),
+            art: art.map(|dir| Art::install(&ctx, dir)),
+            renderer: Mutex::new(renderer),
+            state: state.clone(),
+            ctx,
+        }
+    }
+
+    /// Takes as long as game art takes to arrive, so call it off the UI thread.
+    pub fn picture(&self, card: &Card) -> Option<ColorImage> {
+        let renderer = &mut *self.renderer.lock().unwrap_or_else(PoisonError::into_inner);
+        let input = || {
+            let mut input = RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)), ..Default::default() };
+            input.viewports.entry(ViewportId::ROOT).or_default().native_pixels_per_point = Some(DENSITY);
+            input
+        };
+        let mut pass = || {
+            let mut output = self.ctx.run_ui(input(), |ui| draw(ui, &self.logo, card));
+            self.keep_textures(renderer, &mut output.textures_delta);
+            output
+        };
+        let started = Instant::now();
+        let mut calm = 0;
+        // Art is found in steps, so one quiet moment isn't the end of it.
+        while calm < 3 && started.elapsed() < PATIENCE {
+            pass();
+            if self.art.as_ref().is_none_or(Art::settled) {
+                calm += 1;
+            } else {
+                calm = 0;
+                std::thread::sleep(Duration::from_millis(30));
+            }
+        }
+        let output = pass();
+        self.render(renderer, output.shapes)
+    }
+
+    fn keep_textures(&self, renderer: &mut Renderer, delta: &mut TexturesDelta) {
+        for (id, images) in delta.set.drain() {
+            for image in images {
+                renderer.update_texture(&self.state.device, &self.state.queue, id, &image);
+            }
+        }
+        for id in delta.free.drain() {
+            renderer.free_texture(&id);
+        }
+    }
+
+    fn render(&self, renderer: &mut Renderer, shapes: Vec<egui::epaint::ClippedShape>) -> Option<ColorImage> {
+        let (device, queue) = (&self.state.device, &self.state.queue);
+        let pixels = SIZE * DENSITY;
+        let (width, height) = (pixels.x as u32, pixels.y as u32);
+        let size = wgpu::Extent3d { width, height, depth_or_array_layers: 1 };
+        let screen = ScreenDescriptor { size_in_pixels: [width, height], pixels_per_point: DENSITY };
+        let shapes = self.ctx.tessellate(shapes, DENSITY);
+        let mut encoder = device.create_command_encoder(&Default::default());
+        let mut commands = renderer.update_buffers(device, queue, &mut encoder, &shapes, &screen);
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("share card"),
+            size,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        let view = texture.create_view(&Default::default());
+        {
+            let pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &view,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        store: wgpu::StoreOp::Store,
+                    },
+                    depth_slice: None,
+                })],
+                ..Default::default()
+            });
+            renderer.render(&mut pass.forget_lifetime(), &shapes, &screen);
+        }
+
+        // Rows of a buffer must start on a fixed step.
+        let row = width * 4;
+        let step = row.next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("share card"),
+            size: u64::from(step) * u64::from(height),
+            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let layout = wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(step), rows_per_image: None };
+        encoder.copy_texture_to_buffer(
+            texture.as_image_copy(),
+            wgpu::TexelCopyBufferInfo { buffer: &buffer, layout },
+            size,
+        );
+        commands.push(encoder.finish());
+        let submission = queue.submit(commands);
+        let (sender, mapped) = mpsc::channel();
+        buffer.slice(..).map_async(wgpu::MapMode::Read, move |result| drop(sender.send(result)));
+        let wait = wgpu::PollType::Wait { submission_index: Some(submission), timeout: Some(PATIENCE) };
+        device.poll(wait).ok()?;
+        mapped.recv_timeout(PATIENCE).ok()?.ok()?;
+        let data = buffer.slice(..).get_mapped_range().ok()?;
+        let rows: Vec<u8> = data.chunks_exact(step as usize).flat_map(|r| &r[..row as usize]).copied().collect();
+        Some(ColorImage::from_rgba_premultiplied([width as usize, height as usize], &rows))
+    }
+}
+
+const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+
+/// Writes `picture` into `dir` under a name that isn't taken yet.
+pub fn save(picture: &ColorImage, card: &Card, dir: &Path) -> io::Result<PathBuf> {
+    fs::create_dir_all(dir)?;
+    let name = card.file_name();
+    let path = (1..1000)
+        .map(|n| dir.join(if n == 1 { format!("{name}.png") } else { format!("{name} ({n}).png") }))
+        .find(|path| !path.exists())
+        .ok_or(io::ErrorKind::AlreadyExists)?;
+    let [width, height] = picture.resolution().map(|side| side as u32);
+    image::save_buffer(&path, picture.as_raw(), width, height, image::ColorType::Rgba8).map_err(io::Error::other)?;
+    Ok(path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn saving_never_replaces_a_picture() {
+        let card = Card {
+            player: "Nova".into(),
+            title: None,
+            accent: TEXT,
+            subject: Subject::Recap(Box::new(Recap::example())),
+            now: 1_800_000_000_000,
+        };
+        let dir = std::env::temp_dir().join(format!("aventas-share-{}", std::process::id()));
+        let picture = ColorImage::filled([4, 5], BG);
+        let first = save(&picture, &card, &dir).unwrap();
+        let second = save(&picture, &card, &dir).unwrap();
+        assert_ne!(first, second);
+        assert_eq!(image::open(&second).unwrap().to_rgba8().dimensions(), (4, 5));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn file_names_hold_nothing_a_server_could_misuse() {
+        let sample = aventas_core::api::Api::new(aventas_core::demo::Demo::default());
+        let mut found = sample.matches(0, 1).unwrap().matches.remove(0);
+        found.id = r"..\..\evil:/".into();
+        let subject = Subject::Match(Box::new(found));
+        let card = Card { player: String::new(), title: None, accent: TEXT, subject, now: 0 };
+        assert_eq!(card.file_name(), "Win on Bind evil");
+    }
+}

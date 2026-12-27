@@ -15,8 +15,16 @@ pub struct Settings {
     pub watch_game: bool,
     /// Show the recap window once a finished session's matches arrive.
     pub recap: bool,
+    /// Show a recap of the week before, once each week.
+    pub weekly_recap: bool,
     pub check_updates: bool,
+    /// Show on Discord that VALORANT is being played.
+    pub discord: bool,
     pub goals: Vec<Goal>,
+    /// The member has been through the first-run welcome.
+    pub welcomed: bool,
+    /// The week, by its first moment, in which the last weekly recap was due.
+    pub week: Option<i64>,
 }
 
 impl Default for Settings {
@@ -26,8 +34,12 @@ impl Default for Settings {
             start_with_windows: false,
             watch_game: true,
             recap: true,
+            weekly_recap: true,
             check_updates: true,
+            discord: true,
             goals: Vec::new(),
+            welcomed: false,
+            week: None,
         }
     }
 }

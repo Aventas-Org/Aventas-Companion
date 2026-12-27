@@ -112,6 +112,7 @@ pub fn player(ui: &mut Ui, data: &Data, actions: &mut Vec<Action>) {
             tag: Some(&who.tagline),
             rank: &who.current_rank,
             peak: &who.peak_rank,
+            pro: None,
             scene: Scene {
                 map: profile.top_maps.first().map(|m| m.name.as_str()),
                 agent: profile.top_agents.first().map(|a| a.name.as_str()),

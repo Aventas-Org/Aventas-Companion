@@ -1,12 +1,14 @@
 use aventas_core::model::{Breakdown, Dashboard, MatchResult};
+use aventas_core::recap::Recap;
 use eframe::egui::{Align, Frame, Layout, Margin, Rect, Sense, Ui, Vec2, vec2};
 
 use super::progress::climb;
+use crate::share::Subject;
 use crate::state::{Action, Data, Page, View};
-use crate::theme::{self, PANEL, SOFT, TEXT};
+use crate::theme::{self, LOSS, PANEL, SOFT, TEXT, WIN};
 use crate::widgets::{
-    Hero, Scene, form_strip, hero, match_tiles, message, meter, muted, panel_part, quiet, remote, secondary, section,
-    text, tiles_across, title,
+    Hero, Scene, display, form_strip, hero, match_tiles, message, meter, muted, panel_part, quiet, remote, secondary,
+    section, text, tiles_across, title,
 };
 use crate::{art, format};
 
@@ -55,6 +57,7 @@ pub fn overview(ui: &mut Ui, data: &Data, view: &View, now: i64, actions: &mut V
             tag: (player.tagline != "\u{2014}").then_some(player.tagline.as_str()),
             rank: &player.current_rank,
             peak: &player.peak_rank,
+            pro: data.pro_look(),
             scene: Scene {
                 map: dashboard.maps.first().map(|m| m.name.as_str()),
                 agent: dashboard.agents.first().map(|a| a.name.as_str()),
@@ -110,18 +113,19 @@ fn body(ui: &mut Ui, data: &Data, view: &View, dashboard: &Dashboard, now: i64, 
             ui.set_width(side);
             Frame::new().fill(PANEL).corner_radius(theme::CARD).inner_margin(Margin::same(18)).show(ui, |ui| {
                 ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
-                glance(ui, dashboard, actions);
+                glance(ui, data, dashboard, now, actions);
             });
         });
     });
 }
 
-fn glance(ui: &mut Ui, dashboard: &Dashboard, actions: &mut Vec<Action>) {
+fn glance(ui: &mut Ui, data: &Data, dashboard: &Dashboard, now: i64, actions: &mut Vec<Action>) {
     let form: Vec<_> = dashboard.recent_matches.iter().take(10).map(|m| m.result).collect();
     let count = |wanted| form.iter().filter(|r| **r == wanted).count();
     let tally = format!("{} won, {} lost", count(MatchResult::Victory), count(MatchResult::Defeat));
     panel_part(ui, true, &format!("Last {}, newest first", form.len()), &tally, |ui| form_strip(ui, &form));
 
+    last_week(ui, data, now, actions);
     panel_part(ui, false, "Most played agents", "Win rate", |ui| {
         top(ui, &dashboard.agents, art::agent_icon, Vec2::splat(28.0));
         if quiet(ui, "All agents").clicked() {
@@ -133,6 +137,26 @@ fn glance(ui: &mut Ui, dashboard: &Dashboard, actions: &mut Vec<Action>) {
         top(ui, &dashboard.maps, strip, vec2(48.0, 28.0));
         if quiet(ui, "All maps").clicked() {
             actions.push(Action::Go(Page::Maps));
+        }
+    });
+}
+
+/// The week before this one, for as long as this one lasts.
+fn last_week(ui: &mut Ui, data: &Data, now: i64, actions: &mut Vec<Action>) {
+    let (start, end) = (format::week_start(now, 1), format::week_start(now, 0));
+    let Some(list) = &data.matches.data else { return };
+    let Some(week) = Recap::week(&list.items, start, end) else { return };
+    let tally = format!("{} won, {} lost", week.count(MatchResult::Victory), week.count(MatchResult::Defeat));
+    panel_part(ui, false, "Last week", &tally, |ui| {
+        if let Some(rr) = week.rr {
+            let change = format::signed(f64::from(rr), 0, " RR").unwrap_or_else(|| "0 RR".into());
+            ui.label(display(change, 28.0).color(if rr < 0 { LOSS } else { WIN }));
+        }
+        if let Some(best) = &week.best {
+            muted(ui, format!("Best agent {}, {} of {} won", best.name, best.won, best.games));
+        }
+        if quiet(ui, "Share last week").clicked() {
+            actions.push(Action::Share(Subject::Recap(Box::new(week.clone()))));
         }
     });
 }

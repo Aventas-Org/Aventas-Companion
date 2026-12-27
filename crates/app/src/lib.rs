@@ -8,6 +8,7 @@ pub mod format;
 pub mod pages;
 pub mod platform;
 pub mod recap;
+pub mod share;
 pub mod state;
 pub mod table;
 pub mod tasks;

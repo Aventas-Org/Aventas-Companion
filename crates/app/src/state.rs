@@ -1,11 +1,15 @@
 //! What the window knows and what the user can ask of it.
 
+use std::path::PathBuf;
+
 use aventas_core::api::ApiError;
 use aventas_core::goals::{Goal, Kind};
 use aventas_core::model::{
-    Agents, Analytics, Dashboard, Insights, Maps, Match, MatchDetail, MatchResult, Period, PlayerSearch, Profile,
-    Progress, PublicPlayer,
+    Agents, Analytics, Dashboard, Insights, Maps, Match, MatchDetail, MatchResult, Period, PlayerSearch, Pro, ProPrefs,
+    Profile, Progress, PublicPlayer,
 };
+
+use crate::share::Subject;
 
 /// A value fetched in the background. Old data stays visible during a refresh.
 pub struct Remote<T> {
@@ -62,6 +66,14 @@ pub struct Data {
     pub insights: Remote<Insights>,
     pub search: Remote<PlayerSearch>,
     pub player: Remote<PublicPlayer>,
+    pub pro: Remote<Pro>,
+}
+
+impl Data {
+    /// What an active Pro member picked for their own profile.
+    pub fn pro_look(&self) -> Option<&ProPrefs> {
+        self.pro.data.as_ref().filter(|pro| pro.active).map(|pro| &pro.prefs)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
@@ -81,6 +93,8 @@ pub enum Page {
     /// The signed-in player beside another.
     Compare(String),
     Settings,
+    /// Shown once, after the first sign-in.
+    Welcome,
 }
 
 impl Page {
@@ -166,6 +180,8 @@ pub struct View {
     pub goal: Draft,
     /// Show the whole climb rather than the last three months of it.
     pub whole_climb: bool,
+    /// The welcome has moved on to setting a goal.
+    pub welcome_goal: bool,
 }
 
 /// Something the user did. Pages push these; `App` carries them out.
@@ -187,6 +203,13 @@ pub enum Action {
     SetGoal(Goal),
     RemoveGoal(Kind),
     ShowExampleRecap,
+    Share(Subject),
+    StopSharing,
+    CopyPicture,
+    SavePicture,
+    ShowFile(PathBuf),
+    ChooseFirstGoal,
+    FinishWelcome,
     SettingsChanged,
     CheckForUpdate,
     InstallUpdate,

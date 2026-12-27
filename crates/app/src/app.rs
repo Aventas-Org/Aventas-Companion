@@ -1,11 +1,13 @@
 //! Ties state, background work and pages together.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use aventas_core::api::{Api, ApiError, Site};
 use aventas_core::auth::PendingSignIn;
 use aventas_core::demo::Demo;
+use aventas_core::discord::Presence;
 use aventas_core::game::{GameEvent, GameWatch, is_running};
 use aventas_core::goals::{Goal, Kind};
 use aventas_core::model::Match;
@@ -13,13 +15,17 @@ use aventas_core::recap::Recap;
 use aventas_core::settings::Settings;
 use aventas_core::update::{self, Release, UpdateError};
 use aventas_core::{SITE, token};
-use eframe::egui::{self, CentralPanel, Frame, Key, ScrollArea, TextureHandle, Ui, UiBuilder, ViewportCommand, vec2};
+use eframe::egui::{
+    self, CentralPanel, Frame, Key, ScrollArea, TextureHandle, TextureOptions, Ui, UiBuilder, ViewportCommand, vec2,
+};
+use eframe::egui_wgpu::RenderState;
 
 use crate::art::Art;
 use crate::chrome;
-use crate::format::now_ms;
-use crate::pages::{self, SignIn};
+use crate::format::{now_ms, week_start};
+use crate::pages::{self, Note, Picture, Sharing, SignIn};
 use crate::platform::{self, Tray};
+use crate::share::{self, Card, Studio};
 use crate::state::{Action, Data, Page, Play, View};
 use crate::tasks::{Event, Poster, Tasks};
 use crate::theme::{self, TEXT};
@@ -37,6 +43,8 @@ const RECAP_RETRY: Duration = Duration::from_secs(180);
 const RECAP_TRIES: u32 = 4;
 /// How often the open Live page looks for matches that have ended.
 const LIVE_REFRESH: Duration = Duration::from_secs(180);
+/// How often to see whether a new week has begun.
+const WEEK_CHECK: Duration = Duration::from_secs(3600);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
@@ -85,15 +93,15 @@ pub struct App {
     live_at: Option<Instant>,
     /// Goals tried out on sample data; never saved.
     sample_goals: Vec<Goal>,
+    /// When to see whether last week can be summed up.
+    week_at: Option<Instant>,
+    presence: Option<Presence>,
+    /// Draws pictures to share. Missing until the first one is wanted.
+    studio: Option<Arc<Studio>>,
+    /// What to draw them with, and where game art is kept.
+    graphics: Option<(RenderState, Option<PathBuf>)>,
+    sharing: Option<Sharing>,
     quitting: bool,
-}
-
-fn load_logo(ctx: &egui::Context) -> TextureHandle {
-    let image = image::load_from_memory(include_bytes!("../assets/monogram.png"))
-        .expect("bundled logo is a valid PNG")
-        .to_rgba8();
-    let size = [image.width() as usize, image.height() as usize];
-    ctx.load_texture("logo", egui::ColorImage::from_rgba_unmultiplied(size, &image), egui::TextureOptions::LINEAR)
 }
 
 fn site() -> String {
@@ -150,7 +158,7 @@ impl App {
             notice: None,
             update: Update::Idle,
             release: None,
-            logo: load_logo(ctx),
+            logo: theme::logo(ctx),
             tray: None,
             game_running: false,
             refresh_at: None,
@@ -159,12 +167,17 @@ impl App {
             played_since: None,
             live_at: None,
             sample_goals: sample_goals(),
+            week_at: None,
+            presence: None,
+            studio: None,
+            graphics: None,
+            sharing: None,
             quitting: false,
         }
     }
 
     /// The real app. `inbox` delivers links from later launches.
-    pub fn launch(ctx: &egui::Context, inbox: Option<platform::Inbox>) -> Self {
+    pub fn launch(ctx: &egui::Context, graphics: Option<RenderState>, inbox: Option<platform::Inbox>) -> Self {
         let session = token::load();
         let mode = if session.is_some() { Mode::Member } else { Mode::SignedOut };
         let mut app = Self::with_api(ctx, Api::new(Site::new(site(), session)), mode);
@@ -173,6 +186,9 @@ impl App {
         if let Some(path) = &app.settings_path {
             app.settings = Settings::load(path);
         }
+        app.graphics = graphics.map(|state| (state, aventas_core::art::default_dir()));
+        app.presence = Presence::start();
+        app.welcome();
         if let Some(dir) = aventas_core::art::default_dir() {
             Art::install(ctx, dir);
         }
@@ -196,6 +212,18 @@ impl App {
         self.act(Action::Go(page));
     }
 
+    /// Lets pictures be drawn on `graphics`, with game art kept in `art`.
+    pub fn draw_with(&mut self, graphics: RenderState, art: Option<PathBuf>) {
+        self.graphics = Some((graphics, art));
+    }
+
+    /// Greets a member who hasn't been through the welcome yet.
+    pub fn welcome(&mut self) {
+        if self.mode == Mode::Member && !self.settings.welcomed {
+            self.view.page = Page::Welcome;
+        }
+    }
+
     pub fn page(&self) -> &Page {
         &self.view.page
     }
@@ -214,6 +242,7 @@ impl App {
         self.pending = None;
         self.member = None;
         self.notice = None;
+        self.sharing = None;
     }
 
     fn signed_out(&mut self) {
@@ -232,6 +261,74 @@ impl App {
         {
             self.notice = Some("Windows didn't let Companion save that goal.".into());
         }
+    }
+
+    fn save_settings(&self) -> bool {
+        self.settings_path.as_ref().is_none_or(|path| self.settings.save(path).is_ok())
+    }
+
+    fn share(&mut self, subject: share::Subject) {
+        let Some(profile) = &self.data.profile.data else { return };
+        let who = &profile.player;
+        let card = Card {
+            player: format!("{}#{}", who.riot_id, who.tagline),
+            title: self.data.pro_look().and_then(|look| look.title.clone()),
+            accent: theme::accent(self.tasks.context()),
+            subject,
+            now: now_ms(),
+        };
+        if self.studio.is_none()
+            && let Some((graphics, art)) = &self.graphics
+        {
+            self.studio = Some(Arc::new(Studio::new(graphics, art.clone())));
+        }
+        let picture = if let Some(studio) = self.studio.clone() {
+            let card = card.clone();
+            self.tasks.run(move || {
+                let picture = studio.picture(&card);
+                Event::Picture(Box::new(card), picture)
+            });
+            Picture::Drawing
+        } else {
+            Picture::Failed
+        };
+        self.sharing = Some(Sharing { card, picture, note: None });
+    }
+
+    /// The week that has just ended, once, unless a game is on screen.
+    fn look_back(&mut self, ctx: &egui::Context) {
+        if self.mode != Mode::Member || !self.settings.weekly_recap || self.game_running {
+            return;
+        }
+        let now = Instant::now();
+        if self.week_at.is_none_or(|due| due <= now) {
+            self.week_at = Some(now + WEEK_CHECK);
+            let week = week_start(now_ms(), 0);
+            match self.settings.week {
+                Some(shown) if shown >= week => {}
+                Some(_) => {
+                    let api = self.api.clone();
+                    self.tasks.run(move || Event::Week(week, api.matches(0, MATCH_PAGE)));
+                }
+                // Someone who just installed the app wants to see the app.
+                None => {
+                    self.settings.week = Some(week);
+                    self.save_settings();
+                }
+            }
+        }
+        ctx.request_repaint_after(WEEK_CHECK);
+    }
+
+    /// Last week's recap, once per week: `week` is the first moment of this one.
+    pub fn week_from(&mut self, week: i64, matches: &[Match]) -> Option<Recap> {
+        if self.settings.week.is_some_and(|shown| shown >= week) {
+            return None;
+        }
+        self.settings.week = Some(week);
+        self.save_settings();
+        // The middle of Sunday, whatever the clocks did that week.
+        Recap::week(matches, week_start(week - 12 * 3_600_000, 0), week)
     }
 
     fn check_for_update(&mut self) {
@@ -256,13 +353,16 @@ impl App {
             };
         }
         need!(profile, |api: Api| Event::Profile(api.profile()));
+        need!(pro, |api: Api| Event::Pro(api.pro()));
         match self.view.page.clone() {
             Page::Overview => {
                 need!(dashboard, |api: Api| Event::Dashboard(api.dashboard()));
                 // For rank over time.
                 need!(progress, |api: Api| Event::Progress(period, api.progress(period)));
+                // For last week.
+                need!(matches, |api: Api| Event::Matches(api.matches(0, MATCH_PAGE)));
             }
-            Page::Goals => {
+            Page::Goals | Page::Welcome => {
                 need!(matches, |api: Api| Event::Matches(api.matches(0, MATCH_PAGE)));
                 need!(dashboard, |api: Api| Event::Dashboard(api.dashboard()));
             }
@@ -304,15 +404,15 @@ impl App {
             ($($slot:ident),*) => {{ $( self.data.$slot.data = old.$slot.data.take(); )* }};
         }
         self.load_page();
-        keep!(profile);
+        keep!(profile, pro);
         match self.view.page {
-            Page::Overview => keep!(dashboard, progress),
+            Page::Overview => keep!(dashboard, progress, matches),
             Page::Matches | Page::Live => keep!(matches),
             Page::Match(_) => keep!(detail, matches, dashboard),
             Page::Agents => keep!(agents),
             Page::Maps => keep!(maps),
             Page::Progress => keep!(progress, analytics, insights),
-            Page::Goals => keep!(matches, dashboard),
+            Page::Goals | Page::Welcome => keep!(matches, dashboard),
             Page::Player(_) => keep!(player),
             Page::Compare(_) => keep!(player, dashboard),
             Page::Players => self.act(Action::Search),
@@ -422,10 +522,36 @@ impl App {
             }
             Action::ShowExampleRecap => platform::show_recap(None),
             Action::SettingsChanged => {
-                let saved = self.settings_path.as_ref().is_none_or(|path| self.settings.save(path).is_ok());
+                let saved = self.save_settings();
                 let startup =
                     self.settings_path.is_none() || platform::set_start_with_windows(self.settings.start_with_windows);
                 self.notice = (!saved || !startup).then(|| "Windows didn't let Companion save that setting.".into());
+            }
+            Action::Share(subject) => self.share(subject),
+            Action::StopSharing => self.sharing = None,
+            Action::CopyPicture => {
+                if let Some(Sharing { picture: Picture::Ready(_, picture), note, .. }) = &mut self.sharing {
+                    self.tasks.context().copy_image((**picture).clone());
+                    *note = Some(Note::Copied);
+                }
+            }
+            Action::SavePicture => {
+                if let Some(Sharing { picture: Picture::Ready(_, picture), card, note }) = &mut self.sharing {
+                    *note = None;
+                    let (picture, card) = (picture.clone(), card.clone());
+                    self.tasks.run(move || {
+                        let folder = platform::pictures().map(|dir| dir.join("Aventas Companion"));
+                        Event::PictureSaved(folder.and_then(|dir| share::save(&picture, &card, &dir).ok()))
+                    });
+                }
+            }
+            Action::ShowFile(path) => platform::show_file(&path),
+            Action::ChooseFirstGoal => self.view.welcome_goal = true,
+            Action::FinishWelcome => {
+                self.settings.welcomed = true;
+                self.save_settings();
+                self.view.welcome_goal = false;
+                self.act(Action::Go(Page::Overview));
             }
             Action::CheckForUpdate => self.check_for_update(),
             Action::InstallUpdate => {
@@ -476,6 +602,7 @@ impl App {
             Event::Progress(period, reply) if period == self.view.period => store!(progress, reply),
             Event::Analytics(period, reply) if period == self.view.period => store!(analytics, reply),
             Event::Insights(reply) => store!(insights, reply),
+            Event::Pro(reply) => store!(pro, reply),
             Event::Search(term, reply) if term == self.view.search.trim() => store!(search, reply),
             Event::Player(handle, reply)
                 if [Page::Player(handle.clone()), Page::Compare(handle.clone())].contains(&self.view.page) =>
@@ -506,8 +633,11 @@ impl App {
             Event::SignedIn(Ok(session)) => {
                 let kept = token::save(&session);
                 self.switch_identity(Mode::Member, Api::new(Site::new(site(), Some(session))));
+                self.welcome();
                 if !kept && cfg!(windows) {
-                    self.view.page = Page::Settings;
+                    if self.view.page != Page::Welcome {
+                        self.view.page = Page::Settings;
+                    }
                     self.notice =
                         Some("Windows couldn't store your sign-in, so you'll need to sign in again next time.".into());
                 }
@@ -547,6 +677,31 @@ impl App {
                 } else if self.recap_tries < RECAP_TRIES && !self.game_running {
                     self.refresh_at = Some(Instant::now() + RECAP_RETRY);
                     ctx.request_repaint_after(RECAP_RETRY);
+                }
+            }
+            Event::Week(week, reply) => {
+                if self.expired(reply.as_ref().err()) {
+                    return;
+                }
+                // Without an answer, the next check asks again.
+                if let Ok(page) = reply
+                    && !self.game_running
+                    && let Some(recap) = self.week_from(week, &page.matches)
+                {
+                    platform::show_recap(Some(&recap));
+                }
+            }
+            Event::Picture(card, picture) => {
+                if let Some(sharing) = self.sharing.as_mut().filter(|sharing| sharing.card == *card) {
+                    sharing.picture = picture.map_or(Picture::Failed, |picture| {
+                        let texture = ctx.load_texture("share", picture.clone(), TextureOptions::LINEAR);
+                        Picture::Ready(texture, Arc::new(picture))
+                    });
+                }
+            }
+            Event::PictureSaved(path) => {
+                if let Some(sharing) = &mut self.sharing {
+                    sharing.note = Some(path.map_or(Note::NotSaved, Note::Saved));
                 }
             }
             Event::OpenMatches => {
@@ -631,6 +786,11 @@ impl App {
         while let Some(event) = self.tasks.next() {
             self.handle(ctx, event);
         }
+        self.look_back(ctx);
+        let show = self.game_running && self.settings.discord && self.settings.watch_game && self.mode == Mode::Member;
+        if let Some(presence) = &mut self.presence {
+            presence.set(self.played_since.filter(|_| show));
+        }
         let following = self.view.page == Page::Live && self.game_running && self.mode == Mode::Member;
         if following && !self.data.matches.loading {
             let now = Instant::now();
@@ -666,11 +826,16 @@ impl App {
 
     pub fn draw(&mut self, ui: &mut Ui) {
         self.load_page();
+        let picked = self.data.pro_look().and_then(|look| theme::accent_named(look.accent.as_deref()?));
+        theme::set_accent(ui.ctx(), picked.unwrap_or(TEXT));
         let mut actions = Vec::new();
         if ui.input(|i| i.key_pressed(Key::F5)) && self.mode != Mode::SignedOut {
             actions.push(Action::Refresh);
         }
-        if matches!(self.view.page, Page::Match(_)) && ui.input(|i| i.key_pressed(Key::Escape)) {
+        if matches!(self.view.page, Page::Match(_))
+            && self.sharing.is_none()
+            && ui.input(|i| i.key_pressed(Key::Escape))
+        {
             actions.push(Action::Go(Page::Matches));
         }
         chrome::resize_edges(ui);
@@ -679,8 +844,17 @@ impl App {
                 pages::sign_in(ui, &self.logo, self.sign_in, self.notice.as_deref(), &mut actions);
             });
             chrome::strip(ui, 0.0, 0.0, None, false, |_| {});
+        } else if self.view.page == Page::Welcome {
+            CentralPanel::default().frame(Frame::new().fill(theme::BG)).show(ui, |ui| {
+                let notice = self.notice.as_deref();
+                pages::welcome(ui, &self.data, &mut self.settings, &mut self.view, notice, now_ms(), &mut actions);
+            });
+            chrome::strip(ui, 0.0, 0.0, None, false, |_| {});
         } else {
             CentralPanel::default().frame(Frame::new().fill(theme::BG)).show(ui, |ui| self.pages(ui, &mut actions));
+        }
+        if let Some(sharing) = &self.sharing {
+            pages::sharing(ui, sharing, &mut actions);
         }
         for action in actions {
             self.act(action);
@@ -751,6 +925,8 @@ impl App {
             Page::Compare(_) => pages::compare(ui, data, actions),
             Page::Players => pages::players(ui, data, view, actions),
             Page::Player(_) => pages::player(ui, data, actions),
+            // Drawn on its own, without the rail.
+            Page::Welcome => {}
             Page::Settings => {
                 let sample_exit = (self.mode == Mode::Sample).then(|| leave_sample(self.member.is_some()));
                 pages::settings(
