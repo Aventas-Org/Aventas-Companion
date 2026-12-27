@@ -8,17 +8,23 @@ use crate::state::{Action, Data};
 use crate::theme::{self, MUTED, NOTICE, TEXT};
 use crate::widgets::{Scene, header, muted, primary, quiet, secondary, section, switch, text};
 
+/// What the page has to say about how things are going.
+pub struct Notes<'a> {
+    pub discord: Option<&'a str>,
+    pub problem: Option<&'a str>,
+}
+
 pub fn settings(
     ui: &mut Ui,
     data: &Data,
     sample_exit: Option<(&str, Action)>,
     settings: &mut Settings,
     update: &Update,
-    notice: Option<&str>,
+    notes: Notes<'_>,
     actions: &mut Vec<Action>,
 ) {
     header(ui, "Settings", Scene::default());
-    if let Some(notice) = notice {
+    if let Some(notice) = notes.problem {
         ui.label(text(notice, theme::body(14.0), NOTICE));
     }
 
@@ -71,6 +77,12 @@ pub fn settings(
     changed |= play(ui, settings);
     changed |= weekly(ui, settings);
     changed |= discord(ui, settings);
+    if let Some(status) = notes.discord {
+        muted(ui, status);
+        ui.add_space(8.0);
+        // The connection changes on its own while this is being read.
+        ui.ctx().request_repaint_after(std::time::Duration::from_secs(1));
+    }
     if quiet(ui, "Show an example recap").clicked() {
         actions.push(Action::ShowExampleRecap);
     }

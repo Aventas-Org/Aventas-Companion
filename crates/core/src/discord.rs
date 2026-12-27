@@ -2,8 +2,10 @@
 //! Discord offers to programs on the same computer. Nothing goes over the
 //! internet from here, and nothing about the player's stats is included.
 
+use std::fs::File;
 use std::io::{self, Read, Write};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
 
@@ -13,6 +15,9 @@ use serde_json::{Value, json};
 /// public.
 const APPLICATION: &str = "1586764947965214974";
 
+/// What Discord calls its connections, before their number.
+const PIPE: &str = "discord-ipc";
+
 const HANDSHAKE: u32 = 0;
 const FRAME: u32 = 1;
 const CLOSE: u32 = 2;
@@ -20,6 +25,22 @@ const CLOSE: u32 = 2;
 const MAX_REPLY: u32 = 64 * 1024;
 /// Discord may start, or restart, while the game is running.
 const RENEW: Duration = Duration::from_secs(30);
+/// Another program can hold Discord's connection and never answer.
+const ANSWER: Duration = Duration::from_secs(5);
+
+/// How the last attempt to reach Discord went.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum Link {
+    /// Nothing to show, so Discord hasn't been asked.
+    #[default]
+    Idle,
+    Connecting,
+    /// No Discord on this computer answered.
+    Missing,
+    /// Discord answered, and this is why it said no.
+    Refused(String),
+    Shown,
+}
 
 pub fn available() -> bool {
     cfg!(windows)
@@ -47,8 +68,13 @@ fn receive(pipe: &mut impl Read) -> io::Result<()> {
     }
     let mut body = vec![0; length as usize];
     pipe.read_exact(&mut body)?;
-    let refused = serde_json::from_slice::<Value>(&body).is_ok_and(|reply| reply["evt"] == "ERROR");
-    if kind == CLOSE || refused { Err(io::ErrorKind::ConnectionRefused.into()) } else { Ok(()) }
+    let reply: Value = serde_json::from_slice(&body).unwrap_or_default();
+    if kind != CLOSE && reply["evt"] != "ERROR" {
+        return Ok(());
+    }
+    let why = if kind == CLOSE { &reply } else { &reply["data"] };
+    let message = why["message"].as_str().unwrap_or("no reason given");
+    Err(io::Error::new(io::ErrorKind::ConnectionRefused, format!("{message} ({})", why["code"])))
 }
 
 fn greet(pipe: &mut (impl Read + Write), application: &str) -> io::Result<()> {
@@ -69,21 +95,43 @@ fn show(pipe: &mut (impl Read + Write), since: i64) -> io::Result<()> {
     receive(pipe)
 }
 
+/// Each running Discord, such as the beta beside the normal one, takes the
+/// next number after `name`.
 #[cfg(windows)]
-fn connect() -> Option<std::fs::File> {
-    // Each running Discord, such as the beta beside the normal one, takes the
-    // next number.
-    (0..10).find_map(|n| {
-        std::fs::OpenOptions::new().read(true).write(true).open(format!(r"\\.\pipe\discord-ipc-{n}")).ok()
-    })
+fn open(name: &str) -> impl Iterator<Item = File> {
+    (0..10).filter_map(move |n| File::options().read(true).write(true).open(format!(r"\\.\pipe\{name}-{n}")).ok())
 }
 
 #[cfg(not(windows))]
-fn connect() -> Option<std::fs::File> {
-    None
+fn open(_: &str) -> impl Iterator<Item = File> {
+    std::iter::empty()
 }
 
-fn run(wanted: &Receiver<Option<i64>>, application: &str) {
+/// Greets on a thread of its own, since reading from a pipe has no time limit.
+fn greet_in_time(mut pipe: File, application: &'static str) -> io::Result<File> {
+    let (done, answer) = channel();
+    thread::spawn(move || done.send(greet(&mut pipe, application).map(|()| pipe)));
+    answer.recv_timeout(ANSWER).unwrap_or_else(|_| Err(io::ErrorKind::TimedOut.into()))
+}
+
+/// The first Discord that accepts the application.
+fn connect(name: &str, application: &'static str) -> Result<File, Link> {
+    let mut failure = Link::Missing;
+    for pipe in open(name) {
+        match greet_in_time(pipe, application) {
+            Ok(pipe) => return Ok(pipe),
+            Err(error) => failure = failed(&error).unwrap_or(failure),
+        }
+    }
+    Err(failure)
+}
+
+fn failed(error: &io::Error) -> Option<Link> {
+    (error.kind() == io::ErrorKind::ConnectionRefused).then(|| Link::Refused(error.to_string()))
+}
+
+fn run(wanted: &Receiver<Option<i64>>, link: &Mutex<Link>, name: &str, application: &'static str) {
+    let report = |now| *link.lock().unwrap_or_else(PoisonError::into_inner) = now;
     let mut since = None;
     let mut pipe = None;
     loop {
@@ -96,14 +144,28 @@ fn run(wanted: &Receiver<Option<i64>>, application: &str) {
         let Some(start) = since else {
             // Discord clears the status when the connection closes.
             pipe = None;
+            report(Link::Idle);
             continue;
         };
-        if pipe.is_none() {
-            pipe = connect().and_then(|mut fresh| greet(&mut fresh, application).ok().map(|()| fresh));
-        }
-        if pipe.as_mut().is_some_and(|pipe| show(pipe, start).is_err()) {
+        // A pipe left from before may belong to a Discord that has since closed.
+        if let Some(open) = pipe.as_mut() {
+            if show(open, start).is_ok() {
+                report(Link::Shown);
+                continue;
+            }
             pipe = None;
         }
+        report(Link::Connecting);
+        report(match connect(name, application) {
+            Ok(mut fresh) => match show(&mut fresh, start) {
+                Ok(()) => {
+                    pipe = Some(fresh);
+                    Link::Shown
+                }
+                Err(error) => failed(&error).unwrap_or(Link::Missing),
+            },
+            Err(link) => link,
+        });
     }
 }
 
@@ -111,6 +173,7 @@ fn run(wanted: &Receiver<Option<i64>>, application: &str) {
 pub struct Presence {
     wanted: Sender<Option<i64>>,
     shown: Option<i64>,
+    link: Arc<Mutex<Link>>,
 }
 
 impl Presence {
@@ -119,9 +182,19 @@ impl Presence {
         if !available() {
             return None;
         }
+        Some(Self::over(PIPE, APPLICATION))
+    }
+
+    fn over(name: &'static str, application: &'static str) -> Self {
         let (wanted, changes) = channel();
-        thread::spawn(move || run(&changes, APPLICATION));
-        Some(Self { wanted, shown: None })
+        let link = Arc::new(Mutex::new(Link::Idle));
+        let reports = link.clone();
+        thread::spawn(move || run(&changes, &reports, name, application));
+        Self { wanted, shown: None, link }
+    }
+
+    pub fn link(&self) -> Link {
+        self.link.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
     /// When the current game was noticed, or `None` to show nothing.
@@ -184,10 +257,63 @@ mod tests {
 
     #[test]
     fn refusals_and_nonsense_are_errors() {
-        assert!(greet(&mut Fake::new(CLOSE, &json!({ "code": 4000 })), "1").is_err());
-        assert!(show(&mut Fake::new(FRAME, &json!({ "evt": "ERROR" })), 0).is_err());
+        let closed = json!({ "code": 4000, "message": "Invalid Client ID" });
+        let error = greet(&mut Fake::new(CLOSE, &closed), "1").unwrap_err();
+        assert_eq!(failed(&error), Some(Link::Refused("Invalid Client ID (4000)".into())));
+        let refused = json!({ "evt": "ERROR", "data": { "code": 4002, "message": "Bad activity" } });
+        let error = show(&mut Fake::new(FRAME, &refused), 0).unwrap_err();
+        assert_eq!(failed(&error), Some(Link::Refused("Bad activity (4002)".into())));
         let mut huge = Fake::new(FRAME, &json!({}));
         huge.replies.get_mut()[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
         assert!(receive(&mut huge).is_err());
+    }
+
+    /// Real Windows pipes, with a program that hangs up holding the first one.
+    #[cfg(windows)]
+    #[test]
+    fn finds_discord_past_another_program() {
+        use std::os::windows::io::FromRawHandle;
+        use windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE;
+        use windows_sys::Win32::Storage::FileSystem::PIPE_ACCESS_DUPLEX;
+        use windows_sys::Win32::System::Pipes::{ConnectNamedPipe, CreateNamedPipeW};
+
+        fn listen(name: &str) -> File {
+            let name: Vec<u16> = format!(r"\\.\pipe\{name}").encode_utf16().chain([0]).collect();
+            // SAFETY: `name` ends in a zero and outlives the call.
+            let handle =
+                unsafe { CreateNamedPipeW(name.as_ptr(), PIPE_ACCESS_DUPLEX, 0, 1, 4096, 4096, 0, std::ptr::null()) };
+            assert_ne!(handle, INVALID_HANDLE_VALUE);
+            // SAFETY: the handle was just made and nothing else owns it.
+            unsafe { File::from_raw_handle(handle) }
+        }
+        fn accept(pipe: &File) {
+            use std::os::windows::io::AsRawHandle;
+            // SAFETY: `pipe` keeps the handle open. Failing means the app got there first.
+            unsafe { ConnectNamedPipe(pipe.as_raw_handle(), std::ptr::null_mut()) };
+        }
+        fn read(pipe: &mut File) -> Value {
+            let mut header = [0; 8];
+            pipe.read_exact(&mut header).unwrap();
+            let mut body = vec![0; u32::from_le_bytes(header[4..].try_into().unwrap()) as usize];
+            pipe.read_exact(&mut body).unwrap();
+            serde_json::from_slice(&body).unwrap()
+        }
+
+        let (other, mut discord) = (listen("aventas-test-0"), listen("aventas-test-1"));
+        thread::spawn(move || accept(&other));
+        let mut presence = Presence::over("aventas-test", "123");
+        presence.set(Some(1_800_000_000_000));
+        accept(&discord);
+        assert_eq!(read(&mut discord)["client_id"], "123");
+        send(&mut discord, FRAME, &json!({ "evt": "READY" })).unwrap();
+        assert_eq!(read(&mut discord)["args"]["activity"]["details"], "Playing VALORANT");
+        send(&mut discord, FRAME, &json!({ "evt": null })).unwrap();
+        for _ in 0..100 {
+            if presence.link() == Link::Shown {
+                return;
+            }
+            thread::sleep(Duration::from_millis(50));
+        }
+        panic!("still {:?}", presence.link());
     }
 }

@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use aventas_core::api::{Api, ApiError, Site};
 use aventas_core::auth::PendingSignIn;
 use aventas_core::demo::Demo;
-use aventas_core::discord::Presence;
+use aventas_core::discord::{Link, Presence};
 use aventas_core::game::{GameEvent, GameWatch, is_running};
 use aventas_core::goals::{Goal, Kind};
 use aventas_core::model::Match;
@@ -131,6 +131,19 @@ fn watch_game(poster: Poster) {
             std::thread::sleep(GAME_POLL);
         }
     });
+}
+
+/// What the player should know, or do, about their Discord status.
+pub fn discord_words(playing: bool, link: &Link) -> String {
+    match link {
+        _ if !playing => "VALORANT isn't open, so Discord shows nothing.".into(),
+        Link::Idle | Link::Connecting => "Connecting to Discord\u{2026}".into(),
+        Link::Missing => "Can't reach Discord. Open the Discord desktop app; Companion tries again every 30 seconds.".into(),
+        Link::Refused(why) => format!("Discord said no: {why}."),
+        Link::Shown => {
+            "Discord has your status. If your profile doesn't show it, turn on activity sharing in Discord's settings, under Activity Privacy.".into()
+        }
+    }
 }
 
 fn sample_goals() -> Vec<Goal> {
@@ -779,6 +792,12 @@ impl App {
         self.played_since.filter(|_| wanted)
     }
 
+    /// What Settings says about the Discord status, where there is one.
+    fn discord_status(&self) -> Option<String> {
+        let link = self.presence.as_ref()?.link();
+        (self.settings.discord && self.settings.watch_game).then(|| discord_words(self.game_running, &link))
+    }
+
     /// Schedules the refresh and recap for a session that began at `start`.
     pub fn session_ended(&mut self, start: i64) {
         self.session_start = Some(start);
@@ -977,6 +996,7 @@ impl App {
             // Drawn on its own, without the rail.
             Page::Welcome => {}
             Page::Settings => {
+                let discord = self.discord_status();
                 let sample_exit = (self.mode == Mode::Sample).then(|| leave_sample(self.member.is_some()));
                 pages::settings(
                     ui,
@@ -984,7 +1004,7 @@ impl App {
                     sample_exit,
                     &mut self.settings,
                     &self.update,
-                    self.notice.as_deref(),
+                    pages::Notes { discord: discord.as_deref(), problem: self.notice.as_deref() },
                     actions,
                 );
             }

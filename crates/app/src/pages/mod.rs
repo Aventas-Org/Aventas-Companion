@@ -29,7 +29,7 @@ pub use matches::matches;
 pub use overview::overview;
 pub use players::{player, players};
 pub use progress::progress;
-pub use settings::settings;
+pub use settings::{Notes, settings};
 pub use share::{Note, Picture, Sharing, sharing};
 pub use sign_in::{SignIn, sign_in};
 pub use update::new_version;

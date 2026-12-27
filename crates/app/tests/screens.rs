@@ -715,3 +715,13 @@ fn discord_needs_no_account() {
         assert!(app(&mut window).shown_on_discord().is_none());
     }
 }
+
+#[test]
+fn settings_explain_a_missing_discord_status() {
+    use aventas_companion::app::discord_words;
+    use aventas_core::discord::Link;
+    assert!(discord_words(false, &Link::Shown).contains("isn't open"));
+    assert!(discord_words(true, &Link::Missing).contains("Open the Discord desktop app"));
+    assert!(discord_words(true, &Link::Refused("Invalid Client ID (4000)".into())).contains("Invalid Client ID"));
+    assert!(discord_words(true, &Link::Shown).contains("Activity Privacy"));
+}

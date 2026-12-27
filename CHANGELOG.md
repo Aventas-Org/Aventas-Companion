@@ -2,6 +2,11 @@
 
 Players see the list for a new version before they update, so write it for them.
 
+## 0.2.1
+
+- Your Discord status also works when another program is using Discord's first connection.
+- Settings says whether your Discord status is showing, and what to do if it isn't.
+
 ## 0.2.0
 
 - A match now opens on a full page with all its stats.
