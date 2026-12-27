@@ -11,7 +11,7 @@ use eframe::egui::{
 use crate::art;
 use crate::format;
 use crate::state::{Action, Remote};
-use crate::theme::{self, BG, EDGE, GOLD, LINE, LOSS, MUTED, PANEL, RED, RED_HOVER, TEXT, WIN};
+use crate::theme::{self, BG, EDGE, GOLD, GOLD_HOVER, LINE, LOSS, MUTED, PANEL, TEXT, WIN};
 
 pub fn text(value: impl Into<String>, font: FontId, color: Color32) -> RichText {
     RichText::new(value).font(font).color(color)
@@ -42,12 +42,12 @@ pub fn primary(ui: &mut Ui, label: &str) -> Response {
     ui.scope(|ui| {
         let widgets = &mut ui.visuals_mut().widgets;
         for (state, fill) in
-            [(&mut widgets.inactive, RED), (&mut widgets.hovered, RED_HOVER), (&mut widgets.active, RED_HOVER)]
+            [(&mut widgets.inactive, GOLD), (&mut widgets.hovered, GOLD_HOVER), (&mut widgets.active, GOLD_HOVER)]
         {
             state.weak_bg_fill = fill;
             state.bg_stroke = Stroke::NONE;
         }
-        let response = ui.add(Button::new(text(label, theme::medium(14.0), Color32::WHITE)));
+        let response = ui.add(Button::new(text(label, theme::semibold(14.0), BG)));
         focus_ring(ui, &response);
         response
     })
@@ -95,12 +95,12 @@ pub fn switch(ui: &mut Ui, value: &mut bool, label: &str, detail: &str) -> bool 
         ui.painter().rect(
             track,
             round,
-            if on { RED } else { PANEL },
-            Stroke::new(1.0, if on { RED } else { EDGE }),
+            if on { GOLD } else { PANEL },
+            Stroke::new(1.0, if on { GOLD } else { EDGE }),
             StrokeKind::Inside,
         );
         let x = egui::lerp((track.left() + 11.0)..=(track.right() - 11.0), t);
-        ui.painter().circle_filled(pos2(x, track.center().y), 7.0, if on { Color32::WHITE } else { MUTED });
+        ui.painter().circle_filled(pos2(x, track.center().y), 7.0, if on { BG } else { MUTED });
         focus_ring(ui, &response);
     });
     ui.add_space(12.0);
@@ -161,13 +161,11 @@ impl Figure {
     }
 }
 
-/// Headline numbers in one ruled strip.
+/// Headline numbers in one strip.
 pub fn figures(ui: &mut Ui, items: &[Figure]) {
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 72.0), Sense::hover());
     let width = rect.width() / items.len() as f32;
     let painter = ui.painter();
-    painter.hline(rect.x_range(), rect.top(), Stroke::new(1.0, LINE));
-    painter.hline(rect.x_range(), rect.bottom(), Stroke::new(1.0, LINE));
     for (index, item) in items.iter().enumerate() {
         let left = rect.left() + width * index as f32;
         let x = if index == 0 { left } else { left + 20.0 };
@@ -178,7 +176,7 @@ pub fn figures(ui: &mut Ui, items: &[Figure]) {
         let value =
             painter.text(pos2(x, rect.bottom() - 11.0), Align2::LEFT_BOTTOM, &item.value, theme::number(24.0), TEXT);
         if let Some((change, better)) = &item.change {
-            let color = if *better { GOLD } else { MUTED };
+            let color = if *better { WIN } else { LOSS };
             painter.text(
                 pos2(value.right() + 8.0, value.bottom() - 4.0),
                 Align2::LEFT_BOTTOM,
@@ -231,50 +229,117 @@ pub fn arrive(ui: &Ui, id: impl std::hash::Hash + std::fmt::Debug, seconds: f32)
     1.0 - (1.0 - t).powi(3)
 }
 
-pub const RANK_CARD: f32 = 176.0;
+pub const HERO: f32 = 234.0;
 
-/// The rank panel: emblem and progress, over the player's main agent.
-pub fn rank_card(ui: &mut Ui, current: &RankRef, peak: &RankRef, main_agent: Option<&str>) {
-    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), RANK_CARD), Sense::hover());
-    let corners = CornerRadius::same(8);
-    ui.painter().rect_filled(rect, corners, PANEL);
-    if let Some(agent) = main_agent {
-        let tint = art::agent_tint(ui, agent);
-        // The wash is square, so it stops short of the rounded corners.
-        let edge = rect.with_min_x(rect.right() - 8.0);
-        art::wash(ui, Rect::from_min_max(pos2(rect.center().x, rect.top()), edge.left_bottom()), PANEL, tint);
-        let right = CornerRadius { nw: 0, sw: 0, ..corners };
-        ui.painter().rect_filled(edge, right, tint);
-        let figure = Rect::from_min_max(pos2(rect.right() - 164.0, rect.top() + 8.0), rect.max);
-        art::agent_portrait(ui, figure, agent, 2.1, right);
-        // Long rank names reach this far.
-        art::wash(ui, figure.with_max_x(figure.left() + 48.0), PANEL, Color32::TRANSPARENT);
-    }
-    let emblem = Rect::from_min_size(rect.min + vec2(20.0, 22.0), Vec2::splat(56.0));
-    let shown = art::rank_emblem(ui, emblem, current);
-    let left = if shown { emblem.right() + 12.0 } else { rect.left() + 20.0 };
-    let words = Rect::from_min_max(pos2(left, emblem.top() + 2.0), pos2(rect.right() - 20.0, emblem.bottom()));
-    let words = &mut ui.new_child(UiBuilder::new().max_rect(words));
-    words.spacing_mut().item_spacing.y = 2.0;
-    muted(words, "Current rank");
-    words.label(text(rank::label(current), theme::semibold(24.0), TEXT));
-    let progress = Rect::from_min_max(pos2(rect.left() + 20.0, emblem.bottom() + 16.0), rect.max - vec2(180.0, 12.0));
-    let progress = &mut ui.new_child(UiBuilder::new().max_rect(progress));
-    progress.spacing_mut().item_spacing.y = 2.0;
-    rank_progress(progress, current, peak);
+pub struct Hero<'a> {
+    pub name: &'a str,
+    pub tag: Option<&'a str>,
+    pub detail: String,
+    pub rank: &'a RankRef,
+    pub peak: &'a RankRef,
+    /// The scene: a map, with an agent in front of it.
+    pub map: Option<&'a str>,
+    pub agent: Option<&'a str>,
 }
 
-fn rank_progress(ui: &mut Ui, current: &RankRef, peak: &RankRef) {
-    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width().min(200.0), 6.0), Sense::hover());
+/// Opens a player's page: who they are and where they stand, across the full
+/// width of the window. `controls` go under the name.
+pub fn hero(ui: &mut Ui, hero: &Hero, controls: impl FnOnce(&mut Ui)) {
+    let window = ui.clip_rect();
+    let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), HERO), Sense::hover());
+    // Past the page margins on every side but the bottom.
+    let scene = Rect::from_min_max(pos2(window.left(), area.top() - 60.0), pos2(window.right(), area.bottom()));
+    if let Some(map) = hero.map {
+        art::map_splash(ui, scene, map, CornerRadius::ZERO);
+        ui.painter().rect_filled(scene, CornerRadius::ZERO, BG.gamma_multiply(0.45));
+        art::wash(ui, scene.with_max_x(scene.center().x), BG.gamma_multiply(0.85), Color32::TRANSPARENT);
+        art::wash(ui, scene.with_min_x(area.right() - 380.0), Color32::TRANSPARENT, BG.gamma_multiply(0.8));
+    }
+    if let Some(agent) = hero.agent {
+        let right = area.right() - 215.0;
+        let figure = Rect::from_min_max(pos2(right - 300.0, area.top() - 14.0), pos2(right, scene.bottom()));
+        art::agent_portrait(ui, figure, agent, 1.75, CornerRadius::ZERO);
+    }
+    art::wash_down(ui, scene.with_min_y(scene.bottom() - 120.0), Color32::TRANSPARENT, BG);
+
+    let left = Rect::from_min_max(area.min + vec2(0.0, 40.0), pos2(area.right() - 400.0, area.bottom()));
+    let who = &mut ui.new_child(UiBuilder::new().max_rect(left));
+    who.spacing_mut().item_spacing.y = 6.0;
+    who.horizontal(|ui| {
+        ui.label(text(hero.name, theme::semibold(44.0), TEXT));
+        if let Some(tag) = hero.tag {
+            ui.label(text(format!("#{tag}"), theme::body(24.0), MUTED));
+        }
+    });
+    who.label(text(&hero.detail, theme::body(14.0), TEXT));
+    who.add_space(12.0);
+    who.horizontal(controls);
+
+    standing(ui, area, hero);
+}
+
+/// Rank at the right of the hero, with RR as the biggest thing on the page.
+fn standing(ui: &Ui, area: Rect, hero: &Hero) {
     let painter = ui.painter();
-    let grown = arrive(ui, "rank", 0.6);
-    painter.rect_filled(rect, CornerRadius::same(3), LINE);
-    let mut filled = rect;
-    filled.set_width(rect.width() * (current.rr as f32 / 100.0).clamp(0.0, 1.0) * grown);
-    painter.rect_filled(filled, CornerRadius::same(3), WIN);
-    ui.add_space(2.0);
-    ui.label(text(format!("{} RR", current.rr), theme::number(14.0), TEXT));
-    muted(ui, format!("Peak {}", rank::label(peak)));
+    let right = area.right();
+    let label = rank::label(hero.rank);
+    let name = painter.text(pos2(right, area.top() + 30.0), Align2::RIGHT_CENTER, &label, theme::semibold(20.0), TEXT);
+    art::rank_emblem(
+        ui,
+        Rect::from_center_size(pos2(name.left() - 26.0, name.center().y), Vec2::splat(36.0)),
+        hero.rank,
+    );
+    let unit = painter.text(pos2(right, area.top() + 138.0), Align2::RIGHT_BOTTOM, "RR", theme::semibold(24.0), TEXT);
+    painter.text(
+        pos2(unit.left() - 6.0, area.top() + 156.0),
+        Align2::RIGHT_BOTTOM,
+        hero.rank.rr,
+        theme::semibold(104.0),
+        TEXT,
+    );
+
+    let bar = Rect::from_min_max(pos2(right - 190.0, area.top() + 162.0), pos2(right, area.top() + 168.0));
+    let filled = bar.width() * (hero.rank.rr as f32 / 100.0).clamp(0.0, 1.0) * arrive(ui, "rank", 0.6);
+    painter.rect_filled(bar, CornerRadius::same(3), EDGE);
+    painter.rect_filled(bar.with_max_x(bar.left() + filled), CornerRadius::same(3), GOLD);
+    let next = rank::next(hero.rank).map(|(name, rr)| format!("{rr} RR to {name}"));
+    let peak = format!("Peak {}", rank::label(hero.peak));
+    let mut y = bar.bottom() + 10.0;
+    for line in next.iter().chain([&peak]) {
+        y = painter.text(pos2(right, y), Align2::RIGHT_TOP, line, theme::body(14.0), TEXT).bottom() + 4.0;
+    }
+    let spoken = format!("{label}, {} RR. {peak}", hero.rank.rr);
+    ui.interact(
+        Rect::from_min_max(pos2(right - 190.0, area.top()), pos2(right, y)),
+        ui.scope_id().with("rank"),
+        Sense::hover(),
+    )
+    .widget_info(|| WidgetInfo::labeled(Role::Label, true, &spoken));
+}
+
+/// A titled part of a side panel, with a rule above all but the first.
+pub fn panel_part(ui: &mut Ui, first: bool, name: &str, note: &str, add: impl FnOnce(&mut Ui)) {
+    if !first {
+        ui.add_space(14.0);
+        let line = ui.max_rect().expand2(vec2(18.0, 0.0)).x_range();
+        ui.painter().hline(line, ui.cursor().top(), Stroke::new(1.0, LINE));
+        ui.add_space(14.0);
+    }
+    ui.horizontal(|ui| {
+        ui.label(text(name, theme::medium(14.0), TEXT));
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            ui.label(text(note, theme::number(13.0), MUTED));
+        });
+    });
+    add(ui);
+}
+
+/// A share of the available width, from 0 to 100.
+pub fn meter(ui: &mut Ui, width: f32, percent: f64, color: Color32) {
+    let (rect, _) = ui.allocate_exact_size(vec2(width, 6.0), Sense::hover());
+    let filled = rect.width() * (percent as f32 / 100.0).clamp(0.0, 1.0);
+    ui.painter().rect_filled(rect, CornerRadius::same(3), LINE);
+    ui.painter().rect_filled(rect.with_max_x(rect.left() + filled), CornerRadius::same(3), color);
 }
 
 pub fn result_color(result: MatchResult) -> Color32 {

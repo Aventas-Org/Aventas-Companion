@@ -7,13 +7,14 @@ use eframe::egui::{
     vec2,
 };
 
-use aventas_core::model::RankRef;
+use aventas_core::model::{MatchResult, RankRef};
 use aventas_core::rank;
 
 use crate::art;
+use crate::format;
 use crate::state::Sort;
-use crate::theme::{self, HOVER, LINE, MUTED, TEXT};
-use crate::widgets::focus_ring;
+use crate::theme::{self, HOVER, LINE, MUTED, PANEL, TEXT};
+use crate::widgets::{focus_ring, result_color};
 
 pub struct Column {
     pub title: &'static str,
@@ -44,6 +45,15 @@ pub enum Cell {
     /// The map's picture across the whole cell, with its name on top.
     MapCard(String),
     Rank(RankRef),
+    /// A figure that is good or bad news.
+    Tinted(String, Color32),
+    /// What was played and how it went. Turns its row into a card.
+    Game {
+        map: String,
+        agent: String,
+        result: MatchResult,
+        mode: String,
+    },
 }
 
 impl Cell {
@@ -53,12 +63,17 @@ impl Cell {
             Self::Agent(s) | Self::AgentCard(s) | Self::Map(s) | Self::MapCard(s) => s.clone(),
             Self::Marked(s, _) => (*s).to_owned(),
             Self::Rank(r) => rank::label(r),
+            Self::Tinted(s, _) => s.clone(),
+            Self::Game { map, agent, result, mode } => {
+                format!("{} on {map} as {agent}, {}", format::result(*result), format::title_case(mode))
+            }
         }
     }
 
     fn height(&self) -> f32 {
         match self {
             Self::MapCard(_) => 64.0,
+            Self::Game { .. } => 58.0,
             Self::AgentCard(_) => 56.0,
             Self::Agent(_) | Self::Map(_) | Self::Rank(_) => 42.0,
             _ => 36.0,
@@ -126,12 +141,15 @@ impl Cell {
             Self::Name(_) | Self::Agent(_) | Self::Map(_) => (theme::medium(14.0), TEXT),
             Self::AgentCard(_) => (theme::semibold(15.0), TEXT),
             Self::MapCard(_) => (theme::semibold(17.0), TEXT),
+            Self::Tinted(_, color) => (theme::number(14.0), *color),
+            Self::Game { .. } => (theme::semibold(15.0), TEXT),
             Self::Number(_) => (theme::number(14.0), TEXT),
         }
     }
 }
 
 const PAD: f32 = 8.0;
+const CARD_GAP: f32 = 6.0;
 
 fn cells(rect: Rect, columns: &[Column]) -> Vec<Rect> {
     let total: f32 = columns.iter().map(|c| c.weight).sum();
@@ -153,6 +171,27 @@ fn paint(ui: &Ui, cell: Rect, value: &str, font: FontId, color: Color32, right: 
     let galley = ui.painter().layout_job(job);
     let x = if right { cell.right() - galley.size().x } else { cell.left() };
     ui.painter().galley(pos2(x, cell.center().y - galley.size().y / 2.0), galley, color);
+}
+
+/// Map picture fading into the card, agent, map name, then the result in words.
+fn game(ui: &Ui, cell: Rect, map: &str, agent: &str, result: MatchResult, mode: &str, hovered: bool) {
+    let ground = if hovered { HOVER } else { PANEL };
+    let card = cell.expand2(vec2(PAD, 0.0));
+    let strip = card.with_max_x(card.left() + card.width().min(260.0));
+    if art::map_strip(ui, strip, map, CornerRadius { ne: 0, se: 0, ..theme::RADIUS }) {
+        let clear = ground.gamma_multiply(0.45);
+        art::wash(ui, strip.with_min_x(strip.left() + 6.0), clear, ground);
+    }
+    // The bar repeats what the words say, for scanning down the list.
+    let bar = Rect::from_min_size(card.min + vec2(0.0, 10.0), vec2(4.0, card.height() - 20.0));
+    ui.painter().rect_filled(bar, CornerRadius { nw: 0, sw: 0, ne: 2, se: 2 }, result_color(result));
+    let icon = Rect::from_center_size(pos2(card.left() + 36.0, card.center().y), Vec2::splat(38.0));
+    art::agent_icon(ui, icon, agent);
+    let words = Rect::from_min_max(pos2(icon.right() + 12.0, card.top()), card.max);
+    let middle = card.center().y;
+    paint(ui, words.with_max_y(middle + 2.0).translate(vec2(0.0, 3.0)), map, theme::semibold(15.0), TEXT, false);
+    let line = format!("{}, {}", format::result(result), format::title_case(mode));
+    paint(ui, words.with_min_y(middle - 1.0).translate(vec2(0.0, -2.0)), &line, theme::body(12.0), TEXT, false);
 }
 
 /// Draws the table and returns the index of a clicked row. With `sort`, column
@@ -229,15 +268,28 @@ pub fn show(
                     columns.iter().zip(row).map(|(c, v)| format!("{} {}", c.title, v.content())).collect();
                 WidgetInfo::labeled(kind, true, words.join(", "))
             });
-            if clickable && response.hovered() {
-                ui.painter().rect_filled(rect, CornerRadius::same(4), HOVER);
+            let card = row.iter().any(|cell| matches!(cell, Cell::Game { .. }));
+            let hovered = clickable && response.hovered();
+            if card || hovered {
+                let shape = if card { rect.with_max_y(rect.bottom() - CARD_GAP) } else { rect };
+                ui.painter().rect_filled(shape, theme::RADIUS, if hovered { HOVER } else { PANEL });
             }
-            for ((column, cell), value) in columns.iter().zip(cells(rect, columns)).zip(row) {
+            for ((column, cell), value) in columns
+                .iter()
+                .zip(cells(if card { rect.with_max_y(rect.bottom() - CARD_GAP) } else { rect }, columns))
+                .zip(row)
+            {
+                if let Cell::Game { map, agent, result, mode } = value {
+                    game(ui, cell, map, agent, *result, mode, clickable && response.hovered());
+                    continue;
+                }
                 let (font, color) = value.style();
                 let area = value.picture(ui, cell, clickable && response.hovered());
                 paint(ui, area, &value.content(), font, color, column.right);
             }
-            ui.painter().hline(rect.x_range(), rect.bottom(), Stroke::new(1.0, LINE.gamma_multiply(0.6)));
+            if !card {
+                ui.painter().hline(rect.x_range(), rect.bottom(), Stroke::new(1.0, LINE.gamma_multiply(0.6)));
+            }
             focus_ring(ui, &response);
             if clickable {
                 if response.clicked() {

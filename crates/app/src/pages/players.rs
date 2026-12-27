@@ -1,13 +1,12 @@
 use aventas_core::model::Breakdown;
-use eframe::egui::{Align, CornerRadius, Key, Layout, Rect, TextEdit, Ui, pos2, vec2};
+use eframe::egui::{CornerRadius, Key, Rect, TextEdit, Ui, UiBuilder, pos2, vec2};
 
 use crate::art;
 use crate::format;
 use crate::state::{Action, Data, Page, View};
 use crate::table::{self, Cell, left, right};
-use crate::theme::{self, MUTED, TEXT};
 use crate::widgets::{
-    RANK_CARD, form_strip, header, message, muted, primary, quiet, rank_card, remote, section, statistics_strip, text,
+    Hero, form_strip, header, hero, message, muted, primary, quiet, remote, section, statistics_strip, title,
 };
 
 /// The API's own limits for a search term.
@@ -76,20 +75,23 @@ pub fn players(ui: &mut Ui, data: &Data, view: &mut View, actions: &mut Vec<Acti
 }
 
 pub fn player(ui: &mut Ui, data: &Data, actions: &mut Vec<Action>) {
-    if quiet(ui, "Back to search").clicked() {
-        actions.push(Action::Go(Page::Players));
+    // The hero runs to the top of the page, so the link waits to go over it.
+    let opens_with_hero = data.player.data.as_ref().is_some_and(|p| p.player.statistics.is_some());
+    let corner = Rect::from_min_size(ui.cursor().min - vec2(0.0, 12.0), vec2(200.0, 32.0));
+    let back = |ui: &mut Ui, actions: &mut Vec<Action>| {
+        if quiet(ui, "Back to search").clicked() {
+            actions.push(Action::Go(Page::Players));
+        }
+    };
+    if !opens_with_hero {
+        back(ui, actions);
+        ui.add_space(8.0);
     }
-    ui.add_space(8.0);
     remote(ui, &data.player, actions, |ui, found, _| {
         let profile = &found.player;
         let who = &profile.summary;
-        ui.horizontal(|ui| {
-            ui.label(text(&who.riot_id, theme::semibold(26.0), TEXT));
-            ui.label(text(format!("#{}", who.tagline), theme::body(20.0), MUTED));
-        });
-        muted(ui, format!("{} region, level {}", who.region, who.account_level));
-        ui.add_space(12.0);
         let Some(statistics) = &profile.statistics else {
+            title(ui, format!("{}#{}", who.riot_id, who.tagline));
             message(
                 ui,
                 "No matches yet",
@@ -98,18 +100,16 @@ pub fn player(ui: &mut Ui, data: &Data, actions: &mut Vec<Action>) {
             );
             return;
         };
-        ui.horizontal_top(|ui| {
-            ui.allocate_ui_with_layout(vec2(400.0, RANK_CARD), Layout::top_down(Align::Min), |ui| {
-                let main = profile.top_agents.first().map(|a| a.name.as_str());
-                rank_card(ui, &who.current_rank, &who.peak_rank, main);
-            });
-            ui.add_space(20.0);
-            ui.vertical(|ui| {
-                muted(ui, "Latest results, newest first");
-                form_strip(ui, &profile.recent_form);
-            });
-        });
-        ui.add_space(12.0);
+        let opening = Hero {
+            name: &who.riot_id,
+            tag: Some(&who.tagline),
+            detail: format!("{} region, level {}", who.region, who.account_level),
+            rank: &who.current_rank,
+            peak: &who.peak_rank,
+            map: profile.top_maps.first().map(|m| m.name.as_str()),
+            agent: profile.top_agents.first().map(|a| a.name.as_str()),
+        };
+        hero(ui, &opening, |ui| form_strip(ui, &profile.recent_form));
         statistics_strip(ui, statistics, false);
         muted(ui, format!("Across {} competitive matches.", statistics.games));
         ui.spacing_mut().item_spacing.x = 32.0;
@@ -120,6 +120,9 @@ pub fn player(ui: &mut Ui, data: &Data, actions: &mut Vec<Action>) {
             top(&mut columns[1], "top-maps", "Map", Cell::Map, &profile.top_maps);
         });
     });
+    if opens_with_hero {
+        back(&mut ui.new_child(UiBuilder::new().max_rect(corner)), actions);
+    }
 }
 
 fn top(ui: &mut Ui, id: &str, name: &'static str, picture: fn(String) -> Cell, rows: &[Breakdown]) {

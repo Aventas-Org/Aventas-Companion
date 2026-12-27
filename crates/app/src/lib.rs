@@ -3,6 +3,7 @@
 pub mod app;
 pub mod art;
 pub mod charts;
+pub mod chrome;
 pub mod format;
 pub mod pages;
 pub mod platform;

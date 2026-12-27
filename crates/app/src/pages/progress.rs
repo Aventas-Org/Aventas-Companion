@@ -4,6 +4,7 @@ use eframe::egui::Ui;
 use super::overview::insights;
 use crate::state::{Action, Data, Page, View};
 use crate::table::{self, Cell, left, right};
+use crate::theme::{LOSS, WIN};
 use crate::widgets::{header, message, muted, period_picker, remote, section};
 use crate::{charts, format};
 
@@ -57,7 +58,10 @@ fn comparison(ui: &mut Ui, progress: &Progress) {
                 Cell::Name((*name).into()),
                 Cell::Number(show(b)),
                 Cell::Number(show(a)),
-                Cell::Number(format::signed(a - b, *decimals, unit).unwrap_or_else(|| "No change".into())),
+                match format::signed(a - b, *decimals, unit) {
+                    Some(change) => Cell::Tinted(change, if a > b { WIN } else { LOSS }),
+                    None => Cell::Muted("No change".into()),
+                },
             ]
         })
         .collect();

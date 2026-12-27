@@ -84,11 +84,23 @@ fn sidebar_reaches_every_page() {
     }
 }
 
+/// Everything on the overview, including what usually needs scrolling.
+#[test]
+fn the_overview_shows_its_side_panel() {
+    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1300.0]);
+    window.get_by_label("Rank over time");
+    window.get_by_label("What stands out");
+    shoot(&mut window, "overview-tall");
+    window.get_by_label("See progress").click();
+    window.run_steps(4);
+    assert_eq!(app(&mut window).page(), &Page::Progress);
+}
+
 #[test]
 fn a_match_opens_from_the_list_and_returns() {
     let mut window = sample();
     go(&mut window, Page::Matches);
-    window.get_all_by_label_contains("Result Win, Score 13\u{2013}8, Map Bind").next().unwrap().click();
+    window.get_all_by_label_contains("Match Win on Bind as Jett").next().unwrap().click();
     window.run_steps(4);
     assert!(matches!(app(&mut window).page(), Page::Match(_)));
     window.get_by_label("Rounds and scoreboard");
@@ -104,11 +116,11 @@ fn losses_filter_hides_wins() {
     go(&mut window, Page::Matches);
     window.get_by_label("Losses").click();
     window.run_steps(4);
-    assert!(window.query_all_by_label_contains("Result Win").next().is_none());
-    assert!(window.query_all_by_label_contains("Result Loss").next().is_some());
+    assert!(window.query_all_by_label_contains("Match Win").next().is_none());
+    assert!(window.query_all_by_label_contains("Match Loss").next().is_some());
     window.get_by_label("Clear filters").click();
     window.run_steps(4);
-    assert!(window.query_all_by_label_contains("Result Win").next().is_some());
+    assert!(window.query_all_by_label_contains("Match Win").next().is_some());
 }
 
 #[test]
@@ -125,6 +137,9 @@ fn player_search_opens_a_public_profile() {
     window.run_steps(4);
     window.get_by_label("Top maps");
     shoot(&mut window, "player");
+    window.get_by_label("Back to search").click();
+    window.run_steps(4);
+    assert_eq!(app(&mut window).page(), &Page::Players);
 }
 
 #[test]

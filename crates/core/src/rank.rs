@@ -30,6 +30,18 @@ pub fn label(rank: &RankRef) -> String {
     }
 }
 
+/// The next division and the RR still needed for it. From Immortal up,
+/// promotion depends on the leaderboard, so there is no fixed distance.
+pub fn next(rank: &RankRef) -> Option<(String, i32)> {
+    let tier = TIERS.iter().position(|t| t.eq_ignore_ascii_case(&rank.tier))?;
+    if tier >= 7 {
+        return None;
+    }
+    let (tier, division) = if rank.division < 3 { (tier, rank.division + 1) } else { (tier + 1, 1) };
+    let next = RankRef { tier: TIERS[tier].into(), division, rr: 0 };
+    Some((label(&next), (100 - rank.rr).clamp(0, 100)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -53,5 +65,13 @@ mod tests {
         assert!(points.windows(2).all(|w| w[0] < w[1]), "{points:?}");
         assert_eq!(ladder(&rank("Unranked", 1, 0)), None);
         assert_eq!(label(&rank("Radiant", 1, 600)), "Radiant");
+    }
+
+    #[test]
+    fn next_division_crosses_tiers_and_stops_at_immortal() {
+        assert_eq!(next(&rank("Diamond", 2, 74)), Some(("Diamond 3".into(), 26)));
+        assert_eq!(next(&rank("Ascendant", 3, 90)), Some(("Immortal 1".into(), 10)));
+        assert_eq!(next(&rank("Immortal", 1, 5)), None);
+        assert_eq!(next(&rank("Unranked", 1, 0)), None);
     }
 }

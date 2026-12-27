@@ -311,15 +311,30 @@ pub fn rank_emblem(ui: &Ui, rect: Rect, rank: &RankRef) -> bool {
 
 /// A left-to-right wash from `from` to `to`, for text over pictures.
 pub fn wash(ui: &Ui, rect: Rect, from: Color32, to: Color32) {
+    gradient(ui, rect, from, to, false);
+}
+
+/// The same from top to bottom.
+pub fn wash_down(ui: &Ui, rect: Rect, from: Color32, to: Color32) {
+    gradient(ui, rect, from, to, true);
+}
+
+fn gradient(ui: &Ui, rect: Rect, from: Color32, to: Color32, down: bool) {
     // Several slices, eased, so the edge of the wash can't be seen.
     const SLICES: u32 = 12;
     let mut mesh = Mesh::default();
     for step in 0..=SLICES {
         let t = step as f32 / SLICES as f32;
         let color = from.lerp_to_gamma(to, t * t * (3.0 - 2.0 * t));
-        let x = lerp(rect.x_range(), t);
-        mesh.colored_vertex(pos2(x, rect.top()), color);
-        mesh.colored_vertex(pos2(x, rect.bottom()), color);
+        let (a, b) = if down {
+            let y = lerp(rect.y_range(), t);
+            (pos2(rect.left(), y), pos2(rect.right(), y))
+        } else {
+            let x = lerp(rect.x_range(), t);
+            (pos2(x, rect.top()), pos2(x, rect.bottom()))
+        };
+        mesh.colored_vertex(a, color);
+        mesh.colored_vertex(b, color);
         if step > 0 {
             let i = step * 2;
             mesh.add_triangle(i - 2, i - 1, i);

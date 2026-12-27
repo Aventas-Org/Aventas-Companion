@@ -20,6 +20,8 @@ fn main() -> eframe::Result {
         .with_title("Aventas Companion")
         .with_app_id("AventasCompanion")
         .with_inner_size([1240.0, 800.0])
+        // The top bar draws its own title and buttons.
+        .with_decorations(false)
         .with_min_inner_size([1000.0, 640.0])
         .with_visible(!arguments.iter().any(|a| a == TRAY_FLAG));
     if let Some(icon) = icon() {

@@ -119,7 +119,10 @@ fn comparison(ui: &mut Ui, game: &Match, average: &Statistics) {
                 Cell::Name((*name).into()),
                 Cell::Number(show(*this)),
                 Cell::Number(show(*usual)),
-                Cell::Number(format::signed(this - usual, *decimals, unit).unwrap_or_else(|| "Same".into())),
+                match format::signed(this - usual, *decimals, unit) {
+                    Some(change) => Cell::Tinted(change, if this > usual { WIN } else { LOSS }),
+                    None => Cell::Muted("Same".into()),
+                },
             ]
         })
         .collect();

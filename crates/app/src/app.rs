@@ -11,18 +11,18 @@ use aventas_core::settings::Settings;
 use aventas_core::update::{self, Release, UpdateError};
 use aventas_core::{SITE, token};
 use eframe::egui::{
-    self, Align, CentralPanel, CornerRadius, Frame, Key, Layout, Margin, Panel, Role, ScrollArea, Sense, Stroke,
-    TextureHandle, Ui, ViewportCommand, WidgetInfo, pos2, vec2,
+    self, CentralPanel, Frame, Key, Margin, Panel, ScrollArea, Stroke, TextureHandle, Ui, ViewportCommand,
 };
 
 use crate::art::Art;
+use crate::chrome;
 use crate::format::now_ms;
 use crate::pages::{self, SignIn};
 use crate::platform::{self, Tray};
 use crate::state::{Action, Data, Page, View};
 use crate::tasks::{Event, Poster, Tasks};
-use crate::theme::{self, GOLD, HOVER, LINE, MUTED, PANEL, RED, SIDEBAR, TEXT};
-use crate::widgets::{arrive, focus_ring, quiet, text};
+use crate::theme::{self, LINE, PANEL, TEXT};
+use crate::widgets::{arrive, quiet, text};
 
 const MATCH_PAGE: usize = 200;
 const GAME_POLL: Duration = Duration::from_secs(10);
@@ -212,7 +212,11 @@ impl App {
         }
         need!(profile, |api: Api| Event::Profile(api.profile()));
         match self.view.page.clone() {
-            Page::Overview => need!(dashboard, |api: Api| Event::Dashboard(api.dashboard())),
+            Page::Overview => {
+                need!(dashboard, |api: Api| Event::Dashboard(api.dashboard()));
+                // For rank over time.
+                need!(progress, |api: Api| Event::Progress(period, api.progress(period)));
+            }
             Page::Matches => need!(matches, |api: Api| Event::Matches(api.matches(0, MATCH_PAGE))),
             Page::Match(id) => {
                 need!(detail, |api: Api| {
@@ -247,7 +251,7 @@ impl App {
         self.load_page();
         keep!(profile);
         match self.view.page {
-            Page::Overview => keep!(dashboard),
+            Page::Overview => keep!(dashboard, progress),
             Page::Matches => keep!(matches),
             Page::Match(_) => keep!(detail, dashboard),
             Page::Agents => keep!(agents),
@@ -541,18 +545,20 @@ impl App {
         if ui.input(|i| i.key_pressed(Key::F5)) && self.mode != Mode::SignedOut {
             actions.push(Action::Refresh);
         }
+        chrome::resize_edges(ui);
+        let nav = (self.mode != Mode::SignedOut).then(|| self.view.page.section());
+        chrome::top_bar(ui, &self.logo, nav.as_ref(), self.game_running, &mut actions);
         if self.mode == Mode::SignedOut {
             CentralPanel::default().frame(Frame::new().fill(theme::BG)).show(ui, |ui| {
                 pages::sign_in(ui, &self.logo, self.sign_in, self.notice.as_deref(), &mut actions);
             });
         } else {
-            self.sidebar(ui, &mut actions);
             self.banner(ui, &mut actions);
             CentralPanel::default().frame(Frame::new().fill(theme::BG)).show(ui, |ui| {
                 // A salt per page so each one opens at the top.
                 ScrollArea::vertical().id_salt(format!("{:?}", self.view.page)).auto_shrink(false).show(ui, |ui| {
-                    Frame::new().inner_margin(Margin { left: 32, right: 32, top: 24, bottom: 40 }).show(ui, |ui| {
-                        ui.set_max_width(ui.available_width().min(1120.0));
+                    let side = ((ui.available_width() - 1180.0) / 2.0).max(32.0) as i8;
+                    Frame::new().inner_margin(Margin { left: side, right: side, top: 24, bottom: 40 }).show(ui, |ui| {
                         ui.multiply_opacity(arrive(ui, &self.view.page, 0.16));
                         self.content(ui, &mut actions);
                     });
@@ -589,56 +595,6 @@ impl App {
                 );
             }
         }
-    }
-
-    fn sidebar(&self, ui: &mut Ui, actions: &mut Vec<Action>) {
-        let frame = Frame::new().fill(SIDEBAR).inner_margin(Margin { left: 12, right: 12, top: 22, bottom: 16 });
-        Panel::left("nav").exact_size(200.0).resizable(false).show_separator_line(false).frame(frame).show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.add_space(10.0);
-                ui.add(egui::Image::new(&self.logo).fit_to_exact_size(vec2(27.0, 18.0)));
-                ui.label(text("Companion", theme::semibold(15.0), TEXT));
-            });
-            ui.add_space(18.0);
-            ui.spacing_mut().item_spacing.y = 2.0;
-            let current = self.view.page.section();
-            for (page, label) in Page::NAV {
-                let on = page == current;
-                let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 36.0), Sense::click());
-                response.widget_info(|| WidgetInfo::selected(Role::Button, true, on, label));
-                if on || response.hovered() {
-                    ui.painter().rect_filled(rect, theme::RADIUS, if on { HOVER } else { PANEL });
-                }
-                if on {
-                    let mark = egui::Rect::from_min_size(rect.min + vec2(0.0, 9.0), vec2(3.0, 18.0));
-                    ui.painter().rect_filled(mark, CornerRadius::same(2), RED);
-                }
-                let font = if on { theme::medium(14.0) } else { theme::body(14.0) };
-                let color = if on || response.hovered() { TEXT } else { MUTED };
-                ui.painter().text(
-                    pos2(rect.left() + 14.0, rect.center().y),
-                    egui::Align2::LEFT_CENTER,
-                    label,
-                    font,
-                    color,
-                );
-                focus_ring(ui, &response);
-                if response.clicked() {
-                    actions.push(Action::Go(page));
-                }
-                response.on_hover_cursor(egui::CursorIcon::PointingHand);
-            }
-            if self.game_running {
-                ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
-                    ui.horizontal(|ui| {
-                        ui.add_space(14.0);
-                        let (rect, _) = ui.allocate_exact_size(vec2(8.0, 8.0), Sense::hover());
-                        ui.painter().circle_filled(rect.center(), 4.0, GOLD);
-                        ui.label(text("VALORANT is running", theme::body(13.0), MUTED));
-                    });
-                });
-            }
-        });
     }
 
     /// One line above the page: sample data first, then a waiting update.

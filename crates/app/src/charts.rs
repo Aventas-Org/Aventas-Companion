@@ -6,7 +6,7 @@ use eframe::egui::{self, Align2, CornerRadius, CursorIcon, Rect, Role, Sense, St
 
 use crate::art;
 use crate::format;
-use crate::theme::{self, BG, EDGE, GOLD, LINE, LOSS, MUTED, TEXT, WIN};
+use crate::theme::{self, BG, EDGE, GOLD, LINE, LOSS, MUTED, PANEL, TEXT, WIN};
 use crate::widgets::{arrive, focus_ring, result_color, text};
 
 fn legend(ui: &mut Ui, note: &str) {
@@ -46,7 +46,7 @@ pub fn form(ui: &mut Ui, newest_first: &[Match], height: f32, now: i64) -> Optio
         };
         let hot = response.hovered() || response.has_focus();
         if hot {
-            ui.painter().rect_filled(lane, CornerRadius::same(4), theme::PANEL);
+            ui.painter().rect_filled(lane, CornerRadius::same(4), PANEL);
         }
         let bar = Rect::from_min_max(pos2(lane.center().x - half, top), pos2(lane.center().x + half, bottom));
         ui.painter().rect_filled(bar, corners, result_color(game.result));
@@ -126,9 +126,9 @@ pub fn rank_history(ui: &mut Ui, history: &[RankSnapshot], height: f32) {
         painter.text(pos2(x, area.bottom()), align, format::month(snapshot.at), theme::body(13.0), MUTED);
     }
     let line: Vec<_> = points.iter().map(|p| at(p.0, p.1)).collect();
-    painter.line(line.clone(), Stroke::new(2.0, WIN));
+    painter.line(line.clone(), Stroke::new(2.0, GOLD));
     let end = line[line.len() - 1];
-    painter.circle(end, 5.0, WIN, Stroke::new(2.0, BG));
+    painter.circle(end, 5.0, GOLD, Stroke::new(2.0, BG));
     let emblem = Rect::from_center_size(end + vec2(32.0, 0.0), vec2(40.0, 40.0));
     let indent = if art::rank_emblem(ui, emblem, &last.2.rank) { 60.0 } else { 12.0 };
     painter.text(end + vec2(indent, -8.0), Align2::LEFT_CENTER, rank::label(&last.2.rank), theme::semibold(13.0), TEXT);
@@ -146,7 +146,7 @@ pub fn rank_history(ui: &mut Ui, history: &[RankSnapshot], height: f32) {
         if let Some((index, position)) = nearest {
             let snapshot = points[index].2;
             painter.vline(position.x, plot.y_range(), Stroke::new(1.0, EDGE));
-            painter.circle(*position, 5.0, GOLD, Stroke::new(2.0, BG));
+            painter.circle(*position, 5.0, TEXT, Stroke::new(2.0, BG));
             egui::Tooltip::always_open(ui.ctx().clone(), ui.layer_id(), response.id, egui::PopupAnchor::Pointer).show(
                 |ui| {
                     ui.label(text(
@@ -159,4 +159,28 @@ pub fn rank_history(ui: &mut Ui, history: &[RankSnapshot], height: f32) {
             );
         }
     }
+}
+
+/// The same line without axes, for a glance. The full chart is on Progress.
+pub fn rank_spark(ui: &mut Ui, history: &[RankSnapshot], height: f32) {
+    let (area, response) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
+    let points: Vec<(f64, f64)> = history.iter().filter_map(|s| Some((s.at as f64, ladder(&s.rank)?))).collect();
+    let (Some(first), Some(last)) = (points.first(), points.last()) else { return };
+    response.widget_info(|| WidgetInfo::labeled(Role::Image, true, "Rank over time"));
+    let low = points.iter().map(|p| p.1).fold(f64::INFINITY, f64::min);
+    let high = points.iter().map(|p| p.1).fold(f64::NEG_INFINITY, f64::max);
+    let plot = area.shrink2(vec2(5.0, 6.0));
+    let line: Vec<_> = points
+        .iter()
+        .map(|p| {
+            pos2(
+                plot.left() + ((p.0 - first.0) / (last.0 - first.0).max(1.0)) as f32 * plot.width(),
+                plot.bottom() - ((p.1 - low) / (high - low).max(1.0)) as f32 * plot.height(),
+            )
+        })
+        .collect();
+    ui.painter().hline(area.x_range(), area.bottom(), Stroke::new(1.0, EDGE));
+    let end = line[line.len() - 1];
+    ui.painter().line(line, Stroke::new(2.0, GOLD));
+    ui.painter().circle(end, 4.0, GOLD, Stroke::new(2.0, PANEL));
 }

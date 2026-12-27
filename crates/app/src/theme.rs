@@ -14,13 +14,13 @@ pub const LINE: Color32 = Color32::from_rgb(0x1E, 0x33, 0x40);
 pub const EDGE: Color32 = Color32::from_rgb(0x49, 0x5C, 0x69);
 pub const TEXT: Color32 = Color32::from_rgb(0xE4, 0xE7, 0xE6);
 pub const MUTED: Color32 = Color32::from_rgb(0x9C, 0xA8, 0xAA);
-/// Brand red: actions and the current page only, never "loss".
-pub const RED: Color32 = Color32::from_rgb(0xC4, 0x37, 0x31);
-pub const RED_HOVER: Color32 = Color32::from_rgb(0xD2, 0x45, 0x3E);
+/// Actions, focus and progress. Red belongs to losses.
 pub const GOLD: Color32 = Color32::from_rgb(0xE6, 0xBA, 0x70);
-/// Chart marks. Checked for colour-blind separation against `BG` and `PANEL`.
-pub const WIN: Color32 = Color32::from_rgb(0xC9, 0x8F, 0x2E);
-pub const LOSS: Color32 = Color32::from_rgb(0x35, 0x83, 0xC2);
+pub const GOLD_HOVER: Color32 = Color32::from_rgb(0xF0, 0xCB, 0x8C);
+/// Results and change. Checked for colour-blind separation against `BG` and
+/// `PANEL`; still, always pair them with a word, sign or position.
+pub const WIN: Color32 = Color32::from_rgb(0x2B, 0xB5, 0x9A);
+pub const LOSS: Color32 = Color32::from_rgb(0xE0, 0x45, 0x4A);
 
 pub const RADIUS: CornerRadius = CornerRadius::same(6);
 
@@ -83,8 +83,8 @@ pub fn install(ctx: &egui::Context) {
         v.window_stroke = Stroke::new(1.0, EDGE);
         v.extreme_bg_color = SIDEBAR;
         v.override_text_color = Some(TEXT);
-        v.selection.bg_fill = RED;
-        v.selection.stroke = Stroke::new(1.0, Color32::WHITE);
+        v.selection.bg_fill = EDGE;
+        v.selection.stroke = Stroke::new(1.0, TEXT);
         v.hyperlink_color = GOLD;
         for (state, fill, edge) in [
             (&mut v.widgets.noninteractive, PANEL, LINE),
