@@ -45,6 +45,14 @@ pub fn sign_in(
             ui.add_space(20.0);
             match stage {
                 SignIn::Idle => {
+                    ui.label(text("Sign in with your Aventas account to see your stats.", theme::medium(15.0), TEXT));
+                    ui.add_space(4.0);
+                    ui.label(text(
+                        "Your browser opens aventasgaming.com, then brings you back here. The app never sees your password.",
+                        theme::body(14.0),
+                        SOFT,
+                    ));
+                    ui.add_space(14.0);
                     ui.horizontal(|ui| {
                         if primary(ui, "Sign in with browser").clicked() {
                             actions.push(Action::SignIn);
@@ -56,7 +64,13 @@ pub fn sign_in(
                 }
                 SignIn::WaitingForBrowser => {
                     ui.label(text("Finish signing in on the page that just opened.", theme::medium(15.0), TEXT));
-                    ui.add_space(8.0);
+                    ui.add_space(4.0);
+                    ui.label(text(
+                        "On that page, choose Open Aventas Companion. If your browser asks for permission, allow it.",
+                        theme::body(14.0),
+                        SOFT,
+                    ));
+                    ui.add_space(14.0);
                     ui.horizontal(|ui| {
                         if secondary(ui, "Open the page again").clicked() {
                             actions.push(Action::OpenBrowserAgain);
