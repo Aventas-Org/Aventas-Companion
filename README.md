@@ -10,7 +10,7 @@ A VALORANT stats tracker for Windows, written in Rust. It signs in with your Ave
 - **There are no real matches yet.** They depend on Riot's production API and RSO approval, handled on the website. The app needs no change when they arrive.
 - **The Live page isn't a live scoreboard.** Riot offers no feed of a match being played and bans looking up opponents beforehand, so the page adds each of your matches once it ends.
 
-- **The Discord status is off in builds without an application ID.** Set the repository variable `AVENTAS_DISCORD_APP_ID` to the ID of a [Discord application](https://discord.com/developers/applications). It isn't a secret. The application's name is what Discord shows.
+- **The Discord status belongs to the "Aventas Tracker" application.** Its name and icon are set in the [Discord developer portal](https://discord.com/developers/applications). It only shows for a signed-in member.
 - **Aventas Pro isn't on sale.** The app reads Pro status and the chosen accent, title and badge from the website. The match score is for everyone; the reasons behind it are for Pro.
 
 ## Layout

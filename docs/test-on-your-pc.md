@@ -54,7 +54,7 @@ This needs an account on the tester list, and the website's Companion open to te
 
 ## 8. Discord status
 
-This needs a build with a Discord application ID, and it only shows for a signed-in member.
+It only shows for a signed-in member.
 
 - [ ] 8.1 With Discord open, start VALORANT. Your Discord profile shows "Playing VALORANT" and "Tracked by Aventas" within about 30 seconds.
 - [ ] 8.2 Turn off **Show on Discord while you play** in Settings. The status goes away.

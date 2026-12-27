@@ -9,9 +9,9 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-/// The Discord application whose name is shown. Baked in by CI; builds without
-/// it don't offer the feature.
-const APPLICATION: Option<&str> = option_env!("AVENTAS_DISCORD_APP_ID");
+/// The "Aventas Tracker" application on Discord, whose name is shown. The ID is
+/// public.
+const APPLICATION: &str = "1586764947965214974";
 
 const HANDSHAKE: u32 = 0;
 const FRAME: u32 = 1;
@@ -21,12 +21,8 @@ const MAX_REPLY: u32 = 64 * 1024;
 /// Discord may start, or restart, while the game is running.
 const RENEW: Duration = Duration::from_secs(30);
 
-fn application() -> Option<&'static str> {
-    APPLICATION.filter(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()))
-}
-
 pub fn available() -> bool {
-    cfg!(windows) && application().is_some()
+    cfg!(windows)
 }
 
 fn send(pipe: &mut impl Write, kind: u32, body: &Value) -> io::Result<()> {
@@ -118,11 +114,13 @@ pub struct Presence {
 }
 
 impl Presence {
-    /// `None` where this build or system can't show a status.
+    /// `None` where the system can't show a status.
     pub fn start() -> Option<Self> {
-        let application = application().filter(|_| available())?;
+        if !available() {
+            return None;
+        }
         let (wanted, changes) = channel();
-        thread::spawn(move || run(&changes, application));
+        thread::spawn(move || run(&changes, APPLICATION));
         Some(Self { wanted, shown: None })
     }
 

@@ -7,6 +7,7 @@ Players see the list for a new version before they update, so write it for them.
 - A match now opens on a full page with all its stats.
 - Move to the newer or older match, or see your other matches on the same map.
 - Companion tells you when a new version is out and updates itself when you say so.
+- Your Discord status can show that you're playing VALORANT. Turn it off in Settings.
 
 ## 0.1.0
 

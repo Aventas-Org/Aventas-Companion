@@ -155,7 +155,7 @@ pub(super) fn weekly(ui: &mut Ui, settings: &mut Settings) -> bool {
     )
 }
 
-/// Only in builds that know which Discord app to show.
+/// Discord only offers this on Windows.
 pub(super) fn discord(ui: &mut Ui, settings: &mut Settings) -> bool {
     aventas_core::discord::available()
         && ui

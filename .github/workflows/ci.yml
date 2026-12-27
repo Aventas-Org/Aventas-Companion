@@ -28,8 +28,6 @@ jobs:
   windows:
     runs-on: windows-latest
     timeout-minutes: 45
-    env:
-      AVENTAS_DISCORD_APP_ID: ${{ vars.AVENTAS_DISCORD_APP_ID }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: rustup update stable --no-self-update && rustup default stable
