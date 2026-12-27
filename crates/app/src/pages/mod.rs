@@ -15,6 +15,7 @@ mod review;
 mod settings;
 mod share;
 mod sign_in;
+mod update;
 mod welcome;
 
 pub use breakdown::{agents, maps};
@@ -31,6 +32,7 @@ pub use progress::progress;
 pub use settings::settings;
 pub use share::{Note, Picture, Sharing, sharing};
 pub use sign_in::{SignIn, sign_in};
+pub use update::new_version;
 pub use welcome::welcome;
 
 use aventas_core::model::{Match, MatchResult};

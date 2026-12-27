@@ -14,6 +14,7 @@ use aventas_core::demo::{Demo, EmptyMember};
 use aventas_core::game::GameEvent;
 use aventas_core::model::MatchResult;
 use aventas_core::recap::{Recap, Span};
+use aventas_core::update::{Release, UpdateError};
 use eframe::egui::UiBuilder;
 use egui_kittest::{
     Harness,
@@ -490,7 +491,7 @@ fn fits_the_smallest_window() {
     shoot(&mut window, "small-match");
 }
 
-/// Scrolls the open match, which has its own scroll area, by `points`.
+/// Scrolls the open match by `points`.
 fn scroll_match(window: &mut Window, points: f32) {
     let at = window.ctx.content_rect().right_center() - eframe::egui::vec2(120.0, 0.0);
     window.event(eframe::egui::Event::PointerMoved(at));
@@ -635,4 +636,70 @@ fn last_week_is_summed_up_once() {
     assert_eq!(recap.span, Span::Week);
     assert!(app.week_from(next_week, &games).is_none());
     assert!(app.week_from(next_week + 7 * 86_400_000, &games).is_none(), "nothing was played that week");
+}
+
+fn release(version: &str) -> Release {
+    Release {
+        version: version.parse().expect("a version"),
+        notes: "- Matches open on a full page\n- Companion tells you about new versions\n".into(),
+        url: String::new(),
+        signature: String::new(),
+    }
+}
+
+#[test]
+fn a_new_version_is_announced_and_can_wait() {
+    let mut window = open(EmptyMember, Mode::Member, [1240.0, 800.0]);
+    app(&mut window).update_checked(Ok(None));
+    app(&mut window).update_checked(Err(UpdateError::Unavailable));
+    window.run_steps(4);
+    assert!(window.query_by_label("New update").is_none());
+
+    app(&mut window).update_checked(Ok(Some(release("9.0.0"))));
+    window.run_steps(10);
+    window.get_by_label("New update");
+    window.get_by_label_contains("Version 9.0.0 is ready");
+    window.get_by_label_contains("Matches open on a full page");
+    shoot(&mut window, "new-version");
+
+    // A later check that fails doesn't take the news away.
+    app(&mut window).update_checked(Err(UpdateError::Unavailable));
+    window.run_steps(4);
+    window.get_by_label("Later").click();
+    window.run_steps(4);
+    assert!(window.query_by_label("New update").is_none());
+    app(&mut window).update_checked(Ok(Some(release("9.0.0"))));
+    window.run_steps(4);
+    assert!(window.query_by_label("New update").is_none(), "it stays put away");
+    // It can still be installed from the strip, and a newer one is news again.
+    window.get_by_label("Update and restart");
+    app(&mut window).update_checked(Ok(Some(release("9.1.0"))));
+    window.run_steps(4);
+    window.get_by_label_contains("Version 9.1.0 is ready");
+}
+
+#[test]
+fn an_update_never_interrupts_a_game_or_installs_unsigned() {
+    let mut window = sample();
+    app(&mut window).game(GameEvent::Started);
+    app(&mut window).update_checked(Ok(Some(release("9.0.0"))));
+    window.run_steps(4);
+    assert!(window.query_by_label("New update").is_none());
+    app(&mut window).game(GameEvent::Ended);
+    window.run_steps(4);
+    // This build has no signing key, so nothing can be trusted.
+    window.get_by_label("Update now").click();
+    window.run_steps(4);
+    window.get_by_label_contains("didn't pass its signature check");
+    window.get_by_label("Try again");
+    shoot(&mut window, "new-version-failed");
+}
+
+/// The release workflow shows players this version's part of the change log.
+#[test]
+fn this_version_says_what_is_new() {
+    let log = include_str!("../../../CHANGELOG.md");
+    let mut parts = log.split("\n## ").skip(1);
+    let part = parts.find(|part| part.lines().next() == Some(aventas_core::VERSION)).expect("a part for this version");
+    assert!(part.lines().any(|line| line.starts_with("- ")));
 }

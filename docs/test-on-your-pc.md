@@ -59,6 +59,14 @@ This needs a build with a Discord application ID, and it only shows for a signed
 - [ ] 8.1 With Discord open, start VALORANT. Your Discord profile shows "Playing VALORANT" and "Tracked by Aventas" within about 30 seconds.
 - [ ] 8.2 Turn off **Show on Discord while you play** in Settings. The status goes away.
 
-## 9. Uninstall
+## 9. Updates
 
-- [ ] 9.1 Remove Aventas Companion under Windows **Settings**, **Apps**. It goes without errors.
+This needs an installed version made after the signing key was added, and a newer one published on GitHub.
+
+- [ ] 9.1 Open Companion. **New update** appears at the bottom right within a minute and lists what changed.
+- [ ] 9.2 Choose **Later**. It goes away, and **Update and restart** stays at the top.
+- [ ] 9.3 Choose **Update and restart**. Companion closes, updates and opens again by itself. **Settings** shows the new version, and you're still signed in.
+
+## 10. Uninstall
+
+- [ ] 10.1 Remove Aventas Companion under Windows **Settings**, **Apps**. It goes without errors.

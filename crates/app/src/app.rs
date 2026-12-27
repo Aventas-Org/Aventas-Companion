@@ -45,6 +45,8 @@ const RECAP_TRIES: u32 = 4;
 const LIVE_REFRESH: Duration = Duration::from_secs(180);
 /// How often to see whether a new week has begun.
 const WEEK_CHECK: Duration = Duration::from_secs(3600);
+/// How often to look for a new version while Companion stays open.
+const UPDATE_CHECK: Duration = Duration::from_secs(3 * 3600);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
@@ -79,6 +81,10 @@ pub struct App {
     notice: Option<String>,
     update: Update,
     release: Option<Release>,
+    /// When to look for a new version again. `None` in builds that can't update.
+    update_at: Option<Instant>,
+    /// The version the player chose to install later.
+    update_later: Option<String>,
     logo: TextureHandle,
     tray: Option<Tray>,
     game_running: bool,
@@ -158,6 +164,8 @@ impl App {
             notice: None,
             update: Update::Idle,
             release: None,
+            update_at: None,
+            update_later: None,
             logo: theme::logo(ctx),
             tray: None,
             game_running: false,
@@ -202,9 +210,7 @@ impl App {
         }
         platform::register_link_handler();
         watch_game(poster);
-        if app.settings.check_updates && update::enabled() {
-            app.check_for_update();
-        }
+        app.update_at = update::enabled().then(Instant::now);
         app
     }
 
@@ -334,6 +340,44 @@ impl App {
     fn check_for_update(&mut self) {
         self.update = Update::Checking;
         self.tasks.run_detached(|| Event::UpdateChecked(update::check()));
+    }
+
+    /// Looks for a new version now and then, without showing that it does.
+    fn watch_for_update(&mut self, ctx: &egui::Context) {
+        let Some(due) = self.update_at.filter(|_| self.settings.check_updates) else { return };
+        let now = Instant::now();
+        if due <= now {
+            self.update_at = Some(now + UPDATE_CHECK);
+            if !matches!(self.update, Update::Checking | Update::Downloading) {
+                self.tasks.run_detached(|| Event::UpdateChecked(update::check()));
+            }
+        }
+        ctx.request_repaint_after(self.update_at.map_or(UPDATE_CHECK, |due| due.saturating_duration_since(now)));
+    }
+
+    /// Takes in the answer to an update check, asked for or not.
+    pub fn update_checked(&mut self, reply: Result<Option<Release>, UpdateError>) {
+        match reply {
+            _ if matches!(self.update, Update::Downloading) => {}
+            Ok(Some(release)) => {
+                self.release = Some(release.clone());
+                self.update = Update::Available(release);
+            }
+            Ok(None) => self.update = Update::Latest,
+            // Only someone who asked needs to hear that it didn't work.
+            Err(error) if matches!(self.update, Update::Checking) => self.update = Update::Failed(None, error),
+            Err(_) => {}
+        }
+    }
+
+    /// The version to announce over the page, unless there's something better
+    /// to look at.
+    fn announced(&self) -> Option<&Release> {
+        let release = self.release.as_ref()?;
+        let waiting = matches!(self.update, Update::Available(_) | Update::Downloading | Update::Failed(Some(_), _));
+        let later = self.update_later.as_ref() == Some(&release.version.to_string());
+        let busy = self.sharing.is_some() || self.game_running || self.view.page == Page::Welcome;
+        (waiting && !later && !busy).then_some(release)
     }
 
     /// Requests whatever the current page needs and does not have.
@@ -562,6 +606,7 @@ impl App {
                 self.act(Action::Go(Page::Overview));
             }
             Action::CheckForUpdate => self.check_for_update(),
+            Action::UpdateLater => self.update_later = self.release.as_ref().map(|r| r.version.to_string()),
             Action::InstallUpdate => {
                 if let Some(release) = self.release.clone() {
                     self.update = Update::Downloading;
@@ -655,12 +700,7 @@ impl App {
                 self.pending = None;
                 self.notice = Some(error.to_string());
             }
-            Event::UpdateChecked(Ok(Some(release))) => {
-                self.release = Some(release.clone());
-                self.update = Update::Available(release);
-            }
-            Event::UpdateChecked(Ok(None)) => self.update = Update::Latest,
-            Event::UpdateChecked(Err(error)) => self.update = Update::Failed(None, error),
+            Event::UpdateChecked(reply) => self.update_checked(reply),
             Event::UpdateReady(Ok(installer)) => {
                 if platform::run_installer(&installer) {
                     self.quit(ctx);
@@ -795,6 +835,7 @@ impl App {
             self.handle(ctx, event);
         }
         self.look_back(ctx);
+        self.watch_for_update(ctx);
         let show = self.game_running && self.settings.discord && self.settings.watch_game && self.mode == Mode::Member;
         if let Some(presence) = &mut self.presence {
             presence.set(self.played_since.filter(|_| show));
@@ -863,6 +904,9 @@ impl App {
         }
         if let Some(sharing) = &self.sharing {
             pages::sharing(ui, sharing, &mut actions);
+        }
+        if let Some(release) = self.announced() {
+            pages::new_version(ui, release, &self.update, &mut actions);
         }
         for action in actions {
             self.act(action);
@@ -945,7 +989,7 @@ impl App {
     fn banner(&self, ui: &mut Ui, actions: &mut Vec<Action>) {
         let sample = self.mode == Mode::Sample || self.data.profile.data.as_ref().is_some_and(|p| p.meta.is_demo);
         let update = match &self.update {
-            Update::Available(release) => Some(release),
+            Update::Available(release) if self.announced().is_none() => Some(release),
             _ => None,
         };
         if !sample && update.is_none() {
