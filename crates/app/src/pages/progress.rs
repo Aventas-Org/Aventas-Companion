@@ -6,7 +6,7 @@ use super::overview::insights;
 use crate::state::{Action, Data, Page, View};
 use crate::table::{self, Cell, left, right};
 use crate::theme::{self, LOSS, TEXT, WIN};
-use crate::widgets::{header, message, period_picker, remote, section, segmented, text};
+use crate::widgets::{header, message, period_picker, quiet, remote, section, segmented, text};
 use crate::{charts, format};
 
 pub fn progress(ui: &mut Ui, data: &Data, view: &View, now: i64, actions: &mut Vec<Action>) {
@@ -30,7 +30,10 @@ pub fn progress(ui: &mut Ui, data: &Data, view: &View, now: i64, actions: &mut V
         }
         if let Some(found) = data.insights.data.as_ref().filter(|i| !i.insights.is_empty()) {
             section(ui, "What stands out");
-            insights(ui, &found.insights);
+            insights(ui, &found.insights[..found.insights.len().min(3)]);
+            if quiet(ui, "All insights").clicked() {
+                actions.push(Action::Go(Page::Insights));
+            }
         }
     });
 }

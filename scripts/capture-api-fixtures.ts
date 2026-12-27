@@ -2,12 +2,16 @@
  * Captures crates/core/fixtures/companion-api.json from the website's real
  * Companion handlers and demo seed, over in-memory SQLite. Run it whenever the
  * API changes; `cargo test` then shows whether this client still decodes it.
- * Also writes reviews.json, what the site's match review says about each match.
+ * Also writes what the site's own code makes of the sample matches: reviews.json
+ * has each match review, and grind.json the level, missions and badges by day.
  *
  *   bun scripts/capture-api-fixtures.ts ../Aventas-website
  */
 import { Database } from "bun:sqlite";
 import { resolve } from "node:path";
+
+// Weeks and days in grind.json are UTC, wherever this runs.
+process.env.TZ = "UTC";
 
 const site = resolve(process.argv[2] ?? "../Aventas-website");
 const { companionRouter } = await import(`${site}/functions/api/companion.ts`);
@@ -16,6 +20,7 @@ const { COMPANION_SCHEMA_STATEMENTS } = await import(`${site}/functions/api/comp
 
 const { PRO_SCHEMA_STATEMENTS } = await import(`${site}/functions/api/companion-pro.ts`);
 const { reviewMatch } = await import(`${site}/src/companion/lib/match-review.mjs`);
+const { buildGrind, weekStart } = await import(`${site}/src/companion/lib/grind.mjs`);
 
 const db = new Database(":memory:");
 const d1 = {
@@ -56,6 +61,21 @@ bundle.matches = matches;
 for (const match of matches.matches) bundle[`matches/${match.id}`] = await get(`matches/${match.id}`);
 
 const reviews = matches.matches.map((match: { id: string }) => reviewMatch(matches.matches, match.id));
+// Now, and an hour after each match. Then the same matches moved on by ever
+// more weeks, because the week picks the missions and few come up in a season.
+const captured = (bundle.profile as any).player.lastUpdated;
+const WEEK = 7 * 86_400_000;
+const looks = [
+  { now: captured, moved: 0 },
+  ...matches.matches.map((match: { playedAt: number }) => ({ now: match.playedAt + 3_600_000, moved: 0 })),
+  ...Array.from({ length: 40 }, (_, step) => ({ now: captured + step * 13 * WEEK, moved: step * 13 * WEEK })),
+];
+const days = looks.map(({ now, moved }) => {
+  const games = matches.matches.map((match: { playedAt: number }) => ({ ...match, playedAt: match.playedAt + moved }));
+  const { matches: count, totalXp, level, streaks, missions, badges, agents, roles } = buildGrind(games, now, null);
+  const rest = moved ? {} : { badges, agents, roles };
+  return { now, moved, week: weekStart(now), matches: count, totalXp, level, streaks, missions, ...rest };
+});
 
 // Player search excludes demo rows, so list the player for these reads only.
 // Ember is a second sample player, made by changing a copy of the first, so
@@ -91,4 +111,5 @@ for (const path of ["profile", "dashboard", "insights", "pro", "agents", "maps",
 const out = resolve(import.meta.dir, "../crates/core/fixtures/companion-api.json");
 await Bun.write(out, JSON.stringify(bundle));
 await Bun.write(resolve(out, "../reviews.json"), JSON.stringify(reviews));
+await Bun.write(resolve(out, "../grind.json"), JSON.stringify({ captured, days }));
 console.log(`${Object.keys(bundle).length} responses written to ${out}`);

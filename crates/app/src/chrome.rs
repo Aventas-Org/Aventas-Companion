@@ -139,6 +139,11 @@ fn draw_icon(painter: &Painter, origin: Pos2, page: &Page, line: Stroke) {
             path(&[(12.0, 5.0), (12.0, 17.0)]);
         }
         Page::Progress => path(&[(3.0, 16.0), (8.0, 10.0), (11.0, 13.0), (17.0, 4.0)]),
+        // A medal on its ribbon.
+        Page::Grind => {
+            ring(10.0, 13.0, 4.6);
+            path(&[(7.4, 9.0), (4.5, 2.5), (15.5, 2.5), (12.6, 9.0)]);
+        }
         Page::Goals => path(&[(5.0, 18.0), (5.0, 3.0), (16.0, 3.0), (13.0, 7.0), (16.0, 11.0), (5.0, 11.0)]),
         Page::Players => {
             ring(9.0, 9.0, 5.8);

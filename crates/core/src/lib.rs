@@ -8,6 +8,7 @@ pub mod demo;
 pub mod discord;
 pub mod game;
 pub mod goals;
+pub mod grind;
 pub mod http;
 pub mod model;
 pub mod rank;

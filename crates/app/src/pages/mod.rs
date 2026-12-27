@@ -3,6 +3,8 @@
 mod breakdown;
 mod compare;
 mod goals;
+mod grind;
+mod insights;
 mod live;
 mod match_detail;
 mod matches;
@@ -18,6 +20,8 @@ mod welcome;
 pub use breakdown::{agents, maps};
 pub use compare::compare;
 pub use goals::goals;
+pub use grind::grind_page;
+pub use insights::all_insights;
 pub use live::live;
 pub use match_detail::match_detail;
 pub use matches::matches;

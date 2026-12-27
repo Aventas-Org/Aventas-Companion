@@ -394,6 +394,7 @@ dependencies = [
  "chrono",
  "eframe",
  "egui_kittest",
+ "egui_system_font_provider",
  "image",
  "interprocess",
  "serde_json",

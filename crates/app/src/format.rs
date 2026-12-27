@@ -52,6 +52,19 @@ pub fn week_start(ms: i64, back: u64) -> i64 {
     start().map_or(ms, |t| t.timestamp_millis())
 }
 
+/// "12,480".
+pub fn grouped(value: u32) -> String {
+    let digits = value.to_string();
+    let mut out = String::new();
+    for (index, digit) in digits.chars().enumerate() {
+        if index > 0 && (digits.len() - index).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(digit);
+    }
+    out
+}
+
 /// "12 Dec", or "12 Dec 2025" for past years.
 pub fn date(ms: i64, now: i64) -> String {
     let (Some(then), Some(now)) = (local(ms), local(now)) else { return "Unknown".into() };
@@ -128,6 +141,11 @@ mod tests {
         assert_eq!(signed(-9.6, 0, "%").as_deref(), Some("\u{2212}10%"));
         assert_eq!(signed(-0.001, 2, ""), None);
         assert_eq!(signed(0.0, 0, ""), None);
+    }
+
+    #[test]
+    fn groups_digits() {
+        assert_eq!([0, 999, 1000, 1_234_567].map(grouped), ["0", "999", "1,000", "1,234,567"]);
     }
 
     #[test]

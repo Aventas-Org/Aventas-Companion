@@ -2,7 +2,7 @@
 //! picture is drawn away from the screen, always at the same size.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError, mpsc};
+use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 use std::{fs, io};
 
@@ -13,6 +13,7 @@ use eframe::egui::{
     ViewportId, pos2, vec2,
 };
 use eframe::egui_wgpu::{RenderState, Renderer, RendererOptions, ScreenDescriptor, wgpu};
+use egui_system_font_provider::SystemFontProvider;
 
 use crate::art::{self, Art};
 use crate::format;
@@ -181,6 +182,8 @@ impl Studio {
     pub fn new(state: &RenderState, art: Option<PathBuf>) -> Self {
         let ctx = egui::Context::default();
         theme::install(&ctx);
+        // The window gets this from eframe: player names use every script.
+        ctx.add_font_provider(Arc::new(SystemFontProvider::new()));
         ctx.all_styles_mut(|style| style.animation_time = 0.0);
         let renderer = Renderer::new(&state.device, FORMAT, RendererOptions::default());
         Self {
