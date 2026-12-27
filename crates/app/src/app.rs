@@ -379,7 +379,7 @@ impl App {
                     let reply = api.match_detail(&id).map(Box::new);
                     Event::Detail(id, reply)
                 });
-                // For the list beside it, then the player's averages.
+                // For the review, then the player's averages.
                 need!(matches, |api: Api| Event::Matches(api.matches(0, MATCH_PAGE)));
                 need!(dashboard, |api: Api| Event::Dashboard(api.dashboard()));
             }
@@ -851,13 +851,13 @@ impl App {
             CentralPanel::default().frame(Frame::new().fill(theme::BG)).show(ui, |ui| {
                 pages::sign_in(ui, &self.logo, self.sign_in, self.notice.as_deref(), &mut actions);
             });
-            chrome::strip(ui, 0.0, 0.0, None, false, |_| {});
+            chrome::strip(ui, 0.0, 0.0, false, |_| {});
         } else if self.view.page == Page::Welcome {
             CentralPanel::default().frame(Frame::new().fill(theme::BG)).show(ui, |ui| {
                 let notice = self.notice.as_deref();
                 pages::welcome(ui, &self.data, &mut self.settings, &mut self.view, notice, now_ms(), &mut actions);
             });
-            chrome::strip(ui, 0.0, 0.0, None, false, |_| {});
+            chrome::strip(ui, 0.0, 0.0, false, |_| {});
         } else {
             CentralPanel::default().frame(Frame::new().fill(theme::BG)).show(ui, |ui| self.pages(ui, &mut actions));
         }
@@ -869,22 +869,19 @@ impl App {
         }
     }
 
-    /// The page, with an open match beside it, under the rail and the strip.
+    /// The page, under the rail and the strip.
     fn pages(&mut self, ui: &mut Ui, actions: &mut Vec<Action>) {
         let full = ui.max_rect();
-        let open = matches!(self.view.page, Page::Match(_));
-        let beside = if open { (full.width() * 0.34).clamp(364.0, 480.0) } else { 0.0 };
         chrome::rail(ui, &self.logo, &self.view.page.section(), self.game_running, actions);
 
-        let main = full.with_max_x(full.right() - beside);
-        let list = &mut ui.new_child(UiBuilder::new().max_rect(main).id_salt("page"));
-        list.set_clip_rect(main);
-        // A salt per page so each one opens at the top. A match keeps the
-        // place in the list it was opened from.
-        let place = if open { Page::Matches } else { self.view.page.clone() };
-        let scrolled = ScrollArea::vertical().id_salt(format!("{place:?}")).auto_shrink(false).show(list, |ui| {
+        let body = &mut ui.new_child(UiBuilder::new().max_rect(full).id_salt("page"));
+        body.set_clip_rect(full);
+        // A salt per page so each one opens at the top, and the list of matches
+        // is where it was left on the way back from one.
+        let place = self.view.page.clone();
+        let scrolled = ScrollArea::vertical().id_salt(format!("{place:?}")).auto_shrink(false).show(body, |ui| {
             let left = chrome::RAIL + 40.0;
-            let spare = ((main.width() - left - 32.0 - PAGE_WIDTH) / 2.0).max(0.0);
+            let spare = ((full.width() - left - 32.0 - PAGE_WIDTH) / 2.0).max(0.0);
             let mut page = ui.available_rect_before_wrap();
             page.min += vec2(left + spare, PAGE_TOP);
             page.max.x -= 32.0 + spare;
@@ -894,17 +891,8 @@ impl App {
             });
             ui.add_space(40.0);
         });
-        let cover = |offset: f32| (offset / 48.0).clamp(0.0, 1.0);
-        let beside = open.then(|| {
-            let pane = full.with_min_x(main.right());
-            let offset = pages::match_detail(ui, pane, &self.data, &self.view.page, actions);
-            chrome::Beside { width: beside, cover: cover(offset) }
-        });
-        let page = cover(scrolled.state.clamped_offset().y);
-        let closed = chrome::strip(ui, chrome::RAIL, page, beside, self.game_running, |ui| self.banner(ui, actions));
-        if closed {
-            actions.push(Action::Go(Page::Matches));
-        }
+        let cover = (scrolled.state.clamped_offset().y / 48.0).clamp(0.0, 1.0);
+        chrome::strip(ui, chrome::RAIL, cover, self.game_running, |ui| self.banner(ui, actions));
     }
 
     fn play(&self) -> Play {
@@ -925,7 +913,8 @@ impl App {
         match view.page {
             Page::Overview => pages::overview(ui, data, view, now, actions),
             Page::Live => pages::live(ui, data, play, now, actions),
-            Page::Matches | Page::Match(_) => pages::matches(ui, data, view, now, actions),
+            Page::Matches => pages::matches(ui, data, view, now, actions),
+            Page::Match(_) => pages::match_detail(ui, data, &view.page, now, actions),
             Page::Agents => pages::agents(ui, data, view, actions),
             Page::Maps => pages::maps(ui, data, view, actions),
             Page::Progress => pages::progress(ui, data, view, now, actions),

@@ -8,8 +8,8 @@ use eframe::egui::{
 };
 
 use crate::state::{Action, Page};
-use crate::theme::{self, BG, FIELD, HOVER, LOSS, SOFT, TEXT, WIN};
-use crate::widgets::{focus_ring, secondary, text};
+use crate::theme::{self, BG, HOVER, LOSS, SOFT, TEXT, WIN};
+use crate::widgets::{focus_ring, text};
 
 /// Width of the page list.
 pub const RAIL: f32 = 84.0;
@@ -159,33 +159,14 @@ fn draw_icon(painter: &Painter, origin: Pos2, page: &Page, line: Stroke) {
     }
 }
 
-/// An open match at the right of the window.
-pub struct Beside {
-    pub width: f32,
-    /// How far it has scrolled under the strip, from 0 to 1.
-    pub cover: f32,
-}
-
 /// The strip across the top of the window: it moves the window and holds
-/// `notice`, the window buttons and the way out of an open match, which it
-/// returns. `cover` is how far the page under it has scrolled, from 0 to 1.
-pub fn strip(
-    ui: &Ui,
-    left: f32,
-    cover: f32,
-    beside: Option<Beside>,
-    playing: bool,
-    notice: impl FnOnce(&mut Ui),
-) -> bool {
+/// `notice` and the window buttons. `cover` is how far the page under it has
+/// scrolled, from 0 to 1.
+pub fn strip(ui: &Ui, left: f32, cover: f32, playing: bool, notice: impl FnOnce(&mut Ui)) {
     let window = ui.ctx().content_rect();
     let area = Rect::from_min_max(pos2(window.left() + left, window.top()), pos2(window.right(), window.top() + STRIP));
-    let mut closed = false;
     layer(ui, "strip", area, |ui, bar| {
-        let page = bar.with_max_x(bar.right() - beside.as_ref().map_or(0.0, |b| b.width));
-        ui.painter().rect_filled(page, 0, BG.gamma_multiply(0.985 * cover));
-        if let Some(beside) = &beside {
-            ui.painter().rect_filled(bar.with_min_x(page.right()), 0, FIELD.gamma_multiply(0.985 * beside.cover));
-        }
+        ui.painter().rect_filled(bar, 0, BG.gamma_multiply(0.985 * cover));
         // First, so the controls drawn over it win the pointer.
         let handle = ui.interact(bar, ui.scope_id().with("window-drag"), Sense::click_and_drag());
         if handle.double_clicked() {
@@ -198,13 +179,7 @@ pub fn strip(
         let ui = &mut ui.new_child(UiBuilder::new().max_rect(buttons).layout(row));
         ui.spacing_mut().item_spacing.x = 0.0;
         window_buttons(ui);
-        if beside.is_some() {
-            let corner = Rect::from_min_size(pos2(page.right() + 24.0, bar.top()), vec2(140.0, STRIP));
-            let ui = &mut ui.new_child(UiBuilder::new().max_rect(corner).layout(Layout::left_to_right(Align::Center)));
-            closed = secondary(ui, "Close match").on_hover_text("Or press Esc").clicked();
-        }
-        let mut free = Rect::from_min_max(bar.min + vec2(40.0, 0.0), buttons.left_bottom());
-        free.max.x = free.max.x.min(page.right() - 16.0);
+        let free = Rect::from_min_max(bar.min + vec2(40.0, 0.0), buttons.left_bottom());
         let row = Layout::left_to_right(Align::Center);
         let ui = &mut ui.new_child(UiBuilder::new().max_rect(free).layout(row));
         ui.spacing_mut().item_spacing.x = 8.0;
@@ -216,7 +191,6 @@ pub fn strip(
             });
         }
     });
-    closed
 }
 
 /// Close, maximise and minimise, from the right.

@@ -1,8 +1,8 @@
 //! A plain data table: painted rows, right-aligned figures, whole-row clicks.
 
 use eframe::egui::{
-    self, Align, Align2, Color32, CornerRadius, CursorIcon, FontId, Rect, Role, Sense, Stroke, StrokeKind, Ui, Vec2,
-    WidgetInfo, pos2,
+    self, Align, Align2, Color32, CornerRadius, CursorIcon, FontId, Rect, Role, Sense, Stroke, Ui, Vec2, WidgetInfo,
+    pos2,
     text::{LayoutJob, TextWrapping},
     vec2,
 };
@@ -53,8 +53,6 @@ pub enum Cell {
         agent: String,
         result: MatchResult,
         mode: String,
-        /// Shown beside the list right now.
-        open: bool,
     },
 }
 
@@ -66,7 +64,7 @@ impl Cell {
             Self::Marked(s, _) => (*s).to_owned(),
             Self::Rank(r) => rank::label(r),
             Self::Tinted(s, _) => s.clone(),
-            Self::Game { map, agent, result, mode, .. } => {
+            Self::Game { map, agent, result, mode } => {
                 format!("{} on {map} as {agent}, {}", format::result(*result), format::title_case(mode))
             }
         }
@@ -272,22 +270,17 @@ pub fn show(
             });
             let card = row.iter().any(|cell| matches!(cell, Cell::Game { .. }));
             let hovered = clickable && response.hovered();
-            let lit = hovered || row.iter().any(|cell| matches!(cell, Cell::Game { open: true, .. }));
-            if card || lit {
+            if card || hovered {
                 let shape = if card { rect.with_max_y(rect.bottom() - CARD_GAP) } else { rect };
-                ui.painter().rect_filled(shape, theme::RADIUS, if lit { HOVER } else { PANEL });
+                ui.painter().rect_filled(shape, theme::RADIUS, if hovered { HOVER } else { PANEL });
             }
             for ((column, cell), value) in columns
                 .iter()
                 .zip(cells(if card { rect.with_max_y(rect.bottom() - CARD_GAP) } else { rect }, columns))
                 .zip(row)
             {
-                if let Cell::Game { map, agent, result, mode, open } = value {
-                    game(ui, cell, map, agent, *result, mode, hovered || *open);
-                    if *open {
-                        let card = rect.with_max_y(rect.bottom() - CARD_GAP);
-                        ui.painter().rect_stroke(card, theme::RADIUS, Stroke::new(1.5, TEXT), StrokeKind::Inside);
-                    }
+                if let Cell::Game { map, agent, result, mode } = value {
+                    game(ui, cell, map, agent, *result, mode, hovered);
                     continue;
                 }
                 let (font, color) = value.style();

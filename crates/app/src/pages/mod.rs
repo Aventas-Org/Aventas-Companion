@@ -80,13 +80,7 @@ pub(crate) fn match_row(game: &Match, now: i64) -> Vec<Cell> {
         result => result_color(result),
     };
     vec![
-        Cell::Game {
-            map: game.map.clone(),
-            agent: game.agent.clone(),
-            result: game.result,
-            mode: game.mode.clone(),
-            open: false,
-        },
+        Cell::Game { map: game.map.clone(), agent: game.agent.clone(), result: game.result, mode: game.mode.clone() },
         Cell::Tinted(format::score(game), score),
         Cell::Number(format!("{}/{}/{}", game.kills, game.deaths, game.assists)),
         Cell::Number(format::ratio(game.kd())),

@@ -116,23 +116,36 @@ fn the_overview_shows_its_side_panel() {
 }
 
 #[test]
-fn a_match_opens_beside_the_list() {
-    let mut window = sample();
+fn a_match_opens_on_a_page_of_its_own() {
+    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1500.0]);
     go(&mut window, Page::Matches);
     window.get_all_by_label_contains("Match Win on Bind as Jett").next().unwrap().click();
     window.run_steps(4);
     let first = app(&mut window).page().clone();
     assert!(matches!(first, Page::Match(_)));
+    for stat in ["Kills: 21", "Deaths: 14", "Assists: 5", "K/D: 1.50"] {
+        window.get_by_label(stat);
+    }
     window.get_by_label("Rounds and scoreboard");
     window.get_by_label_contains("K/D: 1.50, your average is 1.19");
-    shoot(&mut window, "match");
+    assert!(window.query_by_label("Losses").is_none(), "the list makes way for the match");
+    assert!(window.query_by_label("Newer match").is_none(), "this is the latest one");
+    shoot(&mut window, "match-tall");
 
-    // The list is still there to pick another from.
-    window.get_all_by_label_contains("Match Loss").next().unwrap().click();
+    window.get_by_label("Older match").click();
     window.run_steps(4);
     let second = app(&mut window).page().clone();
     assert!(matches!(second, Page::Match(_)) && second != first);
-    window.get_by_label("Close match").click();
+    window.get_by_label("Newer match").click();
+    window.run_steps(4);
+    assert_eq!(app(&mut window).page(), &first);
+
+    window.get_by_label("Your other matches on Bind");
+    window.get_all_by_label_contains("Match Loss on Bind").next().unwrap().click();
+    window.run_steps(4);
+    let third = app(&mut window).page().clone();
+    assert!(matches!(third, Page::Match(_)) && third != first);
+    window.get_by_label("Back to matches").click();
     window.run_steps(4);
     assert_eq!(app(&mut window).page(), &Page::Matches);
 
@@ -140,6 +153,30 @@ fn a_match_opens_beside_the_list() {
     window.key_press(eframe::egui::Key::Escape);
     window.run_steps(4);
     assert_eq!(app(&mut window).page(), &Page::Matches);
+}
+
+#[test]
+fn going_back_keeps_the_place_in_the_list() {
+    let mut window = sample();
+    go(&mut window, Page::Matches);
+    window.event(eframe::egui::Event::PointerMoved(eframe::egui::pos2(700.0, 500.0)));
+    window.event(eframe::egui::Event::MouseWheel {
+        unit: eframe::egui::MouseWheelUnit::Point,
+        delta: eframe::egui::vec2(0.0, -600.0),
+        phase: eframe::egui::TouchPhase::Move,
+        source: eframe::egui::MouseWheelSource::Wheel,
+        modifiers: Default::default(),
+    });
+    window.run_steps(30);
+    let top = |window: &Window| window.get_by_label("Losses").rect().top();
+    let left_at = top(&window);
+    assert!(left_at < 0.0, "the list scrolled");
+    go(&mut window, latest_match());
+    assert!(window.get_by_label("Back to matches").rect().top() > 0.0, "a match opens at the top");
+    shoot(&mut window, "match");
+    window.key_press(eframe::egui::Key::Escape);
+    window.run_steps(4);
+    assert_eq!(top(&window), left_at);
 }
 
 #[test]
@@ -172,6 +209,16 @@ fn a_wide_window_keeps_the_page_together() {
     window.run_steps(30);
     assert!(window.get_by_label("Last matches").rect().top() < 400.0, "the page scrolls");
     shoot(&mut window, "wide-scrolled");
+}
+
+#[test]
+fn a_match_fits_small_and_full_screens() {
+    for (size, name) in [([1000.0, 640.0], "small-match"), ([1920.0, 1080.0], "wide-match")] {
+        let mut window = open(Demo::default(), Mode::Sample, size);
+        go(&mut window, latest_match());
+        assert!(window.get_by_label("Headshots: 28%").rect().right() <= size[0]);
+        shoot(&mut window, name);
+    }
 }
 
 #[test]
