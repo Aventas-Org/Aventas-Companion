@@ -703,3 +703,15 @@ fn this_version_says_what_is_new() {
     let part = parts.find(|part| part.lines().next() == Some(aventas_core::VERSION)).expect("a part for this version");
     assert!(part.lines().any(|line| line.starts_with("- ")));
 }
+
+#[test]
+fn discord_needs_no_account() {
+    for mode in [Mode::SignedOut, Mode::Sample, Mode::Member] {
+        let mut window = open(Demo::default(), mode, [1240.0, 800.0]);
+        assert!(app(&mut window).shown_on_discord().is_none());
+        app(&mut window).game(GameEvent::Started);
+        assert!(app(&mut window).shown_on_discord().is_some(), "{mode:?}");
+        app(&mut window).game(GameEvent::Ended);
+        assert!(app(&mut window).shown_on_discord().is_none());
+    }
+}

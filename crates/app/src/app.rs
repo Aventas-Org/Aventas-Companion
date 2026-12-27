@@ -773,6 +773,12 @@ impl App {
         }
     }
 
+    /// Since when Discord should say the player is in a game. Needs no account.
+    pub fn shown_on_discord(&self) -> Option<i64> {
+        let wanted = self.game_running && self.settings.discord && self.settings.watch_game;
+        self.played_since.filter(|_| wanted)
+    }
+
     /// Schedules the refresh and recap for a session that began at `start`.
     pub fn session_ended(&mut self, start: i64) {
         self.session_start = Some(start);
@@ -836,9 +842,9 @@ impl App {
         }
         self.look_back(ctx);
         self.watch_for_update(ctx);
-        let show = self.game_running && self.settings.discord && self.settings.watch_game && self.mode == Mode::Member;
+        let playing = self.shown_on_discord();
         if let Some(presence) = &mut self.presence {
-            presence.set(self.played_since.filter(|_| show));
+            presence.set(playing);
         }
         let following = self.view.page == Page::Live && self.game_running && self.mode == Mode::Member;
         if following && !self.data.matches.loading {

@@ -164,7 +164,7 @@ pub(super) fn discord(ui: &mut Ui, settings: &mut Settings) -> bool {
                     ui,
                     &mut settings.discord,
                     "Show on Discord while you play",
-                    "Your Discord status says you're playing VALORANT, tracked by Aventas. It never includes your rank or stats.",
+                    "Your Discord status says you're playing VALORANT with Aventas Companion. It never includes your rank or stats.",
                 )
             })
             .inner

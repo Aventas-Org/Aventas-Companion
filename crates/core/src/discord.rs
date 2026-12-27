@@ -60,7 +60,7 @@ fn greet(pipe: &mut (impl Read + Write), application: &str) -> io::Result<()> {
 fn show(pipe: &mut (impl Read + Write), since: i64) -> io::Result<()> {
     let activity = json!({
         "details": "Playing VALORANT",
-        "state": "Tracked by Aventas",
+        "state": "With Aventas Companion",
         "timestamps": { "start": since },
         "buttons": [{ "label": "See Aventas Companion", "url": format!("{}/tracker", crate::SITE) }],
     });
@@ -179,7 +179,7 @@ mod tests {
         show(&mut discord, 1_800_000_000_000).unwrap();
         let sent: Value = serde_json::from_slice(&discord.sent[8..]).unwrap();
         assert_eq!(sent["cmd"], "SET_ACTIVITY");
-        assert_eq!(sent["args"]["activity"]["state"], "Tracked by Aventas");
+        assert_eq!(sent["args"]["activity"]["state"], "With Aventas Companion");
     }
 
     #[test]
