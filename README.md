@@ -17,7 +17,7 @@ A VALORANT stats tracker for Windows, written in Rust. It signs in with your Ave
 
 | Path | What it holds |
 | --- | --- |
-| `crates/core` | API client, browser sign-in, settings, match review, recaps, Discord status, game detection, game art, signed updates. No UI. |
+| `crates/core` | API client, browser sign-in, settings, match review, the Grind, recaps, Discord status, game detection, game art, signed updates. No UI. |
 | `crates/app` | The window, built with [egui](https://github.com/emilk/egui), plus tray, startup and link handling. |
 | `installer` | Inno Setup script for a per-user installer. |
 | `scripts` | Fixture capture, installer build and Windows smoke test. |
@@ -41,7 +41,9 @@ After the website's Companion API changes, recapture its responses and run the t
 bun scripts/capture-api-fixtures.ts ../Aventas-website
 ```
 
-This also records what the website's match review says about each sample match. The tests check that `crates/core/src/review.rs` agrees, so run it after changing the review on either side.
+This also records what the website's match review and Grind rules make of the sample matches. The tests check that `review.rs` and `grind.rs` in `crates/core` agree, so run it after changing either side.
+
+Before a release, go through [the checks to do by hand on a Windows PC](docs/test-on-your-pc.md).
 
 ## Privacy and fair play
 

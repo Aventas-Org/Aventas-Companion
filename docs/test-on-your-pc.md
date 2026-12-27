@@ -1,0 +1,64 @@
+# Try the app on your Windows PC
+
+Go through the steps in order and tick what works. If something is wrong, take a screenshot and note the step number.
+
+You don't need a tester account for parts 1 to 5: they use sample data.
+
+## 1. Install
+
+- [ ] 1.1 Run `AventasCompanionSetup.exe`. Windows may say "Windows protected your PC", because the installer isn't signed yet. Choose **More info**, then **Run anyway**.
+- [ ] 1.2 The app opens on the sign-in screen, with sharp words and pictures.
+- [ ] 1.3 Choose sample data. The Overview shows "Nova" with an agent and a map behind it.
+
+## 2. The window
+
+- [ ] 2.1 Drag the window by its top edge. Make it bigger and smaller from a corner.
+- [ ] 2.2 Minimise, maximise and restore it with the buttons at the top right.
+- [ ] 2.3 Close it. Its icon stays near the clock (look under the small arrow). Click the icon and the window comes back.
+- [ ] 2.4 Open the app again from the Start menu while it's running. The same window comes forward, not a second one.
+
+## 3. Every page
+
+- [ ] 3.1 Click each entry on the left. Nothing is cut off, overlapping or empty.
+- [ ] 3.2 On **Matches**, open a match. You see a score and a grade. Press Esc to close it.
+- [ ] 3.3 On **Grind**, you see a level, four missions, badges and agents.
+- [ ] 3.4 On **Overview**, choose **All insights** further down.
+
+## 4. Share cards
+
+- [ ] 4.1 Open a match and choose **Share this match**. A picture appears within a few seconds.
+- [ ] 4.2 Choose **Copy picture**, then paste into a Discord chat to yourself. The whole picture arrives.
+- [ ] 4.3 Choose **Save picture**, then **Show it**. The folder opens with the picture selected.
+- [ ] 4.4 Do the same from **Live** and from **Last week** on the Overview, if you see it there.
+
+## 5. Settings and recap
+
+- [ ] 5.1 In **Settings**, choose **Show an example recap**. A small window appears at the bottom right, above the taskbar. **See matches** brings the app forward.
+- [ ] 5.2 Turn on **Start with Windows** and restart the PC. The app starts quietly near the clock.
+- [ ] 5.3 Turn it off again.
+
+## 6. With VALORANT
+
+- [ ] 6.1 Start VALORANT with the app running. Within about 10 seconds, a green dot appears on **Live**.
+- [ ] 6.2 The game runs as usual, and the app never appears on top of it.
+- [ ] 6.3 Close the game. The dot goes away.
+
+## 7. Signing in
+
+This needs an account on the tester list, and the website's Companion open to testers. Skip it until then.
+
+- [ ] 7.1 Choose **Sign in with browser**. The website opens, and the browser hands you back to the app.
+- [ ] 7.2 The welcome appears once: your settings, then a first goal if you have matches.
+- [ ] 7.3 Close the app fully (right-click its icon, **Quit**) and open it again. You're still signed in.
+- [ ] 7.4 Sign out in **Settings**.
+
+## 8. Discord status
+
+This needs a build with a Discord application ID, and it only shows for a signed-in member.
+
+- [ ] 8.1 With Discord open, start VALORANT. Your Discord profile shows "Playing VALORANT" and "Tracked by Aventas" within about 30 seconds.
+- [ ] 8.2 Turn off **Show on Discord while you play** in Settings. The status goes away.
+
+## 9. Uninstall
+
+- [ ] 9.1 Remove Aventas Companion under Windows **Settings**, **Apps**. It goes without errors.

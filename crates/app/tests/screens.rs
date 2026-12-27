@@ -15,7 +15,10 @@ use aventas_core::game::GameEvent;
 use aventas_core::model::MatchResult;
 use aventas_core::recap::{Recap, Span};
 use eframe::egui::UiBuilder;
-use egui_kittest::{Harness, kittest::Queryable};
+use egui_kittest::{
+    Harness,
+    kittest::{NodeT, Queryable},
+};
 
 struct Status(u16);
 impl Transport for Status {
@@ -294,6 +297,61 @@ fn recap_window(shown: Recap) -> Harness<'static, Option<recap::Choice>> {
     window
 }
 
+#[test]
+fn the_grind_shows_level_missions_and_badges() {
+    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1500.0]);
+    go(&mut window, Page::Grind);
+    window.get_by_label_contains(" XP to level ");
+    window.get_by_label("This week's missions");
+    window.get_by_label_contains("Heater: ");
+    window.get_by_label_contains("Regular: ");
+    shoot(&mut window, "grind-tall");
+}
+
+/// Serves matches one short page at a time.
+struct Slow(Demo);
+impl Transport for Slow {
+    fn send(&self, path: &str, body: Option<&serde_json::Value>) -> Result<Reply, ApiError> {
+        let mut reply = self.0.send(path, body)?;
+        if let Some((_, offset)) = path.split_once("matches?").and_then(|(_, query)| query.split_once("offset=")) {
+            let mut page: serde_json::Value = serde_json::from_str(&reply.body).expect("sample data");
+            let start: usize = offset.parse().expect("an offset");
+            let games = page["matches"].as_array().expect("matches").iter().skip(start).take(15).cloned().collect();
+            page["matches"] = games;
+            page["offset"] = start.into();
+            reply.body = page.to_string();
+        }
+        Ok(reply)
+    }
+}
+
+#[test]
+fn the_level_waits_for_every_match() {
+    fn level(transport: impl Transport + 'static) -> String {
+        let mut window = open(transport, Mode::Sample, [1240.0, 800.0]);
+        go(&mut window, Page::Grind);
+        window.run_steps(8);
+        window.get_by_label_contains(" XP to level ").accesskit_node().value().expect("a label")
+    }
+    assert_eq!(level(Slow(Demo::default())), level(Demo::default()));
+}
+
+#[test]
+fn every_insight_is_listed() {
+    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1500.0]);
+    window.get_by_label("All insights").click();
+    window.run_steps(4);
+    assert_eq!(app(&mut window).page(), &Page::Insights);
+    for insight in Api::new(Demo::default()).insights().unwrap().insights {
+        window.get_by_label(&insight.title);
+    }
+    shoot(&mut window, "insights");
+
+    let mut window = open(EmptyMember, Mode::Member, [1240.0, 800.0]);
+    go(&mut window, Page::Insights);
+    window.get_by_label("No insights yet");
+}
+
 /// The sample transport under a member's session, as after a real game.
 #[test]
 fn a_finished_session_waits_for_its_matches() {
@@ -317,7 +375,7 @@ fn a_new_member_sees_no_invented_rank() {
     shoot(&mut window, "empty");
     go(&mut window, Page::Live);
     window.get_by_label("Start the game and this page follows your session.");
-    for page in [Page::Matches, Page::Agents, Page::Maps, Page::Progress, Page::Goals] {
+    for page in [Page::Matches, Page::Agents, Page::Maps, Page::Progress, Page::Grind, Page::Goals] {
         go(&mut window, page);
         window.get_by_label("No matches yet");
     }
@@ -371,8 +429,12 @@ fn fits_the_smallest_window() {
         }
         shoot(&mut window, &format!("small-{}", label.to_lowercase()));
     }
-    let game = Api::new(Demo::default()).matches(0, 1).unwrap().matches.remove(0);
-    go(&mut window, Page::Match(game.id));
+    go(&mut window, Page::Insights);
+    for node in window.query_all_by_label_contains("") {
+        assert!(node.rect().right() <= 1000.0, "{node:?} runs off the window");
+    }
+    shoot(&mut window, "small-insights");
+    go(&mut window, latest_match());
     for node in window.query_all_by_label_contains("") {
         assert!(node.rect().right() <= 1000.0, "{node:?} runs off the window");
     }
@@ -465,6 +527,7 @@ fn shared_pictures_are_full_size() {
     let loss = games.iter().find(|m| m.result == MatchResult::Defeat).unwrap();
     let week = Recap::week(&games, games[12].played_at, games[0].played_at + 1).unwrap();
     for (name, subject) in [
+        ("card-korean", Subject::Match(Box::new(games[1].clone()))),
         ("card-match", Subject::Match(Box::new(games[0].clone()))),
         ("card-loss", Subject::Match(Box::new(loss.clone()))),
         ("card-session", Subject::Recap(Box::new(Recap::example()))),
@@ -473,7 +536,8 @@ fn shared_pictures_are_full_size() {
         let accent = theme::accent_named("teal").unwrap();
         let now = aventas_companion::format::now_ms();
         let title = Some("Entry Fragger".to_owned());
-        let card = Card { player: "Nova#AVNT".into(), title, accent, subject, now };
+        let player = if name == "card-korean" { "\u{bc1c}\u{b85c}\u{b780}\u{d2b8}#KR1" } else { "Nova#AVNT" }.into();
+        let card = Card { player, title, accent, subject, now };
         let picture = studio.picture(&card).expect("a picture");
         assert_eq!(picture.resolution(), [1080, 1350]);
         std::fs::rename(share::save(&picture, &card, &dir).unwrap(), dir.join(format!("{name}.png"))).unwrap();

@@ -17,6 +17,7 @@ name = "aventas_companion"
 aventas-core = { path = "../core" }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 eframe = { version = "0.38", default-features = false, features = ["wgpu", "accesskit", "clipboard", "links", "system_fonts"] }
+egui_system_font_provider = "0.38"
 image = { version = "0.25", default-features = false, features = ["png"] }
 interprocess = "2.4"
 serde_json.workspace = true

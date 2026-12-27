@@ -106,6 +106,9 @@ fn body(ui: &mut Ui, data: &Data, view: &View, dashboard: &Dashboard, now: i64, 
             if !dashboard.insights.is_empty() {
                 section(ui, "What stands out");
                 insights(ui, &dashboard.insights);
+                if quiet(ui, "All insights").clicked() {
+                    actions.push(Action::Go(Page::Insights));
+                }
             }
         });
         ui.add_space(gap);

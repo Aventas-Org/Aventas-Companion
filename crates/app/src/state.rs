@@ -87,6 +87,10 @@ pub enum Page {
     Agents,
     Maps,
     Progress,
+    /// Every generated observation, reached from Overview and Progress.
+    Insights,
+    /// Level, missions, badges and mastery.
+    Grind,
     Goals,
     Players,
     Player(String),
@@ -98,13 +102,14 @@ pub enum Page {
 }
 
 impl Page {
-    pub const NAV: [(Self, &'static str); 9] = [
+    pub const NAV: [(Self, &'static str); 10] = [
         (Self::Overview, "Overview"),
         (Self::Live, "Live"),
         (Self::Matches, "Matches"),
         (Self::Agents, "Agents"),
         (Self::Maps, "Maps"),
         (Self::Progress, "Progress"),
+        (Self::Grind, "Grind"),
         (Self::Goals, "Goals"),
         (Self::Players, "Players"),
         (Self::Settings, "Settings"),
@@ -114,6 +119,7 @@ impl Page {
     pub fn section(&self) -> Self {
         match self {
             Self::Match(_) => Self::Matches,
+            Self::Insights => Self::Progress,
             Self::Player(_) | Self::Compare(_) => Self::Players,
             other => other.clone(),
         }

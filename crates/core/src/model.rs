@@ -135,6 +135,8 @@ pub struct Breakdown {
 #[derive(Debug, Clone, Deserialize)]
 pub struct Insight {
     pub id: String,
+    #[serde(default)]
+    pub category: String,
     pub title: String,
     pub body: String,
     pub stat: String,

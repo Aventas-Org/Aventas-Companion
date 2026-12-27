@@ -366,7 +366,14 @@ impl App {
                 need!(matches, |api: Api| Event::Matches(api.matches(0, MATCH_PAGE)));
                 need!(dashboard, |api: Api| Event::Dashboard(api.dashboard()));
             }
-            Page::Matches | Page::Live => need!(matches, |api: Api| Event::Matches(api.matches(0, MATCH_PAGE))),
+            Page::Insights => {
+                need!(insights, |api: Api| Event::Insights(api.insights()));
+                // For the picture at the top.
+                need!(matches, |api: Api| Event::Matches(api.matches(0, MATCH_PAGE)));
+            }
+            Page::Matches | Page::Live | Page::Grind => {
+                need!(matches, |api: Api| Event::Matches(api.matches(0, MATCH_PAGE)))
+            }
             Page::Match(id) => {
                 need!(detail, |api: Api| {
                     let reply = api.match_detail(&id).map(Box::new);
@@ -407,7 +414,8 @@ impl App {
         keep!(profile, pro);
         match self.view.page {
             Page::Overview => keep!(dashboard, progress, matches),
-            Page::Matches | Page::Live => keep!(matches),
+            Page::Matches | Page::Live | Page::Grind => keep!(matches),
+            Page::Insights => keep!(insights, matches),
             Page::Match(_) => keep!(detail, matches, dashboard),
             Page::Agents => keep!(agents),
             Page::Maps => keep!(maps),
@@ -921,6 +929,8 @@ impl App {
             Page::Agents => pages::agents(ui, data, view, actions),
             Page::Maps => pages::maps(ui, data, view, actions),
             Page::Progress => pages::progress(ui, data, view, now, actions),
+            Page::Insights => pages::all_insights(ui, data, actions),
+            Page::Grind => pages::grind_page(ui, data, now, actions),
             Page::Goals => pages::goals(ui, data, goals, view, self.notice.as_deref(), now, actions),
             Page::Compare(_) => pages::compare(ui, data, actions),
             Page::Players => pages::players(ui, data, view, actions),
