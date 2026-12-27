@@ -352,6 +352,8 @@ fn sign_in_waits_for_the_browser_and_can_be_cancelled() {
     window.get_by_label("Sign in with browser").click();
     window.run_steps(4);
     window.get_by_label("Open the page again");
+    window.get_by_label_contains("choose Open Aventas Companion");
+    shoot(&mut window, "sign-in-waiting");
     app(&mut window).accept_link(&format!("aventas://auth?code={}&state=forged", "a".repeat(64)));
     window.run_steps(4);
     window.get_by_label_contains("started somewhere else");

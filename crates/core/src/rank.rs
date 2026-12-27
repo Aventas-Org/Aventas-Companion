@@ -8,6 +8,19 @@ pub const TIERS: [&str; 9] =
 /// Ladder points per tier: three divisions of 100 RR.
 pub const TIER_POINTS: f64 = 300.0;
 
+/// Tier and division, read once: the division may also arrive inside the tier,
+/// as in "Diamond 2".
+fn parts(rank: &RankRef) -> (&str, u32) {
+    let tier = rank.tier.trim();
+    match tier.rsplit_once(' ') {
+        Some((name, number)) => match number.parse() {
+            Ok(division) => (name.trim_end(), division),
+            Err(_) => (tier, rank.division),
+        },
+        None => (tier, rank.division),
+    }
+}
+
 /// Position on the ladder, or `None` for a tier this client does not know.
 ///
 /// ```
@@ -16,8 +29,9 @@ pub const TIER_POINTS: f64 = 300.0;
 /// assert_eq!(ladder(&d2), Some(1674.0));
 /// ```
 pub fn ladder(rank: &RankRef) -> Option<f64> {
-    let tier = TIERS.iter().position(|t| t.eq_ignore_ascii_case(&rank.tier))?;
-    let division = if rank.tier.eq_ignore_ascii_case("Radiant") { 0 } else { rank.division.clamp(1, 3) - 1 };
+    let (name, division) = parts(rank);
+    let tier = TIERS.iter().position(|t| t.eq_ignore_ascii_case(name))?;
+    let division = if name.eq_ignore_ascii_case("Radiant") { 0 } else { division.clamp(1, 3) - 1 };
     // Immortal and Radiant RR runs past 100; clamp so tiers never overlap.
     Some(tier as f64 * TIER_POINTS + f64::from(division) * 100.0 + f64::from(rank.rr.clamp(0, 100)))
 }
@@ -29,22 +43,27 @@ pub fn at(points: f64) -> RankRef {
     RankRef { tier: TIERS[tier].into(), division: (step % 3) as u32 + 1, rr: 0 }
 }
 
+/// The rank as players write it. Radiant and Unranked have no division.
 pub fn label(rank: &RankRef) -> String {
-    if rank.tier.eq_ignore_ascii_case("Radiant") {
-        rank.tier.clone()
+    let (tier, division) = parts(rank);
+    if tier.is_empty() {
+        "Unranked".into()
+    } else if tier.eq_ignore_ascii_case("Radiant") || tier.eq_ignore_ascii_case("Unranked") {
+        tier.into()
     } else {
-        format!("{} {}", rank.tier, rank.division)
+        format!("{tier} {division}")
     }
 }
 
 /// The next division and the RR still needed for it. From Immortal up,
 /// promotion depends on the leaderboard, so there is no fixed distance.
 pub fn next(rank: &RankRef) -> Option<(String, i32)> {
-    let tier = TIERS.iter().position(|t| t.eq_ignore_ascii_case(&rank.tier))?;
+    let (name, division) = parts(rank);
+    let tier = TIERS.iter().position(|t| t.eq_ignore_ascii_case(name))?;
     if tier >= 7 {
         return None;
     }
-    let (tier, division) = if rank.division < 3 { (tier, rank.division + 1) } else { (tier + 1, 1) };
+    let (tier, division) = if division < 3 { (tier, division + 1) } else { (tier + 1, 1) };
     let next = RankRef { tier: TIERS[tier].into(), division, rr: 0 };
     Some((label(&next), (100 - rank.rr).clamp(0, 100)))
 }
@@ -72,6 +91,16 @@ mod tests {
         assert!(points.windows(2).all(|w| w[0] < w[1]), "{points:?}");
         assert_eq!(ladder(&rank("Unranked", 1, 0)), None);
         assert_eq!(label(&rank("Radiant", 1, 600)), "Radiant");
+    }
+
+    #[test]
+    fn a_division_is_named_once_and_only_where_there_is_one() {
+        let named_twice = rank("Diamond 2", 1, 74);
+        assert_eq!(label(&named_twice), "Diamond 2");
+        assert_eq!(ladder(&named_twice), ladder(&rank("Diamond", 2, 74)));
+        assert_eq!(next(&named_twice), Some(("Diamond 3".into(), 26)));
+        assert_eq!(label(&rank("Unranked", 1, 0)), "Unranked");
+        assert_eq!(label(&rank("", 1, 0)), "Unranked");
     }
 
     #[test]
