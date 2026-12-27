@@ -91,7 +91,7 @@ fn entry(ui: &Ui, rect: Rect, page: &Page, label: &str, on: bool, mark: bool) ->
     let response = ui.interact(rect, ui.scope_id().with(label), Sense::click());
     response.widget_info(|| WidgetInfo::selected(Role::Button, true, on, label));
     let color = if on {
-        ui.painter().rect_filled(rect, 12, TEXT);
+        ui.painter().rect_filled(rect, 12, theme::accent(ui.ctx()));
         BG
     } else if response.hovered() {
         ui.painter().rect_filled(rect, 12, Color32::from_white_alpha(18));

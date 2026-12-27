@@ -51,7 +51,7 @@ pub enum MatchResult {
     Other,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Match {
     pub id: String,
@@ -286,6 +286,43 @@ pub struct PublicProfile {
 #[derive(Debug, Clone, Deserialize)]
 pub struct PublicPlayer {
     pub player: PublicProfile,
+}
+
+/// What a Pro member picked on the website. The site only stores these ids.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ProPrefs {
+    pub accent: Option<String>,
+    pub title: Option<String>,
+    pub showcase_badge: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, Deserialize)]
+pub struct Pro {
+    pub active: bool,
+    /// Unix milliseconds.
+    pub until: Option<i64>,
+    pub prefs: ProPrefs,
+}
+
+impl ProPrefs {
+    pub fn badge_name(&self) -> Option<&'static str> {
+        Some(match self.showcase_badge.as_deref()? {
+            "veteran" => "Veteran",
+            "closer" => "Closer",
+            "heater" => "Heater",
+            "standout" => "Standout",
+            "deadeye" => "Deadeye",
+            "carry" => "Carry",
+            "cartographer" => "Cartographer",
+            "flex" => "Flex",
+            "pool" => "Agent Pool",
+            "otp" => "One-Trick",
+            "ace" => "Ace Hunter",
+            "regular" => "Regular",
+            _ => return None,
+        })
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

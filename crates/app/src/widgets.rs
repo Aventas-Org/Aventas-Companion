@@ -1,7 +1,7 @@
 //! Small shared pieces.
 
 use aventas_core::api::ApiError;
-use aventas_core::model::{Match, MatchResult, Period, RankRef, Statistics};
+use aventas_core::model::{Match, MatchResult, Period, ProPrefs, RankRef, Statistics};
 use aventas_core::rank;
 use eframe::egui::{
     self, Align, Align2, Button, Color32, CornerRadius, FontId, Layout, Pos2, Rect, Response, RichText, Role, Sense,
@@ -29,7 +29,7 @@ pub fn display(value: impl Into<String>, size: f32) -> RichText {
 }
 
 /// The same for painted text.
-fn paint_display(ui: &Ui, at: Pos2, align: Align2, value: &str, size: f32, color: Color32) -> Rect {
+pub fn paint_display(ui: &Ui, at: Pos2, align: Align2, value: &str, size: f32, color: Color32) -> Rect {
     let format = TextFormat { extra_letter_spacing: size * -0.04, ..TextFormat::simple(theme::semibold(size), color) };
     let galley = ui.painter().layout_job(LayoutJob::single_section(value.to_owned(), format));
     let rect = align.anchor_size(at, galley.size());
@@ -273,6 +273,8 @@ pub struct Hero<'a> {
     pub tag: Option<&'a str>,
     pub rank: &'a RankRef,
     pub peak: &'a RankRef,
+    /// Shown beside the player's own name while they have Pro.
+    pub pro: Option<&'a ProPrefs>,
     pub scene: Scene<'a>,
     /// RR won or lost lately, and over how many ranked games.
     pub lately: Option<(i32, usize)>,
@@ -293,10 +295,28 @@ pub fn hero(ui: &mut Ui, hero: &Hero, controls: impl FnOnce(&mut Ui)) {
         if let Some(tag) = hero.tag {
             ui.label(text(format!("#{tag}"), theme::body(22.0), SOFT));
         }
+        if let Some(look) = hero.pro {
+            pro_marks(ui, look);
+        }
     });
     who.horizontal(controls);
     standing(ui, area.with_min_y(area.top() + 116.0), hero);
     averages(ui, area.with_min_y(area.top() + 340.0), hero);
+}
+
+/// "Pro", then the title and badge the member picked.
+fn pro_marks(ui: &mut Ui, look: &ProPrefs) {
+    let accent = theme::accent(ui.ctx());
+    ui.add_space(6.0);
+    let (pill, response) = ui.allocate_exact_size(vec2(42.0, 22.0), Sense::hover());
+    ui.painter().rect_filled(pill, theme::PILL, accent);
+    ui.painter().text(pill.center(), Align2::CENTER_CENTER, "Pro", theme::semibold(13.0), BG);
+    response.widget_info(|| WidgetInfo::labeled(Role::Label, true, "Aventas Pro member"));
+    let badge = look.badge_name().map(|name| format!("{name} badge"));
+    let words: Vec<_> = look.title.iter().cloned().chain(badge).collect();
+    if !words.is_empty() {
+        ui.label(text(words.join(", "), theme::medium(15.0), TEXT));
+    }
 }
 
 /// The emblem, with RR as the biggest thing on the page.
@@ -318,7 +338,8 @@ fn standing(ui: &Ui, area: Rect, hero: &Hero) {
     let bar = Rect::from_min_size(pos2(area.left(), area.top() + 152.0), vec2(440.0, 6.0));
     let filled = bar.width() * (hero.rank.rr as f32 / 100.0).clamp(0.0, 1.0) * arrive(ui, "rank", 0.6);
     painter.rect_filled(bar, CornerRadius::same(3), Color32::from_white_alpha(40));
-    painter.rect_filled(bar.with_max_x(bar.left() + filled), CornerRadius::same(3), TEXT);
+    let fill = if hero.pro.is_some() { theme::accent(ui.ctx()) } else { TEXT };
+    painter.rect_filled(bar.with_max_x(bar.left() + filled), CornerRadius::same(3), fill);
 
     let mut line = LayoutJob::default();
     let mut say = |words: &str, color| line.append(words, 0.0, TextFormat::simple(theme::body(16.0), color));

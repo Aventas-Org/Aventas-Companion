@@ -6,11 +6,13 @@ use std::thread;
 use aventas_core::api::ApiError;
 use aventas_core::game::GameEvent;
 use aventas_core::model::{
-    Agents, Analytics, Dashboard, Insights, Maps, MatchDetail, MatchPage, Period, PlayerSearch, Profile, Progress,
+    Agents, Analytics, Dashboard, Insights, Maps, MatchDetail, MatchPage, Period, PlayerSearch, Pro, Profile, Progress,
     PublicPlayer,
 };
 use aventas_core::update::{Release, UpdateError};
-use eframe::egui;
+use eframe::egui::{self, ColorImage};
+
+use crate::share::Card;
 
 type Reply<T> = Result<T, ApiError>;
 
@@ -24,6 +26,7 @@ pub enum Event {
     Progress(Period, Reply<Progress>),
     Analytics(Period, Reply<Analytics>),
     Insights(Reply<Insights>),
+    Pro(Reply<Pro>),
     Search(String, Reply<PlayerSearch>),
     Player(String, Reply<Box<PublicPlayer>>),
     Visibility(Reply<bool>),
@@ -35,6 +38,11 @@ pub enum Event {
     Game(GameEvent),
     /// Recent matches, to sum up the session that just ended.
     Recap(Reply<MatchPage>),
+    /// The week that just began, and recent matches to sum up the one before.
+    Week(i64, Reply<MatchPage>),
+    /// A picture to share, or `None` if it couldn't be drawn.
+    Picture(Box<Card>, Option<ColorImage>),
+    PictureSaved(Option<std::path::PathBuf>),
     /// The recap window's "See matches".
     OpenMatches,
     Quit,

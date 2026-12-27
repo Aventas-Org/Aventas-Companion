@@ -24,7 +24,7 @@ fn shift(value: &mut Value, offset: i64) {
         Value::Object(map) => {
             for (key, item) in map {
                 match (key.as_str(), item.as_i64()) {
-                    ("playedAt" | "at" | "lastUpdated" | "accountCreatedAt", Some(time)) => {
+                    ("playedAt" | "at" | "lastUpdated" | "accountCreatedAt" | "until", Some(time)) => {
                         *item = (time + offset).into()
                     }
                     _ => shift(item, offset),
@@ -120,6 +120,9 @@ mod tests {
             assert!(!api.analytics(period).unwrap().records.is_empty());
         }
         assert!(!api.insights().unwrap().insights.is_empty());
+        let pro = api.pro().unwrap();
+        assert!(pro.active && pro.until.is_some_and(|until| until > now));
+        assert_eq!(pro.prefs.badge_name(), Some("Heater"));
         let found = api.search_players("Nova#AVNT").unwrap().players;
         assert!(api.player(&found[0].handle).unwrap().player.statistics.is_some());
         assert_eq!(api.search_players("ember").unwrap().players[0].riot_id, "Ember");
@@ -138,6 +141,7 @@ mod tests {
         assert!(api.progress(Period::All).unwrap().rank_history.is_empty());
         assert!(api.analytics(Period::All).unwrap().records.is_empty());
         assert!(api.insights().unwrap().insights.is_empty());
+        assert_eq!(api.pro().unwrap(), Default::default());
         assert!(api.player("x").is_ok_and(|p| p.player.statistics.is_none()) || api.player("x").is_err());
     }
 }

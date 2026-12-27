@@ -10,11 +10,14 @@ A VALORANT stats tracker for Windows, written in Rust. It signs in with your Ave
 - **There are no real matches yet.** They depend on Riot's production API and RSO approval, handled on the website. The app needs no change when they arrive.
 - **The Live page isn't a live scoreboard.** Riot offers no feed of a match being played and bans looking up opponents beforehand, so the page adds each of your matches once it ends.
 
+- **The Discord status is off in builds without an application ID.** Set the repository variable `AVENTAS_DISCORD_APP_ID` to the ID of a [Discord application](https://discord.com/developers/applications). It isn't a secret. The application's name is what Discord shows.
+- **Aventas Pro isn't on sale.** The app reads Pro status and the chosen accent, title and badge from the website. The match score is for everyone; the reasons behind it are for Pro.
+
 ## Layout
 
 | Path | What it holds |
 | --- | --- |
-| `crates/core` | API client, browser sign-in, settings, game detection, game art, signed updates. No UI. |
+| `crates/core` | API client, browser sign-in, settings, match review, recaps, Discord status, game detection, game art, signed updates. No UI. |
 | `crates/app` | The window, built with [egui](https://github.com/emilk/egui), plus tray, startup and link handling. |
 | `installer` | Inno Setup script for a per-user installer. |
 | `scripts` | Fixture capture, installer build and Windows smoke test. |
@@ -38,11 +41,15 @@ After the website's Companion API changes, recapture its responses and run the t
 bun scripts/capture-api-fixtures.ts ../Aventas-website
 ```
 
+This also records what the website's match review says about each sample match. The tests check that `crates/core/src/review.rs` agrees, so run it after changing the review on either side.
+
 ## Privacy and fair play
 
 - Game detection reads the names of running programs. It never opens, reads or changes the game.
 - The sign-in token is kept in Windows Credential Manager. It is only sent to the Aventas website.
-- Goals are kept on this computer only.
+- Goals and settings are kept on this computer only.
+- The Discord status goes to the Discord app on the same computer while VALORANT is open. It never includes rank or stats, and Settings can turn it off.
+- Pictures to share are drawn on this computer and only show the player's own results. Nothing is posted: the player copies or saves the picture.
 - Agent, map and rank pictures are downloaded from [valorant-api.com](https://valorant-api.com), the community index the website also uses, and kept in `%LOCALAPPDATA%\Aventas Companion\art`. No account details are sent. Without them the app shows names only.
 - Sign-in happens in the browser, so the app never sees a password. The website ends each session after 30 days.
 

@@ -2,6 +2,7 @@
  * Captures crates/core/fixtures/companion-api.json from the website's real
  * Companion handlers and demo seed, over in-memory SQLite. Run it whenever the
  * API changes; `cargo test` then shows whether this client still decodes it.
+ * Also writes reviews.json, what the site's match review says about each match.
  *
  *   bun scripts/capture-api-fixtures.ts ../Aventas-website
  */
@@ -12,6 +13,9 @@ const site = resolve(process.argv[2] ?? "../Aventas-website");
 const { companionRouter } = await import(`${site}/functions/api/companion.ts`);
 const { seedCompanionDemo, DEMO_PLAYER_EMAIL } = await import(`${site}/src/companion/seed.ts`);
 const { COMPANION_SCHEMA_STATEMENTS } = await import(`${site}/functions/api/companion-schema.ts`);
+
+const { PRO_SCHEMA_STATEMENTS } = await import(`${site}/functions/api/companion-pro.ts`);
+const { reviewMatch } = await import(`${site}/src/companion/lib/match-review.mjs`);
 
 const db = new Database(":memory:");
 const d1 = {
@@ -26,7 +30,7 @@ const d1 = {
     return statement;
   },
 };
-for (const sql of COMPANION_SCHEMA_STATEMENTS) db.run(sql);
+for (const sql of [...COMPANION_SCHEMA_STATEMENTS, ...PRO_SCHEMA_STATEMENTS]) db.run(sql);
 await seedCompanionDemo(d1);
 
 const env = { DB: d1, DEMO_USER_ID: DEMO_PLAYER_EMAIL };
@@ -36,8 +40,13 @@ async function get(path: string): Promise<any> {
   return response.json();
 }
 
+// The sample player has Pro, so its features can be looked at.
+const { id: member } = db.query("SELECT id FROM companion_users").get() as { id: string };
+db.run("INSERT INTO companion_pro VALUES (?1, 'gift', ?2, 'sample', ?3)", [member, Date.now() + 30 * 86_400_000, Date.now()]);
+db.run("INSERT INTO companion_pro_prefs VALUES (?1, 'teal', 'Entry Fragger', 'heater', ?2)", [member, Date.now()]);
+
 const bundle: Record<string, unknown> = {};
-for (const path of ["profile", "dashboard", "insights"]) bundle[path] = await get(path);
+for (const path of ["profile", "dashboard", "insights", "pro"]) bundle[path] = await get(path);
 for (const period of ["10", "20", "50", "all"]) {
   for (const path of ["agents", "maps", "progress"]) bundle[`${path}?period=${period}`] = await get(`${path}?period=${period}`);
   bundle[`analytics?window=${period}`] = await get(`analytics?window=${period}`);
@@ -45,6 +54,8 @@ for (const period of ["10", "20", "50", "all"]) {
 const matches = await get("matches?limit=500");
 bundle.matches = matches;
 for (const match of matches.matches) bundle[`matches/${match.id}`] = await get(`matches/${match.id}`);
+
+const reviews = matches.matches.map((match: { id: string }) => reviewMatch(matches.matches, match.id));
 
 // Player search excludes demo rows, so list the player for these reads only.
 // Ember is a second sample player, made by changing a copy of the first, so
@@ -67,15 +78,17 @@ for (const { handle } of found) bundle[`players/${handle}`] = await get(`players
 db.run("DELETE FROM companion_matches WHERE user_id = 'sample-ember'");
 db.run("DELETE FROM companion_users WHERE id = 'sample-ember'");
 
+db.run("DELETE FROM companion_pro");
 // A new member: the row companionUser() creates on first visit, no matches.
 db.run("DELETE FROM companion_matches");
 for (const table of ["agent_stats", "map_stats", "rank_history", "insights"]) db.run(`DELETE FROM companion_${table}`);
 db.run(`UPDATE companion_users SET riot_puuid = NULL, riot_game_name = NULL, riot_tagline = NULL, display_name = 'New member',
   account_level = 0, rank_tier = 'Iron', rank_division = 1, rank_rr = 0, peak_tier = 'Iron', peak_division = 1, peak_rr = 0`);
-for (const path of ["profile", "dashboard", "insights", "agents", "maps", "progress", "analytics", "matches"]) {
+for (const path of ["profile", "dashboard", "insights", "pro", "agents", "maps", "progress", "analytics", "matches"]) {
   bundle[`empty:${path}`] = await get(path);
 }
 
 const out = resolve(import.meta.dir, "../crates/core/fixtures/companion-api.json");
 await Bun.write(out, JSON.stringify(bundle));
+await Bun.write(resolve(out, "../reviews.json"), JSON.stringify(reviews));
 console.log(`${Object.keys(bundle).length} responses written to ${out}`);

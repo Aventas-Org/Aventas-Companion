@@ -1,7 +1,7 @@
 //! Numbers and dates as players read them.
 
 use aventas_core::model::{Match, MatchResult};
-use chrono::{DateTime, Datelike, Local, TimeZone};
+use chrono::{DateTime, Datelike, Days, Local, NaiveTime, TimeZone};
 
 pub const MINUS: char = '\u{2212}';
 
@@ -36,6 +36,20 @@ pub fn recent(ms: i64, now: i64) -> String {
 /// The local calendar day as a running number, for counting days in a row.
 pub fn day_number(ms: i64) -> i64 {
     local(ms).map_or(0, |t| i64::from(t.date_naive().num_days_from_ce()))
+}
+
+/// The first moment of the week `back` weeks before the one holding `ms`.
+/// Weeks start on Monday, local time.
+pub fn week_start(ms: i64, back: u64) -> i64 {
+    let start = || {
+        let day = local(ms)?.date_naive();
+        let monday = day.checked_sub_days(Days::new(u64::from(day.weekday().num_days_from_monday()) + 7 * back))?;
+        // Where clocks skip midnight, the day starts an hour later.
+        (0..3).find_map(|hour| {
+            Local.from_local_datetime(&monday.and_time(NaiveTime::from_hms_opt(hour, 0, 0)?)).earliest()
+        })
+    };
+    start().map_or(ms, |t| t.timestamp_millis())
 }
 
 /// "12 Dec", or "12 Dec 2025" for past years.
@@ -114,6 +128,16 @@ mod tests {
         assert_eq!(signed(-9.6, 0, "%").as_deref(), Some("\u{2212}10%"));
         assert_eq!(signed(-0.001, 2, ""), None);
         assert_eq!(signed(0.0, 0, ""), None);
+    }
+
+    #[test]
+    fn weeks_start_on_monday() {
+        let now = 1_800_000_000_000;
+        let (this, last) = (week_start(now, 0), week_start(now, 1));
+        assert!(last < this && this <= now && now - this < 8 * 86_400_000);
+        assert_eq!(local(this).unwrap().format("%u %H:%M").to_string(), "1 00:00");
+        assert_eq!(week_start(this, 0), this);
+        assert_eq!(week_start(this - 1, 0), last);
     }
 
     #[test]

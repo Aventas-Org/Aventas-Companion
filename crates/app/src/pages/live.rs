@@ -4,9 +4,10 @@ use eframe::egui::{Sense, Ui, vec2};
 
 use super::last_played;
 use crate::format;
+use crate::share::Subject;
 use crate::state::{Action, Data, Page, Play};
 use crate::theme::{self, EDGE, TEXT, WIN};
-use crate::widgets::{Figure, figures, header, match_tiles, message, muted, primary, remote, section, text};
+use crate::widgets::{Figure, figures, header, match_tiles, message, muted, primary, remote, secondary, section, text};
 
 /// Riot offers no feed of the match being played, and its rules forbid looking
 /// up opponents beforehand, so this follows the session one result at a time.
@@ -58,6 +59,10 @@ pub fn live(ui: &mut Ui, data: &Data, play: Play, now: i64, actions: &mut Vec<Ac
         let shown: Vec<_> = list.items.iter().filter(|m| m.played_at >= since).collect();
         if let Some(game) = match_tiles(ui, &shown, now) {
             actions.push(Action::Go(Page::Match(game.id.clone())));
+        }
+        ui.add_space(8.0);
+        if secondary(ui, "Share this session").clicked() {
+            actions.push(Action::Share(Subject::Recap(Box::new(recap))));
         }
     });
     ui.add_space(16.0);

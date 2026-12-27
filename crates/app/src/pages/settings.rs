@@ -3,6 +3,7 @@ use aventas_core::{SITE, VERSION, update};
 use eframe::egui::Ui;
 
 use crate::app::Update;
+use crate::format;
 use crate::state::{Action, Data};
 use crate::theme::{self, MUTED, NOTICE, TEXT};
 use crate::widgets::{Scene, header, muted, primary, quiet, secondary, section, switch, text};
@@ -51,6 +52,8 @@ pub fn settings(
         });
     }
 
+    pro(ui, data);
+
     section(ui, "Window and startup");
     ui.add_space(4.0);
     let mut changed = switch(
@@ -65,22 +68,9 @@ pub fn settings(
         "Start with Windows",
         "Opens quietly in the notification area when you sign in to Windows.",
     );
-    changed |= switch(
-        ui,
-        &mut settings.watch_game,
-        "Refresh after you play",
-        "Notices when VALORANT closes and refreshes your stats. It only looks at the names of running programs, never the game itself.",
-    );
-    changed |= ui
-        .add_enabled_ui(settings.watch_game, |ui| {
-            switch(
-                ui,
-                &mut settings.recap,
-                "Show a recap after you play",
-                "A small window with your results and RR change, once your new matches have arrived.",
-            )
-        })
-        .inner;
+    changed |= play(ui, settings);
+    changed |= weekly(ui, settings);
+    changed |= discord(ui, settings);
     if quiet(ui, "Show an example recap").clicked() {
         actions.push(Action::ShowExampleRecap);
     }
@@ -133,4 +123,77 @@ pub fn settings(
             MUTED,
         ));
     });
+}
+
+/// Noticing the game, and what follows when it closes.
+pub(super) fn play(ui: &mut Ui, settings: &mut Settings) -> bool {
+    let mut changed = switch(
+        ui,
+        &mut settings.watch_game,
+        "Refresh after you play",
+        "Notices when VALORANT closes and refreshes your stats. It only looks at the names of running programs, never the game itself.",
+    );
+    changed |= ui
+        .add_enabled_ui(settings.watch_game, |ui| {
+            switch(
+                ui,
+                &mut settings.recap,
+                "Show a recap after you play",
+                "A small window with your results and RR change, once your new matches have arrived.",
+            )
+        })
+        .inner;
+    changed
+}
+
+pub(super) fn weekly(ui: &mut Ui, settings: &mut Settings) -> bool {
+    switch(
+        ui,
+        &mut settings.weekly_recap,
+        "Show a weekly recap",
+        "The same small window once a week, from Monday, with how the week before went.",
+    )
+}
+
+/// Only in builds that know which Discord app to show.
+pub(super) fn discord(ui: &mut Ui, settings: &mut Settings) -> bool {
+    aventas_core::discord::available()
+        && ui
+            .add_enabled_ui(settings.watch_game, |ui| {
+                switch(
+                    ui,
+                    &mut settings.discord,
+                    "Show on Discord while you play",
+                    "Your Discord status says you're playing VALORANT, tracked by Aventas. It never includes your rank or stats.",
+                )
+            })
+            .inner
+}
+
+fn pro(ui: &mut Ui, data: &Data) {
+    let Some(pro) = &data.pro.data else { return };
+    section(ui, "Aventas Pro");
+    let link = if pro.active {
+        let until = pro.until.map_or_else(String::new, |until| format!(" until {}", format::date(until, 0)));
+        ui.label(text(format!("Active{until}"), theme::medium(14.0), TEXT));
+        let look = &pro.prefs;
+        let picked: Vec<_> = [
+            look.accent.as_deref().map(|name| format!("{} accent", format::title_case(name))),
+            look.title.clone(),
+            look.badge_name().map(|name| format!("{name} badge")),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        if !picked.is_empty() {
+            muted(ui, format!("Your look: {}.", picked.join(", ")));
+        }
+        "Change your look on the website"
+    } else {
+        muted(ui, "Adds the reasons behind every match score, and your own colour, title and badge.");
+        "About Aventas Pro"
+    };
+    if quiet(ui, link).clicked() {
+        ui.ctx().open_url(eframe::egui::OpenUrl::new_tab(format!("{SITE}/tracker/pro")));
+    }
 }

@@ -25,6 +25,42 @@ pub const NOTICE: Color32 = Color32::from_rgb(0xE8, 0xBE, 0x74);
 pub const WIN: Color32 = Color32::from_rgb(0x3F, 0xB5, 0x8A);
 pub const LOSS: Color32 = Color32::from_rgb(0xE0, 0x50, 0x4A);
 
+/// The colour a Pro member picked for their own app, by the website's id.
+pub fn accent_named(id: &str) -> Option<Color32> {
+    let [r, g, b] = match id {
+        "coral" => [0xF1, 0x6F, 0x63],
+        "crimson" => [0xE0, 0x46, 0x5C],
+        "amber" => [0xE6, 0xB8, 0x4A],
+        "jade" => [0x3F, 0xC4, 0x8A],
+        "teal" => [0x4F, 0xB7, 0xC4],
+        "azure" => [0x5B, 0x8D, 0xEF],
+        "violet" => [0x9B, 0x8C, 0xF0],
+        "ivory" => [0xF1, 0xF2, 0xF0],
+        _ => return None,
+    };
+    Some(Color32::from_rgb(r, g, b))
+}
+
+#[derive(Clone, Copy)]
+struct Accent(Color32);
+
+/// Off-white unless a Pro member picked a colour. Dark words go on top of it.
+pub fn accent(ctx: &egui::Context) -> Color32 {
+    ctx.data(|data| data.get_temp::<Accent>(egui::Id::NULL)).map_or(TEXT, |accent| accent.0)
+}
+
+pub fn set_accent(ctx: &egui::Context, color: Color32) {
+    ctx.data_mut(|data| data.insert_temp(egui::Id::NULL, Accent(color)));
+}
+
+pub fn logo(ctx: &egui::Context) -> egui::TextureHandle {
+    let image = image::load_from_memory(include_bytes!("../assets/monogram.png"))
+        .expect("bundled logo is a valid PNG")
+        .to_rgba8();
+    let size = [image.width() as usize, image.height() as usize];
+    ctx.load_texture("logo", egui::ColorImage::from_rgba_unmultiplied(size, &image), egui::TextureOptions::LINEAR)
+}
+
 pub const RADIUS: CornerRadius = CornerRadius::same(10);
 /// Pictures and panels.
 pub const CARD: CornerRadius = CornerRadius::same(14);
