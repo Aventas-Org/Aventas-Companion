@@ -15,13 +15,14 @@ use eframe::egui::{
     TextureHandle, Ui, ViewportCommand, WidgetInfo, pos2, vec2,
 };
 
+use crate::art::Art;
 use crate::format::now_ms;
 use crate::pages::{self, SignIn};
 use crate::platform::{self, Tray};
 use crate::state::{Action, Data, Page, View};
 use crate::tasks::{Event, Poster, Tasks};
 use crate::theme::{self, GOLD, HOVER, LINE, MUTED, PANEL, RED, SIDEBAR, TEXT};
-use crate::widgets::{focus_ring, quiet, text};
+use crate::widgets::{arrive, focus_ring, quiet, text};
 
 const MATCH_PAGE: usize = 200;
 const GAME_POLL: Duration = Duration::from_secs(10);
@@ -140,6 +141,12 @@ impl App {
         if let Some(path) = &app.settings_path {
             app.settings = Settings::load(path);
         }
+        if let Some(dir) = aventas_core::art::default_dir() {
+            Art::install(ctx, dir);
+        }
+        if !platform::animations_enabled() {
+            ctx.all_styles_mut(|style| style.animation_time = 0.0);
+        }
         let poster = app.tasks.poster();
         app.tray = Tray::create(&poster);
         if let Some(inbox) = inbox {
@@ -207,10 +214,14 @@ impl App {
         match self.view.page.clone() {
             Page::Overview => need!(dashboard, |api: Api| Event::Dashboard(api.dashboard())),
             Page::Matches => need!(matches, |api: Api| Event::Matches(api.matches(0, MATCH_PAGE))),
-            Page::Match(id) => need!(detail, |api: Api| {
-                let reply = api.match_detail(&id).map(Box::new);
-                Event::Detail(id, reply)
-            }),
+            Page::Match(id) => {
+                need!(detail, |api: Api| {
+                    let reply = api.match_detail(&id).map(Box::new);
+                    Event::Detail(id, reply)
+                });
+                // For the player's averages.
+                need!(dashboard, |api: Api| Event::Dashboard(api.dashboard()));
+            }
             Page::Agents => need!(agents, |api: Api| Event::Agents(period, api.agents(period))),
             Page::Maps => need!(maps, |api: Api| Event::Maps(period, api.maps(period))),
             Page::Progress => {
@@ -238,7 +249,7 @@ impl App {
         match self.view.page {
             Page::Overview => keep!(dashboard),
             Page::Matches => keep!(matches),
-            Page::Match(_) => keep!(detail),
+            Page::Match(_) => keep!(detail, dashboard),
             Page::Agents => keep!(agents),
             Page::Maps => keep!(maps),
             Page::Progress => keep!(progress, analytics, insights),
@@ -542,6 +553,7 @@ impl App {
                 ScrollArea::vertical().id_salt(format!("{:?}", self.view.page)).auto_shrink(false).show(ui, |ui| {
                     Frame::new().inner_margin(Margin { left: 32, right: 32, top: 24, bottom: 40 }).show(ui, |ui| {
                         ui.set_max_width(ui.available_width().min(1120.0));
+                        ui.multiply_opacity(arrive(ui, &self.view.page, 0.16));
                         self.content(ui, &mut actions);
                     });
                 });

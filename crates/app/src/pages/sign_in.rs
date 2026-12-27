@@ -1,5 +1,6 @@
-use eframe::egui::{Align, Layout, Ui, vec2};
+use eframe::egui::{Align, CornerRadius, Layout, Rect, Ui, pos2, vec2};
 
+use crate::art;
 use crate::state::Action;
 use crate::theme::{self, GOLD, MUTED, TEXT};
 use crate::widgets::{primary, quiet, secondary, text};
@@ -20,9 +21,14 @@ pub fn sign_in(
     notice: Option<&str>,
     actions: &mut Vec<Action>,
 ) {
+    let room = ui.max_rect();
+    let stage_area = Rect::from_min_max(pos2(room.left() + room.width() * 0.55, room.top()), room.max);
+    art::wash(ui, stage_area, theme::BG, art::agent_tint(ui, "Jett"));
+    let figure = Rect::from_min_max(stage_area.min + vec2(0.0, room.height() * 0.07), stage_area.max);
+    art::agent_portrait(ui, figure, "Jett", 1.45, CornerRadius::ZERO);
     ui.add_space((ui.available_height() * 0.24).max(24.0));
     ui.horizontal(|ui| {
-        ui.add_space((ui.available_width() * 0.12).min(140.0));
+        ui.add_space((ui.available_width() * 0.08).min(140.0));
         ui.allocate_ui_with_layout(vec2(460.0, 420.0), Layout::top_down(Align::Min), |ui| {
             ui.add(eframe::egui::Image::new(logo).fit_to_exact_size(vec2(66.0, 44.0)));
             ui.add_space(20.0);

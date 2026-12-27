@@ -1,11 +1,16 @@
 //! A plain data table: painted rows, right-aligned figures, whole-row clicks.
 
 use eframe::egui::{
-    self, Align2, Color32, CornerRadius, CursorIcon, FontId, Rect, Role, Sense, Stroke, Ui, WidgetInfo, pos2,
+    self, Align, Align2, Color32, CornerRadius, CursorIcon, FontId, Rect, Role, Sense, Stroke, Ui, Vec2, WidgetInfo,
+    pos2,
     text::{LayoutJob, TextWrapping},
     vec2,
 };
 
+use aventas_core::model::RankRef;
+use aventas_core::rank;
+
+use crate::art;
 use crate::state::Sort;
 use crate::theme::{self, HOVER, LINE, MUTED, TEXT};
 use crate::widgets::focus_ring;
@@ -32,27 +37,100 @@ pub enum Cell {
     Number(String),
     /// A word with a colour key beside it.
     Marked(&'static str, Color32),
+    Agent(String),
+    /// Larger, with the agent's role underneath.
+    AgentCard(String),
+    Map(String),
+    /// The map's picture across the whole cell, with its name on top.
+    MapCard(String),
+    Rank(RankRef),
 }
 
 impl Cell {
-    fn content(&self) -> &str {
+    fn content(&self) -> String {
         match self {
-            Self::Text(s) | Self::Muted(s) | Self::Name(s) | Self::Number(s) => s,
-            Self::Marked(s, _) => s,
+            Self::Text(s) | Self::Muted(s) | Self::Name(s) | Self::Number(s) => s.clone(),
+            Self::Agent(s) | Self::AgentCard(s) | Self::Map(s) | Self::MapCard(s) => s.clone(),
+            Self::Marked(s, _) => (*s).to_owned(),
+            Self::Rank(r) => rank::label(r),
+        }
+    }
+
+    fn height(&self) -> f32 {
+        match self {
+            Self::MapCard(_) => 64.0,
+            Self::AgentCard(_) => 56.0,
+            Self::Agent(_) | Self::Map(_) | Self::Rank(_) => 42.0,
+            _ => 36.0,
+        }
+    }
+
+    /// Paints any picture and returns the space left for the words.
+    fn picture(&self, ui: &Ui, area: Rect, hovered: bool) -> Rect {
+        let beside = |width: f32| Rect::from_min_max(pos2(area.left() + width + 10.0, area.top()), area.max);
+        let at_left = |size| Rect::from_center_size(pos2(area.left() + size / 2.0, area.center().y), Vec2::splat(size));
+        match self {
+            Self::Marked(_, mark) => {
+                let key = Rect::from_center_size(pos2(area.left() + 2.0, area.center().y), vec2(4.0, 16.0));
+                ui.painter().rect_filled(key, CornerRadius::same(2), *mark);
+                Rect::from_min_max(pos2(area.left() + 12.0, area.top()), area.max)
+            }
+            Self::Agent(name) => {
+                art::agent_icon(ui, at_left(30.0), name);
+                beside(30.0)
+            }
+            Self::AgentCard(name) => {
+                art::agent_icon(ui, at_left(44.0), name);
+                let mut words = beside(44.0);
+                if let Some(role) = art::role(ui, name) {
+                    let line = Rect::from_min_max(
+                        pos2(words.left(), area.center().y),
+                        pos2(words.right(), area.bottom() - 6.0),
+                    );
+                    paint(ui, line, &role, theme::body(12.0), MUTED, false);
+                    words.max.y = area.center().y + 4.0;
+                    words.min.y += 6.0;
+                }
+                words
+            }
+            // Too narrow for both: the name matters more.
+            Self::Map(_) if area.width() < 112.0 => area,
+            Self::Map(name) => {
+                let strip = Rect::from_center_size(pos2(area.left() + 28.0, area.center().y), vec2(56.0, 28.0));
+                ui.painter().rect_filled(strip, CornerRadius::same(4), theme::PANEL);
+                art::map_strip(ui, strip, name, CornerRadius::same(4));
+                beside(56.0)
+            }
+            Self::MapCard(name) => {
+                let strip = area.expand2(vec2(PAD, -1.0));
+                if art::map_strip(ui, strip, name, CornerRadius::ZERO) {
+                    art::blend_strip(ui, strip.expand(0.5), hovered);
+                }
+                area
+            }
+            Self::Rank(rank) => {
+                if art::rank_emblem(ui, at_left(28.0), rank) {
+                    beside(28.0)
+                } else {
+                    area
+                }
+            }
+            _ => area,
         }
     }
 
     fn style(&self) -> (FontId, Color32) {
         match self {
-            Self::Text(_) | Self::Marked(..) => (theme::body(14.0), TEXT),
+            Self::Text(_) | Self::Marked(..) | Self::Rank(_) => (theme::body(14.0), TEXT),
             Self::Muted(_) => (theme::body(14.0), MUTED),
-            Self::Name(_) => (theme::medium(14.0), TEXT),
+            Self::Name(_) | Self::Agent(_) | Self::Map(_) => (theme::medium(14.0), TEXT),
+            Self::AgentCard(_) => (theme::semibold(15.0), TEXT),
+            Self::MapCard(_) => (theme::semibold(17.0), TEXT),
             Self::Number(_) => (theme::number(14.0), TEXT),
         }
     }
 }
 
-const ROW: f32 = 36.0;
 const PAD: f32 = 8.0;
 
 fn cells(rect: Rect, columns: &[Column]) -> Vec<Rect> {
@@ -91,7 +169,21 @@ pub fn show(
     ui.push_id(id, |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         let width = ui.available_width();
-        let (head, _) = ui.allocate_exact_size(vec2(width, 30.0), Sense::hover());
+        // Headings may take two lines when the window is narrow.
+        let measure = Rect::from_min_size(pos2(0.0, 0.0), vec2(width, 0.0));
+        let titles: Vec<_> = columns
+            .iter()
+            .zip(cells(measure, columns))
+            .map(|(column, cell)| {
+                let mut job =
+                    LayoutJob::simple(column.title.into(), theme::body(13.0), Color32::PLACEHOLDER, cell.width());
+                job.wrap.max_rows = 2;
+                job.halign = if column.right { Align::RIGHT } else { Align::LEFT };
+                ui.painter().layout_job(job)
+            })
+            .collect();
+        let tallest = titles.iter().map(|t| t.size().y).fold(0.0, f32::max);
+        let (head, _) = ui.allocate_exact_size(vec2(width, tallest + 14.0), Sense::hover());
         for (index, (column, cell)) in columns.iter().zip(cells(head, columns)).enumerate() {
             let mut color = MUTED;
             if let Some(sort) = sort.as_deref_mut() {
@@ -109,7 +201,7 @@ pub fn show(
                 if active {
                     // The rule under the sorted heading: top of the list is at
                     // this end, so a caret says which way it runs.
-                    let y = head.center().y;
+                    let y = head.bottom() - 15.0;
                     let x = if column.right { cell.right() + 7.0 } else { cell.left() - 6.0 };
                     let d = if sort.descending { 2.5 } else { -2.5 };
                     ui.painter()
@@ -118,13 +210,16 @@ pub fn show(
                 focus_ring(ui, &response);
                 response.on_hover_cursor(CursorIcon::PointingHand);
             }
-            paint(ui, cell, column.title, theme::body(13.0), color, column.right);
+            let title = titles[index].clone();
+            let x = if column.right { cell.right() } else { cell.left() };
+            ui.painter().galley(pos2(x, head.bottom() - 7.0 - title.size().y), title, color);
         }
         ui.painter().hline(head.x_range(), head.bottom(), Stroke::new(1.0, LINE));
 
         for (index, row) in rows.iter().enumerate() {
+            let height = row.iter().map(Cell::height).fold(0.0, f32::max);
             let sense = if clickable { Sense::click() } else { Sense::hover() };
-            let (rect, response) = ui.allocate_exact_size(vec2(width, ROW), sense);
+            let (rect, response) = ui.allocate_exact_size(vec2(width, height), sense);
             if !ui.is_rect_visible(rect) {
                 continue;
             }
@@ -139,13 +234,8 @@ pub fn show(
             }
             for ((column, cell), value) in columns.iter().zip(cells(rect, columns)).zip(row) {
                 let (font, color) = value.style();
-                let mut area = cell;
-                if let Cell::Marked(_, mark) = value {
-                    let key = Rect::from_center_size(pos2(cell.left() + 2.0, cell.center().y), vec2(4.0, 16.0));
-                    ui.painter().rect_filled(key, CornerRadius::same(2), *mark);
-                    area.min.x += 12.0;
-                }
-                paint(ui, area, value.content(), font, color, column.right);
+                let area = value.picture(ui, cell, clickable && response.hovered());
+                paint(ui, area, &value.content(), font, color, column.right);
             }
             ui.painter().hline(rect.x_range(), rect.bottom(), Stroke::new(1.0, LINE.gamma_multiply(0.6)));
             focus_ring(ui, &response);
@@ -161,7 +251,7 @@ pub fn show(
 }
 
 pub fn empty_row(ui: &mut Ui, message: &str) {
-    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), ROW * 2.0), Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 72.0), Sense::hover());
     ui.painter().text(
         rect.center(),
         Align2::CENTER_CENTER,

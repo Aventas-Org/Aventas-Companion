@@ -61,3 +61,5 @@ Filename: "{sys}\cmdkey.exe"; Parameters: "/delete:""session.Aventas Companion""
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{userappdata}\Aventas Companion"
+; Downloaded game art.
+Type: filesandordirs; Name: "{localappdata}\Aventas Companion"

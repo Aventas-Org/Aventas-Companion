@@ -1,19 +1,28 @@
 use aventas_core::model::Breakdown;
-use aventas_core::rank;
-use eframe::egui::{Align, Key, Layout, TextEdit, Ui, vec2};
+use eframe::egui::{Align, CornerRadius, Key, Layout, Rect, TextEdit, Ui, pos2, vec2};
 
+use crate::art;
 use crate::format;
 use crate::state::{Action, Data, Page, View};
 use crate::table::{self, Cell, left, right};
 use crate::theme::{self, MUTED, TEXT};
 use crate::widgets::{
-    form_strip, header, message, muted, primary, quiet, rank_block, remote, section, statistics_strip, text,
+    RANK_CARD, form_strip, header, message, muted, primary, quiet, rank_card, remote, section, statistics_strip, text,
 };
 
 /// The API's own limits for a search term.
 const TERM: std::ops::RangeInclusive<usize> = 2..=32;
 
 pub fn players(ui: &mut Ui, data: &Data, view: &mut View, actions: &mut Vec<Action>) {
+    if data.search.untouched() {
+        // Sova, the scout, keeps the empty page company, behind the controls.
+        let seen = ui.clip_rect();
+        // In a narrow window Sova steps partly out of it, clear of the button.
+        let aside = (920.0 - seen.width()).max(0.0);
+        let left = seen.right() + aside - 620.0;
+        let figure = Rect::from_min_max(pos2(left, seen.top() + 24.0), seen.max + vec2(aside, 0.0));
+        art::agent_portrait(ui, figure, "Sova", 1.2, CornerRadius::ZERO);
+    }
     header(ui, "Players", |_| {});
     ui.horizontal(|ui| {
         let field = ui.add(
@@ -46,7 +55,7 @@ pub fn players(ui: &mut Ui, data: &Data, view: &mut View, actions: &mut Vec<Acti
             return;
         }
         let columns =
-            [left("Player", 1.8), left("Region", 0.7), right("Level", 0.7), left("Rank", 1.2), left("Peak", 1.2)];
+            [left("Player", 1.8), left("Region", 0.7), right("Level", 0.7), left("Rank", 1.4), left("Peak", 1.4)];
         let rows: Vec<_> = found
             .players
             .iter()
@@ -55,8 +64,8 @@ pub fn players(ui: &mut Ui, data: &Data, view: &mut View, actions: &mut Vec<Acti
                     Cell::Name(format!("{}#{}", p.riot_id, p.tagline)),
                     Cell::Text(p.region.clone()),
                     Cell::Number(p.account_level.to_string()),
-                    Cell::Text(rank::label(&p.current_rank)),
-                    Cell::Muted(rank::label(&p.peak_rank)),
+                    Cell::Rank(p.current_rank.clone()),
+                    Cell::Rank(p.peak_rank.clone()),
                 ]
             })
             .collect();
@@ -90,10 +99,11 @@ pub fn player(ui: &mut Ui, data: &Data, actions: &mut Vec<Action>) {
             return;
         };
         ui.horizontal_top(|ui| {
-            ui.allocate_ui_with_layout(vec2(216.0, 130.0), Layout::top_down(Align::Min), |ui| {
-                rank_block(ui, &who.current_rank, &who.peak_rank);
+            ui.allocate_ui_with_layout(vec2(400.0, RANK_CARD), Layout::top_down(Align::Min), |ui| {
+                let main = profile.top_agents.first().map(|a| a.name.as_str());
+                rank_card(ui, &who.current_rank, &who.peak_rank, main);
             });
-            ui.add_space(16.0);
+            ui.add_space(20.0);
             ui.vertical(|ui| {
                 muted(ui, "Latest results, newest first");
                 form_strip(ui, &profile.recent_form);
@@ -105,25 +115,25 @@ pub fn player(ui: &mut Ui, data: &Data, actions: &mut Vec<Action>) {
         ui.spacing_mut().item_spacing.x = 32.0;
         ui.columns(2, |columns| {
             section(&mut columns[0], "Top agents");
-            top(&mut columns[0], "top-agents", "Agent", &profile.top_agents);
+            top(&mut columns[0], "top-agents", "Agent", Cell::Agent, &profile.top_agents);
             section(&mut columns[1], "Top maps");
-            top(&mut columns[1], "top-maps", "Map", &profile.top_maps);
+            top(&mut columns[1], "top-maps", "Map", Cell::Map, &profile.top_maps);
         });
     });
 }
 
-fn top(ui: &mut Ui, id: &str, name: &'static str, rows: &[Breakdown]) {
+fn top(ui: &mut Ui, id: &str, name: &'static str, picture: fn(String) -> Cell, rows: &[Breakdown]) {
     let cells: Vec<_> = rows
         .iter()
         .map(|row| {
             vec![
-                Cell::Name(row.name.clone()),
+                picture(row.name.clone()),
                 Cell::Number(row.games.to_string()),
                 Cell::Number(format::percent(row.win_rate)),
                 Cell::Number(format::ratio(row.kd)),
             ]
         })
         .collect();
-    let columns = [left(name, 1.4), right("Played", 0.9), right("Win rate", 1.0), right("K/D", 0.8)];
+    let columns = [left(name, 1.8), right("Played", 0.9), right("Win rate", 1.0), right("K/D", 0.8)];
     table::show(ui, id, &columns, None, &cells, false);
 }

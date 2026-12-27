@@ -1,6 +1,7 @@
 //! The Aventas Companion window. Logic lives in `aventas-core`.
 
 pub mod app;
+pub mod art;
 pub mod charts;
 pub mod format;
 pub mod pages;

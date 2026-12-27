@@ -2,8 +2,10 @@
 //!
 //! `AVENTAS_SHOTS=dir cargo test -p aventas-companion --test screens` also
 //! writes a picture of every screen, which needs a GPU or software Vulkan.
+//! Add `AVENTAS_ART=cachedir` to include game art, which is downloaded.
 
 use aventas_companion::app::{App, Mode};
+use aventas_companion::art::Art;
 use aventas_companion::state::Page;
 use aventas_core::api::{Api, ApiError, Reply, Transport};
 use aventas_core::demo::{Demo, EmptyMember};
@@ -22,7 +24,12 @@ fn open(transport: impl Transport + 'static, mode: Mode, size: [f32; 2]) -> Wind
     let api = Api::new(transport);
     let mut window = Harness::builder().with_size(size).with_max_steps(64).build_ui_state(
         move |ui, slot: &mut Option<App>| {
-            let app = slot.get_or_insert_with(|| App::with_api(ui.ctx(), api.clone(), mode));
+            let app = slot.get_or_insert_with(|| {
+                if let Some(dir) = std::env::var_os("AVENTAS_ART") {
+                    Art::install(ui.ctx(), dir.into());
+                }
+                App::with_api(ui.ctx(), api.clone(), mode)
+            });
             app.tick(ui.ctx());
             app.draw(ui);
         },
@@ -47,6 +54,16 @@ fn go(window: &mut Window, page: Page) {
 
 fn shoot(window: &mut Window, name: &str) {
     if let Some(dir) = std::env::var_os("AVENTAS_SHOTS") {
+        // Pictures are found in steps: the index first, then each file.
+        while let Some(art) = window.ctx.data(|d| d.get_temp::<Art>(eframe::egui::Id::NULL)) {
+            window.run_steps(2);
+            if art.settled() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(250));
+        window.run_steps(2);
         window
             .render()
             .expect("a graphics adapter")

@@ -79,12 +79,24 @@ mod imp {
     use std::sync::Arc;
     use tray_icon::menu::{Menu, MenuEvent, MenuItem};
     use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
-    use windows_sys::Win32::UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        ASFW_ANY, AllowSetForegroundWindow, SPI_GETCLIENTAREAANIMATION, SystemParametersInfoW,
+    };
     use winreg::RegKey;
     use winreg::enums::HKEY_CURRENT_USER;
 
     const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
     const RUN_VALUE: &str = "Aventas Companion";
+
+    /// Settings > Accessibility > Visual effects > Animation effects.
+    pub fn animations_enabled() -> bool {
+        let mut on = 1i32;
+        // SAFETY: for this query Windows writes one BOOL through the pointer,
+        // which is valid for the whole call.
+        let read =
+            unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, std::ptr::from_mut(&mut on).cast(), 0) };
+        read == 0 || on != 0
+    }
 
     /// Lets the running copy take focus on behalf of this launch.
     pub fn allow_foreground() {
@@ -173,6 +185,9 @@ mod imp {
     use super::{Path, Poster};
 
     pub fn allow_foreground() {}
+    pub fn animations_enabled() -> bool {
+        true
+    }
     pub fn register_link_handler() {}
     pub fn set_start_with_windows(_: bool) -> bool {
         true
@@ -190,7 +205,7 @@ mod imp {
 }
 
 use imp::allow_foreground;
-pub use imp::{Tray, register_link_handler, run_installer, set_start_with_windows};
+pub use imp::{Tray, animations_enabled, register_link_handler, run_installer, set_start_with_windows};
 
 #[cfg(test)]
 mod tests {

@@ -23,20 +23,20 @@ fn order(a: &Breakdown, b: &Breakdown, sort: Sort) -> Ordering {
     (if sort.descending { by.reverse() } else { by }).then(b.games.cmp(&a.games)).then(a.name.cmp(&b.name))
 }
 
-fn breakdown(ui: &mut Ui, id: &str, name: &'static str, rows: &[Breakdown], sort: &mut Sort) {
+fn breakdown(ui: &mut Ui, name: &'static str, picture: fn(String) -> Cell, rows: &[Breakdown], sort: &mut Sort) {
     if rows.is_empty() {
         message(ui, "No matches yet", "Play a competitive match to start building this table.", |_| {});
         return;
     }
     let columns = [
-        left(name, 1.6),
+        left(name, 2.6),
         right("Played", 0.8),
         right("Won and lost", 1.1),
         right("Win rate", 0.9),
         right("K/D", 0.8),
-        right("Combat score", 1.2),
+        right("Combat score", 1.1),
         right("Damage per round", 1.4),
-        right("Headshots", 1.0),
+        right("Headshots", 1.25),
     ];
     let mut rows: Vec<_> = rows.iter().collect();
     rows.sort_by(|a, b| order(a, b, *sort));
@@ -44,7 +44,7 @@ fn breakdown(ui: &mut Ui, id: &str, name: &'static str, rows: &[Breakdown], sort
         .iter()
         .map(|row| {
             vec![
-                Cell::Name(row.name.clone()),
+                picture(row.name.clone()),
                 Cell::Number(row.games.to_string()),
                 Cell::Number(format!("{}\u{2013}{}", row.wins, row.losses)),
                 Cell::Number(format::percent(row.win_rate)),
@@ -55,7 +55,7 @@ fn breakdown(ui: &mut Ui, id: &str, name: &'static str, rows: &[Breakdown], sort
             ]
         })
         .collect();
-    table::show(ui, id, &columns, Some(sort), &cells, false);
+    table::show(ui, name, &columns, Some(sort), &cells, false);
     if rows.iter().any(|row| row.games < 5) {
         ui.add_space(4.0);
         muted(ui, "Win rates from fewer than 5 matches can swing a lot.");
@@ -67,7 +67,7 @@ pub fn agents(ui: &mut Ui, data: &Data, view: &mut View, actions: &mut Vec<Actio
     period_picker(ui, view.period, actions);
     ui.add_space(8.0);
     remote(ui, &data.agents, actions, |ui, data, _| {
-        breakdown(ui, "agents", "Agent", &data.agents, &mut view.agent_sort)
+        breakdown(ui, "Agent", Cell::AgentCard, &data.agents, &mut view.agent_sort)
     });
 }
 
@@ -75,7 +75,7 @@ pub fn maps(ui: &mut Ui, data: &Data, view: &mut View, actions: &mut Vec<Action>
     header(ui, "Maps", |_| {});
     period_picker(ui, view.period, actions);
     ui.add_space(8.0);
-    remote(ui, &data.maps, actions, |ui, data, _| breakdown(ui, "maps", "Map", &data.maps, &mut view.map_sort));
+    remote(ui, &data.maps, actions, |ui, data, _| breakdown(ui, "Map", Cell::MapCard, &data.maps, &mut view.map_sort));
 }
 
 #[cfg(test)]

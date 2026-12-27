@@ -1,12 +1,13 @@
 //! The two charts this data earns: match-by-match form, and rank over time.
 
-use aventas_core::model::{Match, MatchResult, RankSnapshot};
+use aventas_core::model::{Match, MatchResult, RankRef, RankSnapshot};
 use aventas_core::rank::{self, TIER_POINTS, TIERS, ladder};
 use eframe::egui::{self, Align2, CornerRadius, CursorIcon, Rect, Role, Sense, Stroke, Ui, WidgetInfo, pos2, vec2};
 
+use crate::art;
 use crate::format;
 use crate::theme::{self, BG, EDGE, GOLD, LINE, LOSS, MUTED, TEXT, WIN};
-use crate::widgets::{focus_ring, result_color, text};
+use crate::widgets::{arrive, focus_ring, result_color, text};
 
 fn legend(ui: &mut Ui, note: &str) {
     ui.horizontal(|ui| {
@@ -28,6 +29,7 @@ pub fn form(ui: &mut Ui, newest_first: &[Match], height: f32, now: i64) -> Optio
     let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
     let mid = area.center().y;
     let reach = height / 2.0 - 4.0;
+    let grown = arrive(ui, ("form", newest_first.len()), 0.45);
     let peak = newest_first.iter().map(|m| m.acs).fold(1.0, f64::max);
     ui.painter().hline(area.x_range(), mid, Stroke::new(1.0, EDGE));
     let slot = (area.width() / newest_first.len().max(1) as f32).min(56.0);
@@ -35,7 +37,7 @@ pub fn form(ui: &mut Ui, newest_first: &[Match], height: f32, now: i64) -> Optio
     for (index, game) in newest_first.iter().rev().enumerate() {
         let lane = Rect::from_min_size(pos2(start + slot * index as f32, area.top()), vec2(slot, height));
         let response = ui.interact(lane, ui.scope_id().with(("form", &game.id)), Sense::click());
-        let length = (game.acs / peak) as f32 * reach;
+        let length = (game.acs / peak) as f32 * reach * grown;
         let half = (slot * 0.36).clamp(1.5, 12.0);
         let (top, bottom, corners) = match game.result {
             MatchResult::Victory => (mid - length, mid - 1.0, CornerRadius { nw: 3, ne: 3, sw: 0, se: 0 }),
@@ -93,7 +95,7 @@ pub fn rank_history(ui: &mut Ui, history: &[RankSnapshot], height: f32) {
     let low = points.iter().map(|p| p.1).fold(f64::INFINITY, f64::min);
     let high = points.iter().map(|p| p.1).fold(f64::NEG_INFINITY, f64::max);
     let (low, high) = (low - 60.0, high + 60.0);
-    let plot = Rect::from_min_max(area.min + vec2(84.0, 8.0), area.max - vec2(96.0, 28.0));
+    let plot = Rect::from_min_max(area.min + vec2(112.0, 8.0), area.max - vec2(144.0, 28.0));
     let span = (last.0 - first.0).max(1.0);
     let at = |x: f64, y: f64| {
         pos2(
@@ -112,7 +114,10 @@ pub fn rank_history(ui: &mut Ui, history: &[RankSnapshot], height: f32) {
         let (from, to) = (base.max(low), (base + TIER_POINTS).min(high));
         if to - from > 70.0 {
             let y = at(first.0, f64::midpoint(from, to)).y;
-            painter.text(pos2(area.left(), y), Align2::LEFT_CENTER, tier, theme::body(13.0), MUTED);
+            let emblem = Rect::from_center_size(pos2(area.left() + 11.0, y), vec2(22.0, 22.0));
+            let middle = RankRef { tier: (*tier).into(), division: 2, rr: 0 };
+            let indent = if art::rank_emblem(ui, emblem, &middle) { 28.0 } else { 0.0 };
+            painter.text(pos2(area.left() + indent, y), Align2::LEFT_CENTER, tier, theme::body(13.0), MUTED);
         }
     }
     for (snapshot, x, align) in
@@ -124,9 +129,11 @@ pub fn rank_history(ui: &mut Ui, history: &[RankSnapshot], height: f32) {
     painter.line(line.clone(), Stroke::new(2.0, WIN));
     let end = line[line.len() - 1];
     painter.circle(end, 5.0, WIN, Stroke::new(2.0, BG));
-    painter.text(end + vec2(12.0, -8.0), Align2::LEFT_CENTER, rank::label(&last.2.rank), theme::semibold(13.0), TEXT);
+    let emblem = Rect::from_center_size(end + vec2(32.0, 0.0), vec2(40.0, 40.0));
+    let indent = if art::rank_emblem(ui, emblem, &last.2.rank) { 60.0 } else { 12.0 };
+    painter.text(end + vec2(indent, -8.0), Align2::LEFT_CENTER, rank::label(&last.2.rank), theme::semibold(13.0), TEXT);
     painter.text(
-        end + vec2(12.0, 9.0),
+        end + vec2(indent, 9.0),
         Align2::LEFT_CENTER,
         format!("{} RR", last.2.rank.rr),
         theme::number(13.0),

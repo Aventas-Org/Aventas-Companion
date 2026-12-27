@@ -2,6 +2,7 @@
 //! client, browser sign-in, settings, game detection and signed updates.
 
 pub mod api;
+pub mod art;
 pub mod auth;
 pub mod demo;
 pub mod game;

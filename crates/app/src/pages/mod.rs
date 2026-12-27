@@ -25,15 +25,15 @@ use crate::table::{Cell, Column, left, right};
 use crate::widgets::result_color;
 
 pub(crate) const MATCH_COLUMNS: [Column; 9] = [
-    left("Result", 1.1),
-    right("Score", 0.9),
-    left("Map", 1.2),
-    left("Agent", 1.2),
-    right("K/D/A", 1.2),
-    right("Combat score", 1.3),
-    right("Headshots", 1.1),
-    right("RR", 0.7),
-    right("Played", 1.6),
+    left("Result", 0.95),
+    right("Score", 1.0),
+    left("Map", 1.5),
+    left("Agent", 1.5),
+    right("K/D/A", 1.15),
+    right("Combat score", 1.05),
+    right("Headshots", 1.25),
+    right("RR", 0.65),
+    right("Played", 1.95),
 ];
 
 pub(crate) fn match_row(game: &Match, now: i64) -> Vec<Cell> {
@@ -46,8 +46,8 @@ pub(crate) fn match_row(game: &Match, now: i64) -> Vec<Cell> {
     vec![
         Cell::Marked(format::result(game.result), result_color(game.result)),
         Cell::Number(format::score(game)),
-        Cell::Name(game.map.clone()),
-        Cell::Text(game.agent.clone()),
+        Cell::Map(game.map.clone()),
+        Cell::Agent(game.agent.clone()),
         Cell::Number(format!("{}/{}/{}", game.kills, game.deaths, game.assists)),
         Cell::Number(format::int(game.acs)),
         Cell::Number(format::percent(game.headshot_percent)),

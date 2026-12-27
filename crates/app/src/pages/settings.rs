@@ -113,6 +113,7 @@ pub fn settings(
     section(ui, "About");
     ui.vertical(|ui| {
         ui.set_max_width(ui.available_width().min(640.0));
+        muted(ui, "Agent, map and rank pictures come from valorant-api.com, an unofficial community project.");
         ui.label(text(
             "Aventas Companion isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc.",
             theme::body(13.0),

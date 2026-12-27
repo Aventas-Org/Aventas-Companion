@@ -5,9 +5,10 @@ use aventas_core::model::{MatchResult, Period, RankRef, Statistics};
 use aventas_core::rank;
 use eframe::egui::{
     self, Align, Align2, Button, Color32, CornerRadius, FontId, Layout, Rect, Response, RichText, Role, Sense, Stroke,
-    StrokeKind, Ui, Vec2, WidgetInfo, pos2, vec2,
+    StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
 };
 
+use crate::art;
 use crate::format;
 use crate::state::{Action, Remote};
 use crate::theme::{self, BG, EDGE, GOLD, LINE, LOSS, MUTED, PANEL, RED, RED_HOVER, TEXT, WIN};
@@ -209,17 +210,67 @@ pub fn statistics_strip(ui: &mut Ui, s: &Statistics, with_changes: bool) {
     );
 }
 
-/// Rank name with progress through the current division.
-pub fn rank_block(ui: &mut Ui, current: &RankRef, peak: &RankRef) {
-    ui.spacing_mut().item_spacing.y = 4.0;
-    muted(ui, "Current rank");
-    ui.label(text(rank::label(current), theme::semibold(28.0), TEXT));
-    ui.add_space(6.0);
+/// Runs from 0 to 1 when something first appears, and again if it returns.
+/// Always 1 when Windows animations are off.
+pub fn arrive(ui: &Ui, id: impl std::hash::Hash + std::fmt::Debug, seconds: f32) -> f32 {
+    if ui.style().animation_time == 0.0 {
+        return 1.0;
+    }
+    let ctx = ui.ctx();
+    let (id, now, frame) = (egui::Id::unique(("arrive", id)), ctx.input(|i| i.time), ctx.cumulative_frame_nr());
+    let start = ctx.data_mut(|data| {
+        let (start, last) = data.get_temp::<(f64, u64)>(id).unwrap_or((now, 0));
+        let start = if last + 1 < frame { now } else { start };
+        data.insert_temp(id, (start, frame));
+        start
+    });
+    let t = ((now - start) as f32 / seconds).clamp(0.0, 1.0);
+    if t < 1.0 {
+        ctx.request_repaint();
+    }
+    1.0 - (1.0 - t).powi(3)
+}
+
+pub const RANK_CARD: f32 = 176.0;
+
+/// The rank panel: emblem and progress, over the player's main agent.
+pub fn rank_card(ui: &mut Ui, current: &RankRef, peak: &RankRef, main_agent: Option<&str>) {
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), RANK_CARD), Sense::hover());
+    let corners = CornerRadius::same(8);
+    ui.painter().rect_filled(rect, corners, PANEL);
+    if let Some(agent) = main_agent {
+        let tint = art::agent_tint(ui, agent);
+        // The wash is square, so it stops short of the rounded corners.
+        let edge = rect.with_min_x(rect.right() - 8.0);
+        art::wash(ui, Rect::from_min_max(pos2(rect.center().x, rect.top()), edge.left_bottom()), PANEL, tint);
+        let right = CornerRadius { nw: 0, sw: 0, ..corners };
+        ui.painter().rect_filled(edge, right, tint);
+        let figure = Rect::from_min_max(pos2(rect.right() - 164.0, rect.top() + 8.0), rect.max);
+        art::agent_portrait(ui, figure, agent, 2.1, right);
+        // Long rank names reach this far.
+        art::wash(ui, figure.with_max_x(figure.left() + 48.0), PANEL, Color32::TRANSPARENT);
+    }
+    let emblem = Rect::from_min_size(rect.min + vec2(20.0, 22.0), Vec2::splat(56.0));
+    let shown = art::rank_emblem(ui, emblem, current);
+    let left = if shown { emblem.right() + 12.0 } else { rect.left() + 20.0 };
+    let words = Rect::from_min_max(pos2(left, emblem.top() + 2.0), pos2(rect.right() - 20.0, emblem.bottom()));
+    let words = &mut ui.new_child(UiBuilder::new().max_rect(words));
+    words.spacing_mut().item_spacing.y = 2.0;
+    muted(words, "Current rank");
+    words.label(text(rank::label(current), theme::semibold(24.0), TEXT));
+    let progress = Rect::from_min_max(pos2(rect.left() + 20.0, emblem.bottom() + 16.0), rect.max - vec2(180.0, 12.0));
+    let progress = &mut ui.new_child(UiBuilder::new().max_rect(progress));
+    progress.spacing_mut().item_spacing.y = 2.0;
+    rank_progress(progress, current, peak);
+}
+
+fn rank_progress(ui: &mut Ui, current: &RankRef, peak: &RankRef) {
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width().min(200.0), 6.0), Sense::hover());
     let painter = ui.painter();
+    let grown = arrive(ui, "rank", 0.6);
     painter.rect_filled(rect, CornerRadius::same(3), LINE);
     let mut filled = rect;
-    filled.set_width(rect.width() * (current.rr as f32 / 100.0).clamp(0.0, 1.0));
+    filled.set_width(rect.width() * (current.rr as f32 / 100.0).clamp(0.0, 1.0) * grown);
     painter.rect_filled(filled, CornerRadius::same(3), WIN);
     ui.add_space(2.0);
     ui.label(text(format!("{} RR", current.rr), theme::number(14.0), TEXT));

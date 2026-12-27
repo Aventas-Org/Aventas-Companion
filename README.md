@@ -13,7 +13,7 @@ A VALORANT stats tracker for Windows, written in Rust. It signs in with your Ave
 
 | Path | What it holds |
 | --- | --- |
-| `crates/core` | API client, browser sign-in, settings, game detection, signed updates. No UI. |
+| `crates/core` | API client, browser sign-in, settings, game detection, game art, signed updates. No UI. |
 | `crates/app` | The window, built with [egui](https://github.com/emilk/egui), plus tray, startup and link handling. |
 | `installer` | Inno Setup script for a per-user installer. |
 | `scripts` | Fixture capture, installer build and Windows smoke test. |
@@ -26,6 +26,7 @@ Needs a current stable Rust. Windows is the only supported platform, but the app
 cargo run                      # open the app
 cargo test --workspace         # everything, including UI tests
 AVENTAS_SHOTS=out cargo test -p aventas-companion --test screens   # also save a picture of each screen
+AVENTAS_ART=cache AVENTAS_SHOTS=out cargo test -p aventas-companion --test screens   # the same, with game art
 ```
 
 Debug builds read `AVENTAS_SITE` to use a local website, for example `AVENTAS_SITE=http://127.0.0.1:8788`. Release builds always use `https://aventasgaming.com` and refuse plain HTTP.
@@ -40,6 +41,7 @@ bun scripts/capture-api-fixtures.ts ../Aventas-website
 
 - Game detection reads the names of running programs. It never opens, reads or changes the game.
 - The sign-in token is kept in Windows Credential Manager. It is only sent to the Aventas website.
+- Agent, map and rank pictures are downloaded from [valorant-api.com](https://valorant-api.com), the community index the website also uses, and kept in `%LOCALAPPDATA%\Aventas Companion\art`. No account details are sent. Without them the app shows names only.
 - Sign-in happens in the browser, so the app never sees a password. The website ends each session after 7 days.
 
 ## Release

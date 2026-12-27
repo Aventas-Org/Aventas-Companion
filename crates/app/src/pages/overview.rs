@@ -5,16 +5,16 @@ use super::match_row;
 use crate::state::{Action, Data, Page};
 use crate::table::{self, Cell, Column, left, right};
 use crate::theme::{self, MUTED, TEXT};
-use crate::widgets::{message, muted, quiet, rank_block, remote, secondary, section, statistics_strip, text};
+use crate::widgets::{RANK_CARD, message, muted, quiet, rank_card, remote, secondary, section, statistics_strip, text};
 use crate::{charts, format};
 
 const RECENT: [Column; 6] = [
-    left("Result", 1.0),
-    right("Score", 0.8),
-    left("Map", 1.1),
-    left("Agent", 1.1),
-    right("K/D/A", 1.1),
-    right("Played", 1.5),
+    left("Result", 0.9),
+    right("Score", 0.75),
+    left("Map", 0.95),
+    left("Agent", 1.35),
+    right("K/D/A", 1.0),
+    right("Played", 1.55),
 ];
 
 pub fn overview(ui: &mut Ui, data: &Data, now: i64, actions: &mut Vec<Action>) {
@@ -59,12 +59,14 @@ pub fn overview(ui: &mut Ui, data: &Data, now: i64, actions: &mut Vec<Action>) {
 
 fn body(ui: &mut Ui, dashboard: &Dashboard, now: i64, actions: &mut Vec<Action>) {
     ui.horizontal_top(|ui| {
-        ui.allocate_ui_with_layout(vec2(216.0, 168.0), Layout::top_down(Align::Min), |ui| {
-            rank_block(ui, &dashboard.player.current_rank, &dashboard.player.peak_rank);
+        let card = (ui.available_width() * 0.4).max(380.0);
+        ui.allocate_ui_with_layout(vec2(card, RANK_CARD), Layout::top_down(Align::Min), |ui| {
+            let main = dashboard.agents.first().map(|a| a.name.as_str());
+            rank_card(ui, &dashboard.player.current_rank, &dashboard.player.peak_rank, main);
         });
-        ui.add_space(16.0);
+        ui.add_space(20.0);
         ui.vertical(|ui| {
-            if let Some(id) = charts::form(ui, &dashboard.recent_matches, 132.0, now) {
+            if let Some(id) = charts::form(ui, &dashboard.recent_matches, 146.0, now) {
                 actions.push(Action::Go(Page::Match(id)));
             }
         });
@@ -126,6 +128,7 @@ fn recent(ui: &mut Ui, dashboard: &Dashboard, now: i64, actions: &mut Vec<Action
             let mut row = match_row(game, now);
             // Drop the columns the full Matches page adds.
             row.drain(5..8);
+            row[2] = Cell::Text(game.map.clone());
             row
         })
         .collect();
@@ -139,12 +142,12 @@ fn recent(ui: &mut Ui, dashboard: &Dashboard, now: i64, actions: &mut Vec<Action
 }
 
 fn summary(ui: &mut Ui, id: &str, name: &'static str, rows: &[Breakdown], page: Page, actions: &mut Vec<Action>) {
-    let columns = [left(name, 1.4), right("Played", 0.9), right("Win rate", 1.0), right("K/D", 0.8)];
+    let columns = [left(name, 1.8), right("Played", 0.9), right("Win rate", 1.0), right("K/D", 0.8)];
     let cells: Vec<_> = rows
         .iter()
         .map(|row| {
             vec![
-                Cell::Name(row.name.clone()),
+                if page == Page::Agents { Cell::Agent(row.name.clone()) } else { Cell::Map(row.name.clone()) },
                 Cell::Number(row.games.to_string()),
                 Cell::Number(format::percent(row.win_rate)),
                 Cell::Number(format::ratio(row.kd)),

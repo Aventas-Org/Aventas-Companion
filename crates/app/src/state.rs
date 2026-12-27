@@ -63,7 +63,7 @@ pub struct Data {
     pub player: Remote<PublicPlayer>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub enum Page {
     #[default]
     Overview,
