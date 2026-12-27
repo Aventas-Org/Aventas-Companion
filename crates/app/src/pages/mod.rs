@@ -15,6 +15,7 @@ mod review;
 mod settings;
 mod share;
 mod sign_in;
+mod update;
 mod welcome;
 
 pub use breakdown::{agents, maps};
@@ -31,6 +32,7 @@ pub use progress::progress;
 pub use settings::settings;
 pub use share::{Note, Picture, Sharing, sharing};
 pub use sign_in::{SignIn, sign_in};
+pub use update::new_version;
 pub use welcome::welcome;
 
 use aventas_core::model::{Match, MatchResult};
@@ -80,13 +82,7 @@ pub(crate) fn match_row(game: &Match, now: i64) -> Vec<Cell> {
         result => result_color(result),
     };
     vec![
-        Cell::Game {
-            map: game.map.clone(),
-            agent: game.agent.clone(),
-            result: game.result,
-            mode: game.mode.clone(),
-            open: false,
-        },
+        Cell::Game { map: game.map.clone(), agent: game.agent.clone(), result: game.result, mode: game.mode.clone() },
         Cell::Tinted(format::score(game), score),
         Cell::Number(format!("{}/{}/{}", game.kills, game.deaths, game.assists)),
         Cell::Number(format::ratio(game.kd())),

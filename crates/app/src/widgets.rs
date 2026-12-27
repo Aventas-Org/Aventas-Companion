@@ -162,7 +162,7 @@ pub const PAGE_TOP: f32 = 68.0;
 
 /// Paints `scene` from the top of the window, under everything that follows.
 /// Call it before anything else on the page.
-fn backdrop(ui: &Ui, scene: Scene, height: f32) {
+pub fn backdrop(ui: &Ui, scene: Scene, height: f32) {
     if scene.map.is_none() && scene.agent.is_none() {
         return;
     }

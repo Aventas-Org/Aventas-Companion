@@ -1,85 +1,121 @@
 use aventas_core::model::{Match, MatchDetail, Statistics};
 use aventas_core::rank;
-use eframe::egui::{
-    Align2, Color32, CornerRadius, Rect, Role, ScrollArea, Sense, Stroke, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
-};
+use eframe::egui::{Align, Align2, CornerRadius, Layout, Rect, Role, Sense, Ui, Vec2, WidgetInfo, pos2, vec2};
 
 use super::review::match_review;
+use super::{MATCH_COLUMNS, match_row};
 use crate::art;
 use crate::format;
 use crate::share::Subject;
 use crate::state::{Action, Data, Page};
-use crate::theme::{self, BG, FIELD, LINE, LOSS, MUTED, SOFT, TEXT, WIN};
-use crate::widgets::{arrive, display, muted, remote, result_color, rr, secondary, section, text};
+use crate::table;
+use crate::theme::{self, BG, LINE, LOSS, MUTED, SOFT, TEXT, WIN};
+use crate::widgets::{
+    Figure, Scene, arrive, backdrop, display, figures, muted, quiet, remote, result_color, rr, secondary, section, text,
+};
 
-const BANNER: f32 = 300.0;
-const PAD: f32 = 24.0;
+/// How far down the picture behind the result reaches.
+const SCENE: f32 = 460.0;
 
-/// One match, in `pane` at the right of the list it was opened from. Returns how
-/// far it has scrolled.
-pub fn match_detail(ui: &mut Ui, pane: Rect, data: &Data, page: &Page, actions: &mut Vec<Action>) -> f32 {
-    let ui = &mut ui.new_child(UiBuilder::new().max_rect(pane).id_salt("match"));
-    ui.set_clip_rect(pane);
-    ui.painter().rect_filled(pane, 0, FIELD);
-    ui.multiply_opacity(arrive(ui, page, 0.16));
-    let scrolled = ScrollArea::vertical().id_salt(format!("{page:?}")).auto_shrink(false).show(ui, |ui| {
-        ui.spacing_mut().item_spacing.y = 6.0;
-        if let Some(detail) = &data.detail.data {
-            banner(ui, detail);
-        } else {
-            ui.add_space(72.0);
+/// Everything known about one match, on a page of its own.
+pub fn match_detail(ui: &mut Ui, data: &Data, page: &Page, now: i64, actions: &mut Vec<Action>) {
+    let Page::Match(id) = page else { return };
+    let listed = data.matches.data.as_ref().map(|list| list.items.as_slice()).unwrap_or_default();
+    // The list already knows enough to open with while the rest loads.
+    let known = data.detail.data.as_ref().map(|detail| &detail.game).or_else(|| listed.iter().find(|m| m.id == *id));
+    if let Some(game) = known {
+        backdrop(ui, Scene { map: Some(&game.map), agent: Some(&game.agent) }, SCENE);
+    }
+    ui.horizontal(|ui| {
+        if secondary(ui, "Back to matches").on_hover_text("Or press Esc").clicked() {
+            actions.push(Action::Go(Page::Matches));
         }
-        let mut words = ui.available_rect_before_wrap();
-        words = Rect::from_min_max(words.min + vec2(PAD, 0.0), words.max - vec2(PAD, 0.0));
-        ui.scope_builder(UiBuilder::new().max_rect(words), |ui| {
-            remote(ui, &data.detail, actions, |ui, detail, actions| {
-                rounds(ui, &detail.game);
-                figures(ui, &detail.game);
-                ui.add_space(8.0);
-                if secondary(ui, "Share this match").clicked() {
-                    let mut game = detail.game.clone();
-                    game.rr_change = detail.rr_change.or(game.rr_change);
-                    actions.push(Action::Share(Subject::Match(Box::new(game))));
+        ui.add_space(8.0);
+        // Newest first, so the match before in the list was played after.
+        if let Some(at) = listed.iter().position(|m| m.id == *id) {
+            let newer = at.checked_sub(1).and_then(|i| listed.get(i));
+            for (label, other) in [("Newer match", newer), ("Older match", listed.get(at + 1))] {
+                if let Some(other) = other
+                    && quiet(ui, label).clicked()
+                {
+                    actions.push(Action::Go(Page::Match(other.id.clone())));
                 }
-                match_review(ui, data, &detail.game, actions);
+            }
+        }
+    });
+    ui.add_space(20.0);
+    remote(ui, &data.detail, actions, |ui, detail, actions| {
+        let mut game = detail.game.clone();
+        game.rr_change = detail.rr_change.or(game.rr_change);
+        opening(ui, &game, actions);
+        ui.add_space(20.0);
+        figures(
+            ui,
+            &[
+                Figure::new("Kills", game.kills.to_string()),
+                Figure::new("Deaths", game.deaths.to_string()),
+                Figure::new("Assists", game.assists.to_string()),
+                Figure::new("K/D", format::ratio(game.kd())),
+                Figure::new("Combat score", format::int(game.acs)),
+                Figure::new("Damage/round", format::int(game.adr)),
+                Figure::new("Headshots", format::percent(game.headshot_percent)),
+            ],
+        );
+        ui.add_space(12.0);
+        rounds(ui, &game);
+
+        let gap = 48.0;
+        let main = ((ui.available_width() - gap) * 0.56).floor();
+        let side = ui.available_width() - gap - main;
+        ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            let column = Layout::top_down(Align::Min);
+            ui.allocate_ui_with_layout(vec2(main, 0.0), column, |ui| {
+                ui.set_width(main);
+                ui.spacing_mut().item_spacing.x = 8.0;
+                match_review(ui, data, &game, actions);
+            });
+            ui.add_space(gap);
+            ui.allocate_ui_with_layout(vec2(side, 0.0), column, |ui| {
+                ui.set_width(side);
+                ui.spacing_mut().item_spacing.x = 8.0;
                 let averages = data.dashboard.data.as_ref().map(|d| &d.statistics).filter(|s| s.games > 0);
                 if let Some(averages) = averages {
-                    comparison(ui, &detail.game, averages);
+                    comparison(ui, &game, averages);
                 }
-                if detail.game.competitive() {
-                    rank_change(ui, detail);
+                if game.competitive() {
+                    rank_change(ui, &game, detail);
                 }
-                section(ui, "Rounds and scoreboard");
-                muted(ui, "Round-by-round results and the full lobby need Riot match data, which isn't connected yet.");
             });
         });
-        ui.add_space(PAD);
+        same_map(ui, listed, &game, now, actions);
+        section(ui, "Rounds and scoreboard");
+        muted(ui, "Round-by-round results and the full lobby need Riot match data, which isn't connected yet.");
     });
-    ui.painter().vline(pane.left() + 0.5, pane.y_range(), Stroke::new(1.0, LINE));
-    scrolled.state.clamped_offset().y
 }
 
-/// The result over the map it was played on, with the agent played.
-fn banner(ui: &mut Ui, detail: &MatchDetail) {
-    let game = &detail.game;
-    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), BANNER), Sense::hover());
-    art::map_splash(ui, rect, &game.map, CornerRadius::ZERO);
-    ui.painter().rect_filled(rect, 0, BG.gamma_multiply(0.3));
-    let figure = Rect::from_min_max(pos2(rect.center().x - 40.0, rect.top() + 30.0), rect.right_bottom());
-    art::agent_portrait(ui, figure, &game.agent, 1.7, CornerRadius::ZERO);
-    art::wash(ui, rect.with_max_x(rect.center().x + 60.0), FIELD.gamma_multiply(0.85), Color32::TRANSPARENT);
-    art::wash_down(ui, rect.with_min_y(rect.top() + 120.0), Color32::TRANSPARENT, FIELD);
-
-    let words = Rect::from_min_max(pos2(rect.left() + PAD, rect.top() + 118.0), rect.max - vec2(PAD, 0.0));
-    let child = &mut ui.new_child(UiBuilder::new().max_rect(words));
-    child.spacing_mut().item_spacing.y = 4.0;
-    child.label(display(format::result(game.result), 24.0));
-    child.label(display(format::score(game), 56.0).color(result_color(game.result)));
-    child.label(text(format!("{} on {}", game.agent, game.map), theme::semibold(16.0), TEXT));
-    let when = format!("{}, {}", format::title_case(&game.mode), format::full_date(game.played_at));
-    child.label(text(when, theme::body(13.0), SOFT));
-    let spoken = format!("{} {} on {}", format::result(game.result), format::score(game), game.map);
-    response.widget_info(|| WidgetInfo::labeled(Role::Image, true, &spoken));
+/// How it ended, over the map it was played on.
+fn opening(ui: &mut Ui, game: &Match, actions: &mut Vec<Action>) {
+    let color = result_color(game.result);
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = 4.0;
+        ui.label(display(format::result(game.result), 28.0));
+        ui.horizontal(|ui| {
+            ui.label(display(format::score(game), 84.0).color(color));
+            if game.competitive() && game.rr_change.is_some() {
+                let (change, color) = rr(game);
+                ui.add_space(12.0);
+                ui.label(display(change, 28.0).color(color));
+            }
+        });
+        ui.label(text(format!("{} on {}", game.agent, game.map), theme::semibold(20.0), TEXT));
+        let when = format!("{}, {}", format::title_case(&game.mode), format::full_date(game.played_at));
+        ui.label(text(when, theme::body(14.0), SOFT));
+    });
+    ui.add_space(10.0);
+    if secondary(ui, "Share this match").clicked() {
+        actions.push(Action::Share(Subject::Match(Box::new(game.clone()))));
+    }
 }
 
 fn rounds(ui: &mut Ui, game: &Match) {
@@ -92,18 +128,17 @@ fn rounds(ui: &mut Ui, game: &Match) {
     muted(ui, format!("{} rounds won, {} lost", game.rounds_won, game.rounds_lost));
 }
 
-fn figures(ui: &mut Ui, game: &Match) {
-    ui.add_space(14.0);
-    let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), 52.0), Sense::hover());
-    let shown = [("Kills", game.kills), ("Deaths", game.deaths), ("Assists", game.assists)];
-    for (index, (label, value)) in shown.into_iter().enumerate() {
-        let left = area.left() + area.width() / 3.0 * index as f32;
-        ui.painter().text(pos2(left, area.top()), Align2::LEFT_TOP, value, theme::semibold(28.0), TEXT);
-        ui.painter().text(pos2(left, area.bottom()), Align2::LEFT_BOTTOM, label, theme::body(13.0), MUTED);
+/// The player's latest other matches on this map, out of those loaded.
+fn same_map(ui: &mut Ui, listed: &[Match], game: &Match, now: i64, actions: &mut Vec<Action>) {
+    let others: Vec<_> = listed.iter().filter(|m| m.map == game.map && m.id != game.id).take(5).collect();
+    if others.is_empty() {
+        return;
     }
-    let spoken = format!("{} kills, {} deaths, {} assists", game.kills, game.deaths, game.assists);
-    ui.interact(area, ui.scope_id().with("kda"), Sense::hover())
-        .widget_info(|| WidgetInfo::labeled(Role::Label, true, &spoken));
+    section(ui, &format!("Your other matches on {}", game.map));
+    let rows: Vec<_> = others.iter().map(|m| match_row(m, now)).collect();
+    if let Some(index) = table::show(ui, "same-map", &MATCH_COLUMNS, None, &rows, true) {
+        actions.push(Action::Go(Page::Match(others[index].id.clone())));
+    }
 }
 
 type Metric = (&'static str, f64, f64, fn(f64) -> String, usize, &'static str);
@@ -139,7 +174,7 @@ fn comparison(ui: &mut Ui, game: &Match, average: &Statistics) {
         painter.rect_filled(track, 3, LINE);
         painter.rect_filled(track.with_max_x(track.left() + (along(this) - track.left()) * grown), 3, color);
         let mark = Rect::from_center_size(pos2(along(usual), track.center().y), vec2(3.0, 16.0));
-        painter.rect_filled(mark.expand(1.5), 2, FIELD);
+        painter.rect_filled(mark.expand(1.5), 2, BG);
         painter.rect_filled(mark, 1, TEXT);
         let words = format!("{name}: {}, your average is {}", show(this), show(usual));
         response.widget_info(|| WidgetInfo::labeled(Role::Label, true, &words));
@@ -149,10 +184,10 @@ fn comparison(ui: &mut Ui, game: &Match, average: &Statistics) {
     ui.label(text(note, theme::body(13.0), MUTED));
 }
 
-fn rank_change(ui: &mut Ui, detail: &MatchDetail) {
+fn rank_change(ui: &mut Ui, game: &Match, detail: &MatchDetail) {
     section(ui, "Rank");
     let at = &detail.rank_at_match;
-    let (change, color) = rr(&Match { rr_change: detail.rr_change.or(detail.game.rr_change), ..detail.game.clone() });
+    let (change, color) = rr(game);
     ui.horizontal(|ui| {
         let (emblem, _) = ui.allocate_exact_size(Vec2::splat(56.0), Sense::hover());
         art::rank_emblem(ui, emblem, at);

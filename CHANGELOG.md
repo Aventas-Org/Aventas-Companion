@@ -1,0 +1,13 @@
+# What's new
+
+Players see the list for a new version before they update, so write it for them.
+
+## 0.2.0
+
+- A match now opens on a full page with all its stats.
+- Move to the newer or older match, or see your other matches on the same map.
+- Companion tells you when a new version is out and updates itself when you say so.
+
+## 0.1.0
+
+- First test version.

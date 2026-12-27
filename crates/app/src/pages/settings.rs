@@ -84,8 +84,8 @@ pub fn settings(
         if switch(
             ui,
             &mut settings.check_updates,
-            "Check for updates on launch",
-            "Updates are only installed when you choose to.",
+            "Tell me about new versions",
+            "Companion looks when it opens and every three hours. It only updates when you say so.",
         ) {
             actions.push(Action::SettingsChanged);
         }

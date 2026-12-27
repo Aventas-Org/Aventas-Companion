@@ -14,6 +14,7 @@ use aventas_core::demo::{Demo, EmptyMember};
 use aventas_core::game::GameEvent;
 use aventas_core::model::MatchResult;
 use aventas_core::recap::{Recap, Span};
+use aventas_core::update::{Release, UpdateError};
 use eframe::egui::UiBuilder;
 use egui_kittest::{
     Harness,
@@ -116,23 +117,36 @@ fn the_overview_shows_its_side_panel() {
 }
 
 #[test]
-fn a_match_opens_beside_the_list() {
-    let mut window = sample();
+fn a_match_opens_on_a_page_of_its_own() {
+    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1500.0]);
     go(&mut window, Page::Matches);
     window.get_all_by_label_contains("Match Win on Bind as Jett").next().unwrap().click();
     window.run_steps(4);
     let first = app(&mut window).page().clone();
     assert!(matches!(first, Page::Match(_)));
+    for stat in ["Kills: 21", "Deaths: 14", "Assists: 5", "K/D: 1.50"] {
+        window.get_by_label(stat);
+    }
     window.get_by_label("Rounds and scoreboard");
     window.get_by_label_contains("K/D: 1.50, your average is 1.19");
-    shoot(&mut window, "match");
+    assert!(window.query_by_label("Losses").is_none(), "the list makes way for the match");
+    assert!(window.query_by_label("Newer match").is_none(), "this is the latest one");
+    shoot(&mut window, "match-tall");
 
-    // The list is still there to pick another from.
-    window.get_all_by_label_contains("Match Loss").next().unwrap().click();
+    window.get_by_label("Older match").click();
     window.run_steps(4);
     let second = app(&mut window).page().clone();
     assert!(matches!(second, Page::Match(_)) && second != first);
-    window.get_by_label("Close match").click();
+    window.get_by_label("Newer match").click();
+    window.run_steps(4);
+    assert_eq!(app(&mut window).page(), &first);
+
+    window.get_by_label("Your other matches on Bind");
+    window.get_all_by_label_contains("Match Loss on Bind").next().unwrap().click();
+    window.run_steps(4);
+    let third = app(&mut window).page().clone();
+    assert!(matches!(third, Page::Match(_)) && third != first);
+    window.get_by_label("Back to matches").click();
     window.run_steps(4);
     assert_eq!(app(&mut window).page(), &Page::Matches);
 
@@ -140,6 +154,30 @@ fn a_match_opens_beside_the_list() {
     window.key_press(eframe::egui::Key::Escape);
     window.run_steps(4);
     assert_eq!(app(&mut window).page(), &Page::Matches);
+}
+
+#[test]
+fn going_back_keeps_the_place_in_the_list() {
+    let mut window = sample();
+    go(&mut window, Page::Matches);
+    window.event(eframe::egui::Event::PointerMoved(eframe::egui::pos2(700.0, 500.0)));
+    window.event(eframe::egui::Event::MouseWheel {
+        unit: eframe::egui::MouseWheelUnit::Point,
+        delta: eframe::egui::vec2(0.0, -600.0),
+        phase: eframe::egui::TouchPhase::Move,
+        source: eframe::egui::MouseWheelSource::Wheel,
+        modifiers: Default::default(),
+    });
+    window.run_steps(30);
+    let top = |window: &Window| window.get_by_label("Losses").rect().top();
+    let left_at = top(&window);
+    assert!(left_at < 0.0, "the list scrolled");
+    go(&mut window, latest_match());
+    assert!(window.get_by_label("Back to matches").rect().top() > 0.0, "a match opens at the top");
+    shoot(&mut window, "match");
+    window.key_press(eframe::egui::Key::Escape);
+    window.run_steps(4);
+    assert_eq!(top(&window), left_at);
 }
 
 #[test]
@@ -172,6 +210,16 @@ fn a_wide_window_keeps_the_page_together() {
     window.run_steps(30);
     assert!(window.get_by_label("Last matches").rect().top() < 400.0, "the page scrolls");
     shoot(&mut window, "wide-scrolled");
+}
+
+#[test]
+fn a_match_fits_small_and_full_screens() {
+    for (size, name) in [([1000.0, 640.0], "small-match"), ([1920.0, 1080.0], "wide-match")] {
+        let mut window = open(Demo::default(), Mode::Sample, size);
+        go(&mut window, latest_match());
+        assert!(window.get_by_label("Headshots: 28%").rect().right() <= size[0]);
+        shoot(&mut window, name);
+    }
 }
 
 #[test]
@@ -443,7 +491,7 @@ fn fits_the_smallest_window() {
     shoot(&mut window, "small-match");
 }
 
-/// Scrolls the open match, which has its own scroll area, by `points`.
+/// Scrolls the open match by `points`.
 fn scroll_match(window: &mut Window, points: f32) {
     let at = window.ctx.content_rect().right_center() - eframe::egui::vec2(120.0, 0.0);
     window.event(eframe::egui::Event::PointerMoved(at));
@@ -588,4 +636,70 @@ fn last_week_is_summed_up_once() {
     assert_eq!(recap.span, Span::Week);
     assert!(app.week_from(next_week, &games).is_none());
     assert!(app.week_from(next_week + 7 * 86_400_000, &games).is_none(), "nothing was played that week");
+}
+
+fn release(version: &str) -> Release {
+    Release {
+        version: version.parse().expect("a version"),
+        notes: "- Matches open on a full page\n- Companion tells you about new versions\n".into(),
+        url: String::new(),
+        signature: String::new(),
+    }
+}
+
+#[test]
+fn a_new_version_is_announced_and_can_wait() {
+    let mut window = open(EmptyMember, Mode::Member, [1240.0, 800.0]);
+    app(&mut window).update_checked(Ok(None));
+    app(&mut window).update_checked(Err(UpdateError::Unavailable));
+    window.run_steps(4);
+    assert!(window.query_by_label("New update").is_none());
+
+    app(&mut window).update_checked(Ok(Some(release("9.0.0"))));
+    window.run_steps(10);
+    window.get_by_label("New update");
+    window.get_by_label_contains("Version 9.0.0 is ready");
+    window.get_by_label_contains("Matches open on a full page");
+    shoot(&mut window, "new-version");
+
+    // A later check that fails doesn't take the news away.
+    app(&mut window).update_checked(Err(UpdateError::Unavailable));
+    window.run_steps(4);
+    window.get_by_label("Later").click();
+    window.run_steps(4);
+    assert!(window.query_by_label("New update").is_none());
+    app(&mut window).update_checked(Ok(Some(release("9.0.0"))));
+    window.run_steps(4);
+    assert!(window.query_by_label("New update").is_none(), "it stays put away");
+    // It can still be installed from the strip, and a newer one is news again.
+    window.get_by_label("Update and restart");
+    app(&mut window).update_checked(Ok(Some(release("9.1.0"))));
+    window.run_steps(4);
+    window.get_by_label_contains("Version 9.1.0 is ready");
+}
+
+#[test]
+fn an_update_never_interrupts_a_game_or_installs_unsigned() {
+    let mut window = sample();
+    app(&mut window).game(GameEvent::Started);
+    app(&mut window).update_checked(Ok(Some(release("9.0.0"))));
+    window.run_steps(4);
+    assert!(window.query_by_label("New update").is_none());
+    app(&mut window).game(GameEvent::Ended);
+    window.run_steps(4);
+    // This build has no signing key, so nothing can be trusted.
+    window.get_by_label("Update now").click();
+    window.run_steps(4);
+    window.get_by_label_contains("didn't pass its signature check");
+    window.get_by_label("Try again");
+    shoot(&mut window, "new-version-failed");
+}
+
+/// The release workflow shows players this version's part of the change log.
+#[test]
+fn this_version_says_what_is_new() {
+    let log = include_str!("../../../CHANGELOG.md");
+    let mut parts = log.split("\n## ").skip(1);
+    let part = parts.find(|part| part.lines().next() == Some(aventas_core::VERSION)).expect("a part for this version");
+    assert!(part.lines().any(|line| line.starts_with("- ")));
 }

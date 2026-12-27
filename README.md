@@ -57,13 +57,15 @@ Before a release, go through [the checks to do by hand on a Windows PC](docs/tes
 
 ## Release
 
-One-time setup:
+One-time setup, on your own Windows PC: run `scripts/make-update-key.ps1`. It makes the key that signs updates and walks you through adding both halves to this repository's Actions settings: the variable `AVENTAS_UPDATE_PUBLIC_KEY` and the secret `AVENTAS_UPDATE_SECRET_KEY`. Keep the key backed up and private. If it is lost, installed copies can't update.
 
-1. Create a signing key on your own computer: `minisign -G -W -p aventas.pub -s aventas.key`. Keep `aventas.key` backed up and private. If it is lost, installed copies can't update.
-2. Add a repository **variable** `AVENTAS_UPDATE_PUBLIC_KEY` with the last line of `aventas.pub`.
-3. Create an environment named `release`, and add a **secret** `AVENTAS_UPDATE_SECRET_KEY` with the full contents of `aventas.key`.
+For each release:
 
-For each release, set `version` in `Cargo.toml`, commit, and push a matching tag such as `v0.1.0`. CI builds and signs the installer, then drafts a release. Players are offered the update once you publish the draft.
+1. Raise `version` in `Cargo.toml` and say what changed in `CHANGELOG.md`. Players see that list.
+2. Merge it into `main`. CI builds and signs the installer, then drafts a release.
+3. Publish the draft on GitHub. Until then nobody gets it.
+
+Installed copies look for a new version when they open and every three hours, then offer it. Copies built before the key was added can't update themselves and need the installer once.
 
 The installer isn't Authenticode-signed, so Windows SmartScreen warns about it on first install. Fixing that needs a code-signing certificate.
 

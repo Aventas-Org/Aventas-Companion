@@ -219,6 +219,7 @@ pub enum Action {
     SettingsChanged,
     CheckForUpdate,
     InstallUpdate,
+    UpdateLater,
 }
 
 #[cfg(test)]
