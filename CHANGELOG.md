@@ -2,6 +2,10 @@
 
 Players see the list for a new version before they update, so write it for them.
 
+## 0.2.2
+
+- Open a match to see its scoreboard, every round kill by kill, and your own stats: duels, weapons, clutches, attack and defence.
+
 ## 0.2.1
 
 - Your Discord status also works when another program is using Discord's first connection.

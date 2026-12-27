@@ -186,8 +186,21 @@ pub struct View {
     pub goal: Draft,
     /// Show the whole climb rather than the last three months of it.
     pub whole_climb: bool,
+    pub match_tab: MatchTab,
+    /// Which round of the open match is shown, from 0.
+    pub round: usize,
     /// The welcome has moved on to setting a goal.
     pub welcome_goal: bool,
+}
+
+/// The parts of an open match.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum MatchTab {
+    #[default]
+    Overview,
+    Scoreboard,
+    Rounds,
+    YourStats,
 }
 
 /// Something the user did. Pages push these; `App` carries them out.
@@ -197,6 +210,8 @@ pub enum Action {
     Refresh,
     SetPeriod(Period),
     ShowWholeClimb(bool),
+    ShowMatchTab(MatchTab),
+    ShowRound(usize),
     LoadOlderMatches,
     Search,
     SignIn,

@@ -6,6 +6,7 @@ mod goals;
 mod grind;
 mod insights;
 mod live;
+mod lobby;
 mod match_detail;
 mod matches;
 mod overview;

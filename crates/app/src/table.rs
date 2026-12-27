@@ -39,6 +39,12 @@ pub enum Cell {
     /// A word with a colour key beside it.
     Marked(&'static str, Color32),
     Agent(String),
+    /// Someone in a match, by agent unless they may be named.
+    Player {
+        agent: String,
+        name: Option<String>,
+        you: bool,
+    },
     /// Larger, with the agent's role underneath.
     AgentCard(String),
     Map(String),
@@ -61,6 +67,8 @@ impl Cell {
         match self {
             Self::Text(s) | Self::Muted(s) | Self::Name(s) | Self::Number(s) => s.clone(),
             Self::Agent(s) | Self::AgentCard(s) | Self::Map(s) | Self::MapCard(s) => s.clone(),
+            Self::Player { agent, name: Some(name), .. } => format!("{name} ({agent})"),
+            Self::Player { agent, .. } => agent.clone(),
             Self::Marked(s, _) => (*s).to_owned(),
             Self::Rank(r) => rank::label(r),
             Self::Tinted(s, _) => s.clone(),
@@ -75,7 +83,7 @@ impl Cell {
             Self::MapCard(_) => 64.0,
             Self::Game { .. } => 58.0,
             Self::AgentCard(_) => 56.0,
-            Self::Agent(_) | Self::Map(_) | Self::Rank(_) => 42.0,
+            Self::Agent(_) | Self::Player { .. } | Self::Map(_) | Self::Rank(_) => 42.0,
             _ => 36.0,
         }
     }
@@ -90,7 +98,7 @@ impl Cell {
                 ui.painter().rect_filled(key, CornerRadius::same(2), *mark);
                 Rect::from_min_max(pos2(area.left() + 12.0, area.top()), area.max)
             }
-            Self::Agent(name) => {
+            Self::Agent(name) | Self::Player { agent: name, .. } => {
                 art::agent_icon(ui, at_left(30.0), name);
                 beside(30.0)
             }
@@ -138,7 +146,8 @@ impl Cell {
         match self {
             Self::Text(_) | Self::Marked(..) | Self::Rank(_) => (theme::body(14.0), TEXT),
             Self::Muted(_) => (theme::body(14.0), MUTED),
-            Self::Name(_) | Self::Agent(_) | Self::Map(_) => (theme::medium(14.0), TEXT),
+            Self::Player { you: true, .. } => (theme::semibold(14.0), TEXT),
+            Self::Name(_) | Self::Agent(_) | Self::Player { .. } | Self::Map(_) => (theme::medium(14.0), TEXT),
             Self::AgentCard(_) => (theme::semibold(15.0), TEXT),
             Self::MapCard(_) => (theme::semibold(17.0), TEXT),
             Self::Tinted(_, color) => (theme::number(14.0), *color),
@@ -270,6 +279,9 @@ pub fn show(
             });
             let card = row.iter().any(|cell| matches!(cell, Cell::Game { .. }));
             let hovered = clickable && response.hovered();
+            if row.iter().any(|cell| matches!(cell, Cell::Player { you: true, .. })) {
+                ui.painter().rect_filled(rect, theme::RADIUS, PANEL);
+            }
             if card || hovered {
                 let shape = if card { rect.with_max_y(rect.bottom() - CARD_GAP) } else { rect };
                 ui.painter().rect_filled(shape, theme::RADIUS, if hovered { HOVER } else { PANEL });

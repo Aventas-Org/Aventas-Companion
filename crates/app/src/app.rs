@@ -26,7 +26,7 @@ use crate::format::{now_ms, week_start};
 use crate::pages::{self, Note, Picture, Sharing, SignIn};
 use crate::platform::{self, Tray};
 use crate::share::{self, Card, Studio};
-use crate::state::{Action, Data, Page, Play, View};
+use crate::state::{Action, Data, MatchTab, Page, Play, View};
 use crate::tasks::{Event, Poster, Tasks};
 use crate::theme::{self, TEXT};
 use crate::widgets::{PAGE_TOP, arrive, quiet, text};
@@ -511,6 +511,11 @@ impl App {
                 self.data.analytics = Default::default();
             }
             Action::ShowWholeClimb(whole) => self.view.whole_climb = whole,
+            Action::ShowMatchTab(tab) => self.view.match_tab = tab,
+            Action::ShowRound(round) => {
+                self.view.round = round;
+                self.view.match_tab = MatchTab::Rounds;
+            }
             Action::LoadOlderMatches => {
                 let offset = self.data.matches.data.as_ref().map_or(0, |list| list.items.len());
                 self.data.matches.begin();
@@ -983,7 +988,7 @@ impl App {
             Page::Overview => pages::overview(ui, data, view, now, actions),
             Page::Live => pages::live(ui, data, play, now, actions),
             Page::Matches => pages::matches(ui, data, view, now, actions),
-            Page::Match(_) => pages::match_detail(ui, data, &view.page, now, actions),
+            Page::Match(_) => pages::match_detail(ui, data, view, now, actions),
             Page::Agents => pages::agents(ui, data, view, actions),
             Page::Maps => pages::maps(ui, data, view, actions),
             Page::Progress => pages::progress(ui, data, view, now, actions),

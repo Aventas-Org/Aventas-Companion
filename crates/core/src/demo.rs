@@ -75,6 +75,9 @@ impl Transport for Demo {
             players.retain(|p| p["riotId"].as_str().is_some_and(|id| id.to_lowercase().starts_with(name)));
         }
         shift(&mut value, self.offset);
+        if let Some(game) = value.get("match").and_then(|game| serde_json::from_value(game.clone()).ok()) {
+            value["lobby"] = serde_json::to_value(crate::demo_rounds::play(&game)).unwrap_or_default();
+        }
         Ok(Reply { status: 200, body: value.to_string() })
     }
 }

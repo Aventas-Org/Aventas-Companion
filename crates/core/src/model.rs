@@ -176,6 +176,9 @@ pub struct MatchDetail {
     pub rank_at_match: RankRef,
     #[serde(default)]
     pub rr_change: Option<i32>,
+    /// Everyone in the match and its rounds, where Riot match data is connected.
+    #[serde(default)]
+    pub lobby: Option<crate::rounds::Lobby>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

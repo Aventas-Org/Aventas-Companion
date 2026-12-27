@@ -127,7 +127,7 @@ fn a_match_opens_on_a_page_of_its_own() {
     for stat in ["Kills: 21", "Deaths: 14", "Assists: 5", "K/D: 1.50"] {
         window.get_by_label(stat);
     }
-    window.get_by_label("Rounds and scoreboard");
+    assert!(window.query_by_label("Rounds and scoreboard").is_none(), "nothing is missing from a full match");
     window.get_by_label_contains("K/D: 1.50, your average is 1.19");
     assert!(window.query_by_label("Losses").is_none(), "the list makes way for the match");
     assert!(window.query_by_label("Newer match").is_none(), "this is the latest one");
@@ -724,4 +724,56 @@ fn settings_explain_a_missing_discord_status() {
     assert!(discord_words(true, &Link::Missing).contains("Open the Discord desktop app"));
     assert!(discord_words(true, &Link::Refused("Invalid Client ID (4000)".into())).contains("Invalid Client ID"));
     assert!(discord_words(true, &Link::Shown).contains("Activity Privacy"));
+}
+
+#[test]
+fn a_match_opens_into_its_scoreboard_rounds_and_stats() {
+    for (size, prefix) in [([1240.0, 1300.0], "full"), ([1000.0, 1300.0], "narrow")] {
+        let mut window = open(Demo::default(), Mode::Sample, size);
+        go(&mut window, latest_match());
+        assert_eq!(window.query_all_by_label_contains("Round ").count(), 21);
+        for (tab, expected) in
+            [("Scoreboard", "Your team, 13 rounds"), ("Rounds", "Kills in order"), ("Your stats", "Your duels")]
+        {
+            window.get_by_label(tab).click();
+            window.run_steps(4);
+            window.get_by_label(expected);
+            for node in window.query_all_by_label_contains("") {
+                assert!(node.rect().right() <= size[0], "{node:?} runs off the window");
+            }
+            shoot(&mut window, &format!("{prefix}-{}", tab.to_lowercase().replace(' ', "-")));
+        }
+    }
+}
+
+#[test]
+fn a_round_can_be_picked_from_the_overview() {
+    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1300.0]);
+    go(&mut window, latest_match());
+    window.get_by_label_contains("Round 5, ").click();
+    window.run_steps(4);
+    window.get_by_label("Round 5");
+    window.get_by_label("Kills in order");
+}
+
+/// Matches as the website sends them today, without rounds.
+struct Plain(Demo);
+impl Transport for Plain {
+    fn send(&self, path: &str, body: Option<&serde_json::Value>) -> Result<Reply, ApiError> {
+        let mut reply = self.0.send(path, body)?;
+        let mut value: serde_json::Value = serde_json::from_str(&reply.body).expect("sample data is JSON");
+        if let Some(parts) = value.as_object_mut() {
+            parts.remove("lobby");
+        }
+        reply.body = value.to_string();
+        Ok(reply)
+    }
+}
+
+#[test]
+fn a_match_without_rounds_says_so() {
+    let mut window = open(Plain(Demo::default()), Mode::Sample, [1240.0, 1500.0]);
+    go(&mut window, latest_match());
+    window.get_by_label("Rounds and scoreboard");
+    assert!(window.query_by_label("Scoreboard").is_none());
 }
