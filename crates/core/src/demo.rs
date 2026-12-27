@@ -61,21 +61,19 @@ impl Transport for Demo {
             return Err(ApiError::Rejected("Sign in to change this. You're viewing sample data.".into()));
         }
         let path = path.strip_prefix("/api/companion/").unwrap_or(path);
-        let key = match path.split_once('?') {
-            Some(("matches", _)) => "matches",
-            Some(("players", query)) => {
-                let term = query.trim_start_matches("q=").to_lowercase();
-                if "nova".starts_with(term.split("%23").next().unwrap_or_default()) {
-                    "players"
-                } else {
-                    "players:none"
-                }
-            }
-            _ => path,
+        let (key, term) = match path.split_once('?') {
+            Some(("matches", _)) => ("matches", None),
+            Some(("players", query)) => ("players", Some(query.trim_start_matches("q=").to_lowercase())),
+            _ => (path, None),
         };
         let Some(mut value) = bundle().get(key).cloned() else {
             return Ok(Reply { status: 404, body: "{}".into() });
         };
+        if let Some(players) = term.and_then(|t| Some((t, value.get_mut("players")?.as_array_mut()?))) {
+            let (term, players) = players;
+            let name = term.split("%23").next().unwrap_or_default();
+            players.retain(|p| p["riotId"].as_str().is_some_and(|id| id.to_lowercase().starts_with(name)));
+        }
         shift(&mut value, self.offset);
         Ok(Reply { status: 200, body: value.to_string() })
     }
@@ -124,6 +122,7 @@ mod tests {
         assert!(!api.insights().unwrap().insights.is_empty());
         let found = api.search_players("Nova#AVNT").unwrap().players;
         assert!(api.player(&found[0].handle).unwrap().player.statistics.is_some());
+        assert_eq!(api.search_players("ember").unwrap().players[0].riot_id, "Ember");
         assert!(api.search_players("zzz").unwrap().players.is_empty());
         assert!(matches!(api.set_public(true), Err(ApiError::Rejected(_))));
     }

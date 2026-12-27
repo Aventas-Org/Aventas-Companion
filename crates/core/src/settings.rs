@@ -5,18 +5,30 @@ use std::{fs, io};
 
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+use crate::goals::Goal;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     pub close_to_tray: bool,
     pub start_with_windows: bool,
     pub watch_game: bool,
+    /// Show the recap window once a finished session's matches arrive.
+    pub recap: bool,
     pub check_updates: bool,
+    pub goals: Vec<Goal>,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { close_to_tray: true, start_with_windows: false, watch_game: true, check_updates: true }
+        Self {
+            close_to_tray: true,
+            start_with_windows: false,
+            watch_game: true,
+            recap: true,
+            check_updates: true,
+            goals: Vec::new(),
+        }
     }
 }
 

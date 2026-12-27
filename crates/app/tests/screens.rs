@@ -6,9 +6,12 @@
 
 use aventas_companion::app::{App, Mode};
 use aventas_companion::art::Art;
+use aventas_companion::recap;
 use aventas_companion::state::Page;
 use aventas_core::api::{Api, ApiError, Reply, Transport};
 use aventas_core::demo::{Demo, EmptyMember};
+use aventas_core::game::GameEvent;
+use aventas_core::recap::Recap;
 use egui_kittest::{Harness, kittest::Queryable};
 
 struct Status(u16);
@@ -52,7 +55,7 @@ fn go(window: &mut Window, page: Page) {
     window.run_steps(4);
 }
 
-fn shoot(window: &mut Window, name: &str) {
+fn shoot<T>(window: &mut Harness<'static, T>, name: &str) {
     if let Some(dir) = std::env::var_os("AVENTAS_SHOTS") {
         // Pictures are found in steps: the index first, then each file.
         while let Some(art) = window.ctx.data(|d| d.get_temp::<Art>(eframe::egui::Id::NULL)) {
@@ -73,7 +76,7 @@ fn shoot(window: &mut Window, name: &str) {
 }
 
 #[test]
-fn sidebar_reaches_every_page() {
+fn the_top_bar_reaches_every_page() {
     let mut window = sample();
     window.get_by_label("Most played agents");
     for (page, label) in Page::NAV {
@@ -143,12 +146,106 @@ fn player_search_opens_a_public_profile() {
 }
 
 #[test]
+fn a_profile_can_be_compared_with_mine() {
+    let mut window = sample();
+    let ember = Api::new(Demo::default()).search_players("ember").unwrap().players[0].handle.clone();
+    go(&mut window, Page::Player(ember.clone()));
+    window.get_by_label("Compare with me").click();
+    window.run_steps(4);
+    assert_eq!(app(&mut window).page(), &Page::Compare(ember.clone()));
+    window.get_by_label_contains("K/D: you 1.19, Ember");
+    shoot(&mut window, "compare");
+    window.get_by_label("Back to profile").click();
+    window.run_steps(4);
+    assert_eq!(app(&mut window).page(), &Page::Player(ember));
+}
+
+#[test]
+fn goals_can_be_set_and_removed() {
+    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 900.0]);
+    go(&mut window, Page::Goals);
+    window.get_by_label("Reach Ascendant 1");
+    shoot(&mut window, "goals");
+    window.get_by_label("Set goal").click();
+    window.run_steps(4);
+    window.get_by_label("65% win rate");
+    for _ in 0..3 {
+        window.get_all_by_label("Remove").next().unwrap().click();
+        window.run_steps(4);
+    }
+    window.get_by_label("Set your first goal");
+}
+
+#[test]
+fn live_follows_the_session_and_never_the_opponents() {
+    let mut window = sample();
+    go(&mut window, Page::Live);
+    window.get_by_label("Your last session");
+    window.get_by_label("RR change: +32");
+    window.get_by_label_contains("doesn't let apps look up your opponents");
+    shoot(&mut window, "live");
+
+    let mut member = open(Demo::default(), Mode::Member, [1000.0, 640.0]);
+    go(&mut member, Page::Live);
+    member.get_by_label("VALORANT isn't open");
+    app(&mut member).game(GameEvent::Started);
+    member.run_steps(4);
+    member.get_by_label("VALORANT is open");
+    member.get_by_label_contains("No finished matches yet");
+    shoot(&mut member, "small-live-running");
+}
+
+#[test]
+fn the_recap_fits_its_window() {
+    let mut window = Harness::builder().with_size(recap::SIZE).build_ui_state(
+        |ui, choice: &mut Option<recap::Choice>| {
+            if choice.is_none() {
+                aventas_companion::theme::install(ui.ctx());
+                if let Some(dir) = std::env::var_os("AVENTAS_ART")
+                    && ui.ctx().data(|d| d.get_temp::<Art>(eframe::egui::Id::NULL)).is_none()
+                {
+                    Art::install(ui.ctx(), dir.into());
+                }
+            }
+            *choice = recap::draw(ui, &Recap::example()).or(*choice);
+        },
+        None,
+    );
+    window.run_steps(4);
+    window.get_by_label("3 won, 0 lost");
+    window.get_by_label("+32 RR");
+    let button = window.get_by_label("See matches").rect();
+    assert!(button.bottom() <= recap::SIZE[1] - 8.0, "{button:?}");
+    shoot(&mut window, "recap");
+    window.get_by_label("See matches").click();
+    window.run_steps(2);
+    assert_eq!(*window.state(), Some(recap::Choice::Matches));
+}
+
+/// The sample transport under a member's session, as after a real game.
+#[test]
+fn a_finished_session_waits_for_its_matches() {
+    let mut window = open(Demo::default(), Mode::Member, [1240.0, 800.0]);
+    let app = app(&mut window);
+    let start = aventas_companion::format::now_ms();
+    app.session_ended(start - 3 * 3_600_000);
+    assert!(app.recap_from(&[]).is_none(), "nothing to show yet");
+    let games = Api::new(Demo::default()).matches(0, 50).unwrap().matches;
+    assert!(app.recap_from(&games).is_none(), "older matches aren't part of the session");
+    app.session_ended(games[1].played_at);
+    assert_eq!(app.recap_from(&games).unwrap().results.len(), 2);
+    assert!(app.recap_from(&games).is_none(), "a session is only summed up once");
+}
+
+#[test]
 fn a_new_member_sees_no_invented_rank() {
     let mut window = open(EmptyMember, Mode::Member, [1240.0, 800.0]);
     window.get_by_label("No matches yet");
     assert!(window.query_by_label_contains("Iron").is_none());
     shoot(&mut window, "empty");
-    for page in [Page::Matches, Page::Agents, Page::Maps, Page::Progress] {
+    go(&mut window, Page::Live);
+    window.get_by_label("Start the game and this page follows your session.");
+    for page in [Page::Matches, Page::Agents, Page::Maps, Page::Progress, Page::Goals] {
         go(&mut window, page);
         window.get_by_label("No matches yet");
     }

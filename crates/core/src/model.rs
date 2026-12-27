@@ -1,7 +1,7 @@
 //! Wire types for `/api/companion/*`, mirroring `src/companion/data/types.ts`
 //! in the website repository. `tests` decode real handler output against them.
 
-use serde::{Deserialize, Deserializer};
+use serde::{Deserialize, Deserializer, Serialize};
 
 /// The API sends `null` where a rollup is undefined; read it as the default.
 fn nullable<'de, D: Deserializer<'de>, T: Default + Deserialize<'de>>(d: D) -> Result<T, D::Error> {
@@ -41,7 +41,7 @@ pub struct Profile {
     pub meta: ProfileMeta,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum MatchResult {
     Victory,
@@ -74,6 +74,10 @@ pub struct Match {
 }
 
 impl Match {
+    pub fn competitive(&self) -> bool {
+        self.mode == "competitive"
+    }
+
     pub fn kd(&self) -> f64 {
         f64::from(self.kills) / f64::from(self.deaths.max(1))
     }

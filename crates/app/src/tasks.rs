@@ -33,6 +33,10 @@ pub enum Event {
     /// Another launch of the app, possibly carrying an `aventas://` link.
     Activate(Option<String>),
     Game(GameEvent),
+    /// Recent matches, to sum up the session that just ended.
+    Recap(Reply<MatchPage>),
+    /// The recap window's "See matches".
+    OpenMatches,
     Quit,
 }
 

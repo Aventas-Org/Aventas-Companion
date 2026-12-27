@@ -71,6 +71,19 @@ pub fn settings(
         "Refresh after you play",
         "Notices when VALORANT closes and refreshes your stats. It only looks at the names of running programs, never the game itself.",
     );
+    changed |= ui
+        .add_enabled_ui(settings.watch_game, |ui| {
+            switch(
+                ui,
+                &mut settings.recap,
+                "Show a recap after you play",
+                "A small window with your results and RR change, once your new matches have arrived.",
+            )
+        })
+        .inner;
+    if quiet(ui, "Show an example recap").clicked() {
+        actions.push(Action::ShowExampleRecap);
+    }
     if changed {
         actions.push(Action::SettingsChanged);
     }

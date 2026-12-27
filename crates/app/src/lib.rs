@@ -7,6 +7,7 @@ pub mod chrome;
 pub mod format;
 pub mod pages;
 pub mod platform;
+pub mod recap;
 pub mod state;
 pub mod table;
 pub mod tasks;

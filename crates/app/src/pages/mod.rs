@@ -1,6 +1,9 @@
 //! One function per screen. Each reads state and pushes `Action`s.
 
 mod breakdown;
+mod compare;
+mod goals;
+mod live;
 mod match_detail;
 mod matches;
 mod overview;
@@ -10,6 +13,9 @@ mod settings;
 mod sign_in;
 
 pub use breakdown::{agents, maps};
+pub use compare::compare;
+pub use goals::goals;
+pub use live::live;
 pub use match_detail::match_detail;
 pub use matches::matches;
 pub use overview::overview;

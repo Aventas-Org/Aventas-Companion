@@ -6,7 +6,7 @@ use crate::format;
 use crate::state::{Action, Data, Page, View};
 use crate::table::{self, Cell, left, right};
 use crate::widgets::{
-    Hero, form_strip, header, hero, message, muted, primary, quiet, remote, section, statistics_strip, title,
+    Hero, form_strip, header, hero, message, muted, primary, quiet, remote, secondary, section, statistics_strip, title,
 };
 
 /// The API's own limits for a search term.
@@ -40,7 +40,15 @@ pub fn players(ui: &mut Ui, data: &Data, view: &mut View, actions: &mut Vec<Acti
     });
     ui.add_space(8.0);
     if data.search.untouched() {
-        muted(ui, "Finds Aventas members who made their profile public.");
+        let sample = data.profile.data.as_ref().is_some_and(|p| p.meta.is_demo);
+        muted(
+            ui,
+            if sample {
+                "Search for Ember to see a sample player."
+            } else {
+                "Finds Aventas members who made their profile public."
+            },
+        );
         return;
     }
     remote(ui, &data.search, actions, |ui, found, actions| {
@@ -87,7 +95,7 @@ pub fn player(ui: &mut Ui, data: &Data, actions: &mut Vec<Action>) {
         back(ui, actions);
         ui.add_space(8.0);
     }
-    remote(ui, &data.player, actions, |ui, found, _| {
+    remote(ui, &data.player, actions, |ui, found, actions| {
         let profile = &found.player;
         let who = &profile.summary;
         let Some(statistics) = &profile.statistics else {
@@ -109,7 +117,13 @@ pub fn player(ui: &mut Ui, data: &Data, actions: &mut Vec<Action>) {
             map: profile.top_maps.first().map(|m| m.name.as_str()),
             agent: profile.top_agents.first().map(|a| a.name.as_str()),
         };
-        hero(ui, &opening, |ui| form_strip(ui, &profile.recent_form));
+        hero(ui, &opening, |ui| {
+            if secondary(ui, "Compare with me").clicked() {
+                actions.push(Action::Go(Page::Compare(who.handle.clone())));
+            }
+            ui.add_space(8.0);
+            form_strip(ui, &profile.recent_form);
+        });
         statistics_strip(ui, statistics, false);
         muted(ui, format!("Across {} competitive matches.", statistics.games));
         ui.spacing_mut().item_spacing.x = 32.0;

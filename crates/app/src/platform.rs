@@ -6,6 +6,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::path::Path;
 
 use aventas_core::auth::is_app_link;
+use aventas_core::recap::Recap;
 use interprocess::local_socket::{
     GenericNamespaced, Listener, ListenerOptions, Name, Stream, ToNsName,
     traits::{ListenerExt as _, Stream as _},
@@ -15,6 +16,12 @@ use crate::tasks::{Event, Poster};
 
 /// Launch flag used by "Start with Windows".
 pub const TRAY_FLAG: &str = "--tray";
+/// Launch flag for the recap window, followed by the recap as JSON.
+pub const RECAP_FLAG: &str = "--recap";
+/// Launch flag for the recap window with sample matches.
+pub const EXAMPLE_FLAG: &str = "--recap-example";
+/// Tells the running copy to open on the match list.
+pub const MATCHES: &str = "matches";
 const MAX_MESSAGE: u64 = 1025;
 
 fn channel_name() -> Option<Name<'static>> {
@@ -31,6 +38,31 @@ pub enum Launch {
     First(Option<Inbox>),
     /// Another copy is running and has been told to come forward.
     HandedOver,
+}
+
+/// Asks the running copy to come forward on the match list, starting the app
+/// if it has been closed since.
+pub fn open_matches() {
+    allow_foreground();
+    let sent = channel_name()
+        .and_then(|name| Stream::connect(name).ok())
+        .is_some_and(|mut stream| writeln!(stream, "{MATCHES}").and_then(|()| stream.flush()).is_ok());
+    if !sent && let Ok(exe) = std::env::current_exe() {
+        let _ = std::process::Command::new(exe).spawn();
+    }
+}
+
+/// Opens the recap in a process of its own, because a window hidden in the
+/// tray draws nothing, not even its other windows.
+pub fn show_recap(recap: Option<&Recap>) {
+    let Ok(exe) = std::env::current_exe() else { return };
+    let mut command = std::process::Command::new(exe);
+    match recap.map(serde_json::to_string) {
+        Some(Ok(json)) => command.args([RECAP_FLAG, &json]),
+        _ => command.arg(EXAMPLE_FLAG),
+    };
+    // Nothing depends on it: without the window, the matches are in the app.
+    let _ = command.spawn();
 }
 
 /// Hands `link` to a running copy, or claims the role of first copy.
@@ -50,6 +82,7 @@ fn read_message(stream: impl Read) -> Option<Event> {
     BufReader::new(stream.take(MAX_MESSAGE)).read_line(&mut line).ok()?;
     match line.trim_end() {
         "show" => Some(Event::Activate(None)),
+        MATCHES => Some(Event::OpenMatches),
         link if is_app_link(link) => Some(Event::Activate(Some(link.to_owned()))),
         _ => None,
     }
@@ -79,8 +112,9 @@ mod imp {
     use std::sync::Arc;
     use tray_icon::menu::{Menu, MenuEvent, MenuItem};
     use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
+    use windows_sys::Win32::Foundation::RECT;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        ASFW_ANY, AllowSetForegroundWindow, SPI_GETCLIENTAREAANIMATION, SystemParametersInfoW,
+        ASFW_ANY, AllowSetForegroundWindow, SPI_GETCLIENTAREAANIMATION, SPI_GETWORKAREA, SystemParametersInfoW,
     };
     use winreg::RegKey;
     use winreg::enums::HKEY_CURRENT_USER;
@@ -96,6 +130,15 @@ mod imp {
         let read =
             unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, std::ptr::from_mut(&mut on).cast(), 0) };
         read == 0 || on != 0
+    }
+
+    /// The bottom right corner of the main screen above the taskbar, in pixels.
+    pub fn corner() -> Option<[f32; 2]> {
+        let mut area = RECT::default();
+        // SAFETY: for this query Windows writes one RECT through the pointer,
+        // which is valid for the whole call.
+        let read = unsafe { SystemParametersInfoW(SPI_GETWORKAREA, 0, std::ptr::from_mut(&mut area).cast(), 0) };
+        (read != 0).then_some([area.right as f32, area.bottom as f32])
     }
 
     /// Lets the running copy take focus on behalf of this launch.
@@ -188,6 +231,9 @@ mod imp {
     pub fn animations_enabled() -> bool {
         true
     }
+    pub fn corner() -> Option<[f32; 2]> {
+        None
+    }
     pub fn register_link_handler() {}
     pub fn set_start_with_windows(_: bool) -> bool {
         true
@@ -205,7 +251,7 @@ mod imp {
 }
 
 use imp::allow_foreground;
-pub use imp::{Tray, animations_enabled, register_link_handler, run_installer, set_start_with_windows};
+pub use imp::{Tray, animations_enabled, corner, register_link_handler, run_installer, set_start_with_windows};
 
 #[cfg(test)]
 mod tests {
@@ -215,6 +261,7 @@ mod tests {
     fn inbox_ignores_anything_but_its_own_messages() {
         assert!(matches!(read_message(&b"show\n"[..]), Some(Event::Activate(None))));
         assert!(matches!(read_message(&b"aventas://auth?code=1\n"[..]), Some(Event::Activate(Some(_)))));
+        assert!(matches!(read_message(&b"matches\n"[..]), Some(Event::OpenMatches)));
         assert!(read_message(&b"https://example.test\n"[..]).is_none());
         assert!(read_message(&b"\xff\xfe"[..]).is_none());
         assert!(read_message(&vec![b'a'; 1 << 20][..]).is_none());

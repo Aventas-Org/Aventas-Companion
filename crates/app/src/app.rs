@@ -7,6 +7,9 @@ use aventas_core::api::{Api, ApiError, Site};
 use aventas_core::auth::PendingSignIn;
 use aventas_core::demo::Demo;
 use aventas_core::game::{GameEvent, GameWatch, is_running};
+use aventas_core::goals::{Goal, Kind};
+use aventas_core::model::Match;
+use aventas_core::recap::Recap;
 use aventas_core::settings::Settings;
 use aventas_core::update::{self, Release, UpdateError};
 use aventas_core::{SITE, token};
@@ -19,7 +22,7 @@ use crate::chrome;
 use crate::format::now_ms;
 use crate::pages::{self, SignIn};
 use crate::platform::{self, Tray};
-use crate::state::{Action, Data, Page, View};
+use crate::state::{Action, Data, Page, Play, View};
 use crate::tasks::{Event, Poster, Tasks};
 use crate::theme::{self, LINE, PANEL, TEXT};
 use crate::widgets::{arrive, quiet, text};
@@ -28,6 +31,12 @@ const MATCH_PAGE: usize = 200;
 const GAME_POLL: Duration = Duration::from_secs(10);
 /// Scores settle on Riot's side shortly after a match; don't refresh too early.
 const REFRESH_AFTER_GAME: Duration = Duration::from_secs(90);
+/// If the session's matches aren't there yet, look again this often...
+const RECAP_RETRY: Duration = Duration::from_secs(180);
+/// ...this many times in all.
+const RECAP_TRIES: u32 = 4;
+/// How often the open Live page looks for matches that have ended.
+const LIVE_REFRESH: Duration = Duration::from_secs(180);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
@@ -66,6 +75,16 @@ pub struct App {
     tray: Option<Tray>,
     game_running: bool,
     refresh_at: Option<Instant>,
+    /// When the game was started, until its session has been summed up.
+    session_start: Option<i64>,
+    recap_tries: u32,
+    /// When the current or latest session was first noticed; unlike
+    /// `session_start` it stays after the recap.
+    played_since: Option<i64>,
+    /// When the Live page next looks for finished matches.
+    live_at: Option<Instant>,
+    /// Goals tried out on sample data; never saved.
+    sample_goals: Vec<Goal>,
     quitting: bool,
 }
 
@@ -100,6 +119,14 @@ fn watch_game(poster: Poster) {
     });
 }
 
+fn sample_goals() -> Vec<Goal> {
+    let set_at = now_ms() - 21 * 86_400_000;
+    vec![
+        Goal { kind: Kind::Rank, target: 1800.0, start: 1612.0, set_at },
+        Goal { kind: Kind::Headshots, target: 27.0, start: 22.0, set_at },
+    ]
+}
+
 /// The way out of sample data: back to the member's session, or into one.
 fn leave_sample(has_session: bool) -> (&'static str, Action) {
     if has_session { ("Back to my account", Action::LeaveSample) } else { ("Sign in with browser", Action::SignIn) }
@@ -127,6 +154,11 @@ impl App {
             tray: None,
             game_running: false,
             refresh_at: None,
+            session_start: None,
+            recap_tries: 0,
+            played_since: None,
+            live_at: None,
+            sample_goals: sample_goals(),
             quitting: false,
         }
     }
@@ -189,6 +221,19 @@ impl App {
         self.switch_identity(Mode::SignedOut, Api::new(Site::new(site(), None)));
     }
 
+    fn goals_mut(&mut self) -> &mut Vec<Goal> {
+        if self.mode == Mode::Sample { &mut self.sample_goals } else { &mut self.settings.goals }
+    }
+
+    fn save_goals(&mut self) {
+        if self.mode == Mode::Member
+            && let Some(path) = &self.settings_path
+            && self.settings.save(path).is_err()
+        {
+            self.notice = Some("Windows didn't let Companion save that goal.".into());
+        }
+    }
+
     fn check_for_update(&mut self) {
         self.update = Update::Checking;
         self.tasks.run_detached(|| Event::UpdateChecked(update::check()));
@@ -217,7 +262,11 @@ impl App {
                 // For rank over time.
                 need!(progress, |api: Api| Event::Progress(period, api.progress(period)));
             }
-            Page::Matches => need!(matches, |api: Api| Event::Matches(api.matches(0, MATCH_PAGE))),
+            Page::Goals => {
+                need!(matches, |api: Api| Event::Matches(api.matches(0, MATCH_PAGE)));
+                need!(dashboard, |api: Api| Event::Dashboard(api.dashboard()));
+            }
+            Page::Matches | Page::Live => need!(matches, |api: Api| Event::Matches(api.matches(0, MATCH_PAGE))),
             Page::Match(id) => {
                 need!(detail, |api: Api| {
                     let reply = api.match_detail(&id).map(Box::new);
@@ -233,10 +282,15 @@ impl App {
                 need!(analytics, |api: Api| Event::Analytics(period, api.analytics(period)));
                 need!(insights, |api: Api| Event::Insights(api.insights()));
             }
-            Page::Player(handle) => need!(player, |api: Api| {
-                let reply = api.player(&handle).map(Box::new);
-                Event::Player(handle, reply)
-            }),
+            Page::Player(handle) | Page::Compare(handle) => {
+                need!(player, |api: Api| {
+                    let reply = api.player(&handle).map(Box::new);
+                    Event::Player(handle, reply)
+                });
+                if matches!(self.view.page, Page::Compare(_)) {
+                    need!(dashboard, |api: Api| Event::Dashboard(api.dashboard()));
+                }
+            }
             Page::Players | Page::Settings => {}
         }
     }
@@ -252,12 +306,14 @@ impl App {
         keep!(profile);
         match self.view.page {
             Page::Overview => keep!(dashboard, progress),
-            Page::Matches => keep!(matches),
+            Page::Matches | Page::Live => keep!(matches),
             Page::Match(_) => keep!(detail, dashboard),
             Page::Agents => keep!(agents),
             Page::Maps => keep!(maps),
             Page::Progress => keep!(progress, analytics, insights),
+            Page::Goals => keep!(matches, dashboard),
             Page::Player(_) => keep!(player),
+            Page::Compare(_) => keep!(player, dashboard),
             Page::Players => self.act(Action::Search),
             Page::Settings => {}
         }
@@ -267,9 +323,15 @@ impl App {
         match action {
             Action::Go(page) => {
                 self.notice = None;
+                // Moving between a profile and its comparison keeps the player.
+                let shown = match &self.view.page {
+                    Page::Player(handle) | Page::Compare(handle) => Some(handle.clone()),
+                    _ => None,
+                };
                 match &page {
+                    Page::Player(handle) | Page::Compare(handle) if shown.as_ref() == Some(handle) => {}
                     Page::Match(_) => self.data.detail = Default::default(),
-                    Page::Player(_) => self.data.player = Default::default(),
+                    Page::Player(_) | Page::Compare(_) => self.data.player = Default::default(),
                     _ => {}
                 }
                 self.view.page = page;
@@ -345,6 +407,18 @@ impl App {
                 let api = self.api.clone();
                 self.tasks.run(move || Event::Visibility(api.set_public(public)));
             }
+            Action::SetGoal(goal) => {
+                let goals = self.goals_mut();
+                goals.retain(|g| g.kind != goal.kind);
+                goals.push(goal);
+                self.view.goal.target = None;
+                self.save_goals();
+            }
+            Action::RemoveGoal(kind) => {
+                self.goals_mut().retain(|g| g.kind != kind);
+                self.save_goals();
+            }
+            Action::ShowExampleRecap => platform::show_recap(None),
             Action::SettingsChanged => {
                 let saved = self.settings_path.as_ref().is_none_or(|path| self.settings.save(path).is_ok());
                 let startup =
@@ -401,7 +475,9 @@ impl App {
             Event::Analytics(period, reply) if period == self.view.period => store!(analytics, reply),
             Event::Insights(reply) => store!(insights, reply),
             Event::Search(term, reply) if term == self.view.search.trim() => store!(search, reply),
-            Event::Player(handle, reply) if self.view.page == Page::Player(handle.clone()) => {
+            Event::Player(handle, reply)
+                if [Page::Player(handle.clone()), Page::Compare(handle.clone())].contains(&self.view.page) =>
+            {
                 store!(player, reply.map(|b| *b))
             }
             // Replies for a page, period or search the user has left.
@@ -459,18 +535,51 @@ impl App {
                     self.accept_link(&link);
                 }
             }
-            Event::Game(GameEvent::Started) => {
-                self.game_running = true;
-                self.refresh_at = None;
+            Event::Game(event) => self.game(event),
+            Event::Recap(reply) => {
+                if self.expired(reply.as_ref().err()) {
+                    return;
+                }
+                if let Some(recap) = reply.ok().and_then(|page| self.recap_from(&page.matches)) {
+                    platform::show_recap(Some(&recap));
+                } else if self.recap_tries < RECAP_TRIES && !self.game_running {
+                    self.refresh_at = Some(Instant::now() + RECAP_RETRY);
+                    ctx.request_repaint_after(RECAP_RETRY);
+                }
             }
-            Event::Game(GameEvent::Ended) => {
-                self.game_running = false;
-                if self.settings.watch_game && self.mode == Mode::Member {
-                    self.refresh_at = Some(Instant::now() + REFRESH_AFTER_GAME);
+            Event::OpenMatches => {
+                self.show_window(ctx);
+                if self.mode != Mode::SignedOut {
+                    self.act(Action::Go(Page::Matches));
                 }
             }
             Event::Quit => self.quit(ctx),
         }
+    }
+
+    pub fn game(&mut self, event: GameEvent) {
+        self.game_running = event == GameEvent::Started;
+        if self.game_running {
+            self.refresh_at = None;
+            self.session_start = Some(now_ms());
+            self.played_since = self.session_start;
+        } else if self.settings.watch_game && self.mode == Mode::Member {
+            self.session_ended(self.session_start.unwrap_or_else(now_ms));
+        }
+    }
+
+    /// Schedules the refresh and recap for a session that began at `start`.
+    pub fn session_ended(&mut self, start: i64) {
+        self.session_start = Some(start);
+        self.recap_tries = 0;
+        self.refresh_at = Some(Instant::now() + REFRESH_AFTER_GAME);
+    }
+
+    /// Sums up the last session once, as soon as `matches` has any of it.
+    pub fn recap_from(&mut self, matches: &[Match]) -> Option<Recap> {
+        let recap = Recap::since(matches, self.session_start?)?;
+        self.session_start = None;
+        Some(recap)
     }
 
     fn expired(&mut self, error: Option<&ApiError>) -> bool {
@@ -520,11 +629,25 @@ impl App {
         while let Some(event) = self.tasks.next() {
             self.handle(ctx, event);
         }
+        let following = self.view.page == Page::Live && self.game_running && self.mode == Mode::Member;
+        if following && !self.data.matches.loading {
+            let now = Instant::now();
+            if self.live_at.is_none_or(|due| due <= now) {
+                self.live_at = Some(now + LIVE_REFRESH);
+                self.refresh();
+            }
+            ctx.request_repaint_after(LIVE_REFRESH);
+        }
         if let Some(due) = self.refresh_at {
             let wait = due.saturating_duration_since(Instant::now());
             if wait.is_zero() {
                 self.refresh_at = None;
                 self.refresh();
+                if self.settings.recap && self.session_start.is_some() && self.mode == Mode::Member {
+                    self.recap_tries += 1;
+                    let api = self.api.clone();
+                    self.tasks.run(move || Event::Recap(api.matches(0, 50)));
+                }
             } else {
                 ctx.request_repaint_after(wait);
             }
@@ -570,16 +693,31 @@ impl App {
         }
     }
 
+    fn play(&self) -> Play {
+        // Sample data has a session of its own: the last three matches.
+        let sample = || self.data.matches.data.as_ref()?.items.get(2).map(|m| m.played_at);
+        Play {
+            watching: self.settings.watch_game,
+            running: self.game_running,
+            since: if self.mode == Mode::Sample { sample() } else { self.played_since },
+        }
+    }
+
     fn content(&mut self, ui: &mut Ui, actions: &mut Vec<Action>) {
         let now = now_ms();
+        let goals = if self.mode == Mode::Sample { &self.sample_goals } else { &self.settings.goals };
+        let play = self.play();
         let (data, view) = (&self.data, &mut self.view);
         match view.page {
             Page::Overview => pages::overview(ui, data, now, actions),
+            Page::Live => pages::live(ui, data, play, now, actions),
             Page::Matches => pages::matches(ui, data, view, now, actions),
             Page::Match(_) => pages::match_detail(ui, data, actions),
             Page::Agents => pages::agents(ui, data, view, actions),
             Page::Maps => pages::maps(ui, data, view, actions),
             Page::Progress => pages::progress(ui, data, view, now, actions),
+            Page::Goals => pages::goals(ui, data, goals, view, self.notice.as_deref(), now, actions),
+            Page::Compare(_) => pages::compare(ui, data, actions),
             Page::Players => pages::players(ui, data, view, actions),
             Page::Player(_) => pages::player(ui, data, actions),
             Page::Settings => {

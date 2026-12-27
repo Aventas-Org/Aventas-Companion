@@ -6,8 +6,9 @@ A VALORANT stats tracker for Windows, written in Rust. It signs in with your Ave
 
 ## Status
 
-- **The live API is still closed.** The website's Worker answers every `/api/companion/*` request with 404 until launch (`worker/index.ts` in Aventas-website). Until that changes, signed-in players see "Companion isn't open yet" and can browse sample data.
-- **There is no live match data yet.** It depends on Riot's production API and RSO approval, handled on the website. The app needs no change when it arrives.
+- **The live API is open to listed testers only.** The website answers `/api/companion/*` with 404 unless the member's confirmed email is in its `COMPANION_TESTERS` secret. Everyone else sees "Companion isn't open yet" and can browse sample data.
+- **There are no real matches yet.** They depend on Riot's production API and RSO approval, handled on the website. The app needs no change when they arrive.
+- **The Live page isn't a live scoreboard.** Riot offers no feed of a match being played and bans looking up opponents beforehand, so the page adds each of your matches once it ends.
 
 ## Layout
 
@@ -41,8 +42,9 @@ bun scripts/capture-api-fixtures.ts ../Aventas-website
 
 - Game detection reads the names of running programs. It never opens, reads or changes the game.
 - The sign-in token is kept in Windows Credential Manager. It is only sent to the Aventas website.
+- Goals are kept on this computer only.
 - Agent, map and rank pictures are downloaded from [valorant-api.com](https://valorant-api.com), the community index the website also uses, and kept in `%LOCALAPPDATA%\Aventas Companion\art`. No account details are sent. Without them the app shows names only.
-- Sign-in happens in the browser, so the app never sees a password. The website ends each session after 7 days.
+- Sign-in happens in the browser, so the app never sees a password. The website ends each session after 30 days.
 
 ## Release
 

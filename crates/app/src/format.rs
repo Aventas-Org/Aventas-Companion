@@ -1,7 +1,7 @@
 //! Numbers and dates as players read them.
 
 use aventas_core::model::{Match, MatchResult};
-use chrono::{DateTime, Local, TimeZone};
+use chrono::{DateTime, Datelike, Local, TimeZone};
 
 pub const MINUS: char = '\u{2212}';
 
@@ -22,6 +22,22 @@ pub fn day(ms: i64, now: i64) -> String {
         _ if then.format("%Y").to_string() == now.format("%Y").to_string() => then.format("%-d %b").to_string(),
         _ => then.format("%-d %b %Y").to_string(),
     }
+}
+
+/// The local calendar day as a running number, for counting days in a row.
+pub fn day_number(ms: i64) -> i64 {
+    local(ms).map_or(0, |t| i64::from(t.date_naive().num_days_from_ce()))
+}
+
+/// "12 Dec", or "12 Dec 2025" for past years.
+pub fn date(ms: i64, now: i64) -> String {
+    let (Some(then), Some(now)) = (local(ms), local(now)) else { return "Unknown".into() };
+    then.format(if then.year() == now.year() { "%-d %b" } else { "%-d %b %Y" }).to_string()
+}
+
+/// "20:14"
+pub fn clock(ms: i64) -> String {
+    local(ms).map_or_else(|| "Unknown".into(), |t| t.format("%H:%M").to_string())
 }
 
 pub fn month(ms: i64) -> String {

@@ -47,12 +47,25 @@ bundle.matches = matches;
 for (const match of matches.matches) bundle[`matches/${match.id}`] = await get(`matches/${match.id}`);
 
 // Player search excludes demo rows, so list the player for these reads only.
+// Ember is a second sample player, made by changing a copy of the first, so
+// there is someone to compare with.
+db.run("CREATE TEMP TABLE u AS SELECT * FROM companion_users");
+db.run(`UPDATE u SET id = 'sample-ember', email = 'ember@sample.invalid', display_name = 'Ember', riot_game_name = 'Ember',
+  riot_puuid = 'sample-ember', account_level = 164, rank_tier = 'Ascendant', rank_division = 1, rank_rr = 41,
+  peak_tier = 'Ascendant', peak_division = 3, peak_rr = 12`);
+db.run("INSERT INTO companion_users SELECT * FROM u");
+db.run("CREATE TEMP TABLE m AS SELECT * FROM companion_matches");
+db.run(`UPDATE m SET id = 'e' || id, match_id = 'e' || match_id, user_id = 'sample-ember', kills = max(kills - 1, 5), assists = assists + 4,
+  acs = acs - 11, adr = adr - 6, headshot_pct = headshot_pct + 4,
+  agent = CASE agent WHEN 'Jett' THEN 'Omen' WHEN 'Raze' THEN 'Sova' WHEN 'Omen' THEN 'Jett' ELSE agent END,
+  map = CASE map WHEN 'Haven' THEN 'Lotus' WHEN 'Lotus' THEN 'Haven' ELSE map END`);
+db.run("INSERT INTO companion_matches SELECT * FROM m");
 db.run("UPDATE companion_users SET is_public = 1, is_demo = 0");
-const players = await get("players?q=nova");
-bundle.players = players;
-bundle["players:none"] = { ...players, count: 0, players: [] };
-const handle = players.players[0].handle;
-bundle[`players/${handle}`] = await get(`players/${handle}`);
+const found = [await get("players?q=nova"), await get("players?q=ember")].flatMap((reply) => reply.players);
+bundle.players = { query: "", count: found.length, players: found };
+for (const { handle } of found) bundle[`players/${handle}`] = await get(`players/${handle}`);
+db.run("DELETE FROM companion_matches WHERE user_id = 'sample-ember'");
+db.run("DELETE FROM companion_users WHERE id = 'sample-ember'");
 
 // A new member: the row companionUser() creates on first visit, no matches.
 db.run("DELETE FROM companion_matches");

@@ -1,6 +1,7 @@
 //! What the window knows and what the user can ask of it.
 
 use aventas_core::api::ApiError;
+use aventas_core::goals::{Goal, Kind};
 use aventas_core::model::{
     Agents, Analytics, Dashboard, Insights, Maps, Match, MatchDetail, MatchResult, Period, PlayerSearch, Profile,
     Progress, PublicPlayer,
@@ -67,32 +68,39 @@ pub struct Data {
 pub enum Page {
     #[default]
     Overview,
+    /// The session being played, as far as Riot lets apps follow it.
+    Live,
     Matches,
     Match(String),
     Agents,
     Maps,
     Progress,
+    Goals,
     Players,
     Player(String),
+    /// The signed-in player beside another.
+    Compare(String),
     Settings,
 }
 
 impl Page {
-    pub const NAV: [(Self, &'static str); 7] = [
+    pub const NAV: [(Self, &'static str); 9] = [
         (Self::Overview, "Overview"),
+        (Self::Live, "Live"),
         (Self::Matches, "Matches"),
         (Self::Agents, "Agents"),
         (Self::Maps, "Maps"),
         (Self::Progress, "Progress"),
+        (Self::Goals, "Goals"),
         (Self::Players, "Players"),
         (Self::Settings, "Settings"),
     ];
 
-    /// The sidebar entry a page belongs to.
+    /// The top bar entry a page belongs to.
     pub fn section(&self) -> Self {
         match self {
             Self::Match(_) => Self::Matches,
-            Self::Player(_) => Self::Players,
+            Self::Player(_) | Self::Compare(_) => Self::Players,
             other => other.clone(),
         }
     }
@@ -128,6 +136,24 @@ impl Default for Sort {
     }
 }
 
+/// The goal being set up on the Goals page.
+#[derive(Default)]
+pub struct Draft {
+    pub kind: Kind,
+    /// `None` until the player changes the suggestion.
+    pub target: Option<f64>,
+}
+
+/// What is known about the game itself.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Play {
+    /// Whether the player lets Companion notice the game at all.
+    pub watching: bool,
+    pub running: bool,
+    /// When the current or latest session was first noticed.
+    pub since: Option<i64>,
+}
+
 /// Choices that survive moving between pages.
 #[derive(Default)]
 pub struct View {
@@ -137,10 +163,11 @@ pub struct View {
     pub agent_sort: Sort,
     pub map_sort: Sort,
     pub search: String,
+    pub goal: Draft,
 }
 
 /// Something the user did. Pages push these; `App` carries them out.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Action {
     Go(Page),
     Refresh,
@@ -154,6 +181,9 @@ pub enum Action {
     LeaveSample,
     SignOut,
     SetPublic(bool),
+    SetGoal(Goal),
+    RemoveGoal(Kind),
+    ShowExampleRecap,
     SettingsChanged,
     CheckForUpdate,
     InstallUpdate,

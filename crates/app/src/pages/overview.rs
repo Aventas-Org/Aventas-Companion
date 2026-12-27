@@ -165,7 +165,7 @@ fn glance(ui: &mut Ui, data: &Data, dashboard: &Dashboard, actions: &mut Vec<Act
 }
 
 /// Win-rate bars, each beside its picture.
-fn top(ui: &mut Ui, rows: &[Breakdown], picture: impl Fn(&Ui, Rect, &str), size: Vec2) {
+pub(super) fn top(ui: &mut Ui, rows: &[Breakdown], picture: impl Fn(&Ui, Rect, &str), size: Vec2) {
     for row in rows {
         ui.horizontal(|ui| {
             let (rect, _) = ui.allocate_exact_size(size, Sense::hover());

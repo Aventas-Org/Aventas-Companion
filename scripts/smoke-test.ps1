@@ -29,11 +29,21 @@ Assert ($second.WaitForExit(10000)) "a second launch hands over and exits"
 Assert ((Running) -eq 1) "only one copy runs"
 Start-Sleep 2
 
+$recap = Start-Process $exe "--recap-example" -PassThru
+Start-Sleep 6
+$recap.Refresh()
+Assert ((-not $recap.HasExited) -and ($recap.MainWindowHandle -ne 0)) "shows the recap window"
+
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $picture = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
 [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
 $picture.Save("$root\dist\smoke-test.png")
+
+$recap.Kill()
+$recap.WaitForExit()
+Start-Sleep 1
+Assert ((Running) -eq 1) "closing the recap leaves the app running"
 
 (Get-Process AventasCompanion).CloseMainWindow() | Out-Null
 Start-Sleep 3

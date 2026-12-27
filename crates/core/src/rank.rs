@@ -22,6 +22,13 @@ pub fn ladder(rank: &RankRef) -> Option<f64> {
     Some(tier as f64 * TIER_POINTS + f64::from(division) * 100.0 + f64::from(rank.rr.clamp(0, 100)))
 }
 
+/// The division that starts at `points`, the reverse of [`ladder`].
+pub fn at(points: f64) -> RankRef {
+    let step = (points.max(0.0) / 100.0) as usize;
+    let tier = (step / 3).min(TIERS.len() - 1);
+    RankRef { tier: TIERS[tier].into(), division: (step % 3) as u32 + 1, rr: 0 }
+}
+
 pub fn label(rank: &RankRef) -> String {
     if rank.tier.eq_ignore_ascii_case("Radiant") {
         rank.tier.clone()
