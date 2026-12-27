@@ -1,0 +1,143 @@
+//! Sample data for looking around without an account. The bundle is captured
+//! from the website's own API handlers and seed player by
+//! `scripts/capture-api-fixtures.ts`, so it doubles as the contract fixture.
+
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use serde_json::Value;
+
+use crate::api::{ApiError, Reply, Transport};
+
+fn bundle() -> &'static BTreeMap<String, Value> {
+    static BUNDLE: OnceLock<BTreeMap<String, Value>> = OnceLock::new();
+    BUNDLE.get_or_init(|| {
+        serde_json::from_str(include_str!("../fixtures/companion-api.json")).expect("bundled sample data is valid JSON")
+    })
+}
+
+/// Moves every timestamp by `offset` so the sample always looks current.
+fn shift(value: &mut Value, offset: i64) {
+    match value {
+        Value::Array(items) => items.iter_mut().for_each(|v| shift(v, offset)),
+        Value::Object(map) => {
+            for (key, item) in map {
+                match (key.as_str(), item.as_i64()) {
+                    ("playedAt" | "at" | "lastUpdated" | "accountCreatedAt", Some(time)) => {
+                        *item = (time + offset).into()
+                    }
+                    _ => shift(item, offset),
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Serves the sample player. Never touches the network.
+pub struct Demo {
+    offset: i64,
+}
+
+impl Default for Demo {
+    fn default() -> Self {
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64);
+        Self::at(now)
+    }
+}
+
+impl Demo {
+    /// Sample data as it looks at `now` (Unix milliseconds).
+    pub fn at(now: i64) -> Self {
+        let captured = bundle()["profile"]["player"]["lastUpdated"].as_i64().unwrap_or(now);
+        Self { offset: now - captured }
+    }
+}
+
+impl Transport for Demo {
+    fn send(&self, path: &str, body: Option<&Value>) -> Result<Reply, ApiError> {
+        if body.is_some() {
+            return Err(ApiError::Rejected("Sign in to change this. You're viewing sample data.".into()));
+        }
+        let path = path.strip_prefix("/api/companion/").unwrap_or(path);
+        let (key, term) = match path.split_once('?') {
+            Some(("matches", _)) => ("matches", None),
+            Some(("players", query)) => ("players", Some(query.trim_start_matches("q=").to_lowercase())),
+            _ => (path, None),
+        };
+        let Some(mut value) = bundle().get(key).cloned() else {
+            return Ok(Reply { status: 404, body: "{}".into() });
+        };
+        if let Some(players) = term.and_then(|t| Some((t, value.get_mut("players")?.as_array_mut()?))) {
+            let (term, players) = players;
+            let name = term.split("%23").next().unwrap_or_default();
+            players.retain(|p| p["riotId"].as_str().is_some_and(|id| id.to_lowercase().starts_with(name)));
+        }
+        shift(&mut value, self.offset);
+        Ok(Reply { status: 200, body: value.to_string() })
+    }
+}
+
+/// A brand-new member with no matches, for tests.
+pub struct EmptyMember;
+
+impl Transport for EmptyMember {
+    fn send(&self, path: &str, body: Option<&Value>) -> Result<Reply, ApiError> {
+        let name = path.trim_start_matches("/api/companion/").split(['?', '/']).next().unwrap_or_default();
+        match bundle().get(&format!("empty:{name}")) {
+            Some(value) if body.is_none() => Ok(Reply { status: 200, body: value.to_string() }),
+            _ => Ok(Reply { status: 404, body: "{}".into() }),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::api::Api;
+    use crate::model::Period;
+
+    /// The contract test: every endpoint decodes real handler output.
+    #[test]
+    fn decodes_every_endpoint() {
+        let now = 2_000_000_000_000;
+        let api = Api::new(Demo::at(now));
+        assert!(api.profile().unwrap().meta.is_demo);
+        let dashboard = api.dashboard().unwrap();
+        assert_eq!(dashboard.player.last_updated, now);
+        assert_eq!(dashboard.statistics.games, 36);
+        let page = api.matches(0, 200).unwrap();
+        assert_eq!(page.total, page.matches.len());
+        for game in &page.matches {
+            assert!(game.played_at < now);
+            assert_eq!(api.match_detail(&game.id).unwrap().game.id, game.id);
+        }
+        for period in Period::ALL {
+            assert!(!api.agents(period).unwrap().agents.is_empty());
+            assert!(!api.maps(period).unwrap().maps.is_empty());
+            assert!(!api.progress(period).unwrap().series.is_empty());
+            assert!(!api.analytics(period).unwrap().records.is_empty());
+        }
+        assert!(!api.insights().unwrap().insights.is_empty());
+        let found = api.search_players("Nova#AVNT").unwrap().players;
+        assert!(api.player(&found[0].handle).unwrap().player.statistics.is_some());
+        assert_eq!(api.search_players("ember").unwrap().players[0].riot_id, "Ember");
+        assert!(api.search_players("zzz").unwrap().players.is_empty());
+        assert!(matches!(api.set_public(true), Err(ApiError::Rejected(_))));
+    }
+
+    #[test]
+    fn decodes_a_member_without_matches() {
+        let api = Api::new(EmptyMember);
+        assert_eq!(api.dashboard().unwrap().statistics.games, 0);
+        assert!(!api.profile().unwrap().meta.has_riot_link);
+        assert!(api.matches(0, 10).unwrap().matches.is_empty());
+        assert!(api.agents(Period::All).unwrap().agents.is_empty());
+        assert!(api.maps(Period::All).unwrap().maps.is_empty());
+        assert!(api.progress(Period::All).unwrap().rank_history.is_empty());
+        assert!(api.analytics(Period::All).unwrap().records.is_empty());
+        assert!(api.insights().unwrap().insights.is_empty());
+        assert!(api.player("x").is_ok_and(|p| p.player.statistics.is_none()) || api.player("x").is_err());
+    }
+}

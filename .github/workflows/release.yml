@@ -1,0 +1,71 @@
+# Tag vX.Y.Z to build, sign and draft a release. Nothing reaches players until
+# a person publishes the draft: the updater only sees published releases.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      AVENTAS_UPDATE_PUBLIC_KEY: ${{ vars.AVENTAS_UPDATE_PUBLIC_KEY }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Check the tag and signing key
+        shell: pwsh
+        run: |
+          $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
+          if ($env:GITHUB_REF_NAME -ne "v$version") { throw "Tag $env:GITHUB_REF_NAME does not match version $version in Cargo.toml" }
+          if (-not $env:AVENTAS_UPDATE_PUBLIC_KEY) { throw "Set the AVENTAS_UPDATE_PUBLIC_KEY repository variable" }
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: cargo test --workspace --locked
+      - run: cargo build --release --locked -p aventas-companion
+      - run: ./scripts/build-installer.ps1
+        shell: pwsh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: installer
+          path: dist/AventasCompanionSetup.exe
+          if-no-files-found: error
+
+  # Separate job so the signing key is never on the machine that compiles
+  # third-party code.
+  sign:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+      PUBLIC_KEY: ${{ vars.AVENTAS_UPDATE_PUBLIC_KEY }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: installer
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq minisign
+      - name: Sign
+        env:
+          SECRET_KEY: ${{ secrets.AVENTAS_UPDATE_SECRET_KEY }}
+        run: |
+          umask 077
+          key="$(mktemp)"; trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$SECRET_KEY" > "$key"
+          minisign -S -s "$key" -m AventasCompanionSetup.exe -t "aventas-companion version:${TAG#v}"
+          minisign -V -P "$PUBLIC_KEY" -m AventasCompanionSetup.exe
+      - name: Draft the release
+        run: |
+          jq -n --arg version "${TAG#v}" \
+            --arg url "https://github.com/Aventas-Org/Aventas-Companion/releases/download/$TAG/AventasCompanionSetup.exe" \
+            --rawfile signature AventasCompanionSetup.exe.minisig \
+            '{version: $version, url: $url, signature: $signature}' > latest.json
+          gh release create "$TAG" --draft --title "Aventas Companion ${TAG#v}" --generate-notes \
+            AventasCompanionSetup.exe latest.json

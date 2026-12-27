@@ -1,1 +1,63 @@
-# Aventas-Companion
+# Aventas Companion
+
+A VALORANT stats tracker for Windows, written in Rust. It signs in with your Aventas account and shows matches, agents, maps and rank progress from the Aventas website's Companion API.
+
+![Overview with sample data](docs/screenshots/overview.png)
+
+## Status
+
+- **The live API is open to listed testers only.** The website answers `/api/companion/*` with 404 unless the member's confirmed email is in its `COMPANION_TESTERS` secret. Everyone else sees "Companion isn't open yet" and can browse sample data.
+- **There are no real matches yet.** They depend on Riot's production API and RSO approval, handled on the website. The app needs no change when they arrive.
+- **The Live page isn't a live scoreboard.** Riot offers no feed of a match being played and bans looking up opponents beforehand, so the page adds each of your matches once it ends.
+
+## Layout
+
+| Path | What it holds |
+| --- | --- |
+| `crates/core` | API client, browser sign-in, settings, game detection, game art, signed updates. No UI. |
+| `crates/app` | The window, built with [egui](https://github.com/emilk/egui), plus tray, startup and link handling. |
+| `installer` | Inno Setup script for a per-user installer. |
+| `scripts` | Fixture capture, installer build and Windows smoke test. |
+
+## Develop
+
+Needs a current stable Rust. Windows is the only supported platform, but the app also opens on Linux for UI work.
+
+```sh
+cargo run                      # open the app
+cargo test --workspace         # everything, including UI tests
+AVENTAS_SHOTS=out cargo test -p aventas-companion --test screens   # also save a picture of each screen
+AVENTAS_ART=cache AVENTAS_SHOTS=out cargo test -p aventas-companion --test screens   # the same, with game art
+```
+
+Debug builds read `AVENTAS_SITE` to use a local website, for example `AVENTAS_SITE=http://127.0.0.1:8788`. Release builds always use `https://aventasgaming.com` and refuse plain HTTP.
+
+After the website's Companion API changes, recapture its responses and run the tests. They fail if this client can no longer read them:
+
+```sh
+bun scripts/capture-api-fixtures.ts ../Aventas-website
+```
+
+## Privacy and fair play
+
+- Game detection reads the names of running programs. It never opens, reads or changes the game.
+- The sign-in token is kept in Windows Credential Manager. It is only sent to the Aventas website.
+- Goals are kept on this computer only.
+- Agent, map and rank pictures are downloaded from [valorant-api.com](https://valorant-api.com), the community index the website also uses, and kept in `%LOCALAPPDATA%\Aventas Companion\art`. No account details are sent. Without them the app shows names only.
+- Sign-in happens in the browser, so the app never sees a password. The website ends each session after 30 days.
+
+## Release
+
+One-time setup:
+
+1. Create a signing key on your own computer: `minisign -G -W -p aventas.pub -s aventas.key`. Keep `aventas.key` backed up and private. If it is lost, installed copies can't update.
+2. Add a repository **variable** `AVENTAS_UPDATE_PUBLIC_KEY` with the last line of `aventas.pub`.
+3. Create an environment named `release`, and add a **secret** `AVENTAS_UPDATE_SECRET_KEY` with the full contents of `aventas.key`.
+
+For each release, set `version` in `Cargo.toml`, commit, and push a matching tag such as `v0.1.0`. CI builds and signs the installer, then drafts a release. Players are offered the update once you publish the draft.
+
+The installer isn't Authenticode-signed, so Windows SmartScreen warns about it on first install. Fixing that needs a code-signing certificate.
+
+---
+
+Aventas Companion isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc.

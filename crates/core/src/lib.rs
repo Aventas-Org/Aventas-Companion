@@ -1,0 +1,20 @@
+//! Everything Aventas Companion does that is not drawing: the Aventas API
+//! client, browser sign-in, settings, game detection and signed updates.
+
+pub mod api;
+pub mod art;
+pub mod auth;
+pub mod demo;
+pub mod game;
+pub mod goals;
+pub mod http;
+pub mod model;
+pub mod rank;
+pub mod recap;
+pub mod settings;
+pub mod token;
+pub mod update;
+
+/// The website that owns accounts and serves the Companion API.
+pub const SITE: &str = "https://aventasgaming.com";
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");

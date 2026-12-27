@@ -1,0 +1,136 @@
+use aventas_core::settings::Settings;
+use aventas_core::{SITE, VERSION, update};
+use eframe::egui::Ui;
+
+use crate::app::Update;
+use crate::state::{Action, Data};
+use crate::theme::{self, MUTED, NOTICE, TEXT};
+use crate::widgets::{Scene, header, muted, primary, quiet, secondary, section, switch, text};
+
+pub fn settings(
+    ui: &mut Ui,
+    data: &Data,
+    sample_exit: Option<(&str, Action)>,
+    settings: &mut Settings,
+    update: &Update,
+    notice: Option<&str>,
+    actions: &mut Vec<Action>,
+) {
+    header(ui, "Settings", Scene::default());
+    if let Some(notice) = notice {
+        ui.label(text(notice, theme::body(14.0), NOTICE));
+    }
+
+    section(ui, "Account");
+    if let Some((label, action)) = sample_exit {
+        muted(ui, "You're viewing sample data, not your own matches.");
+        if primary(ui, label).clicked() {
+            actions.push(action);
+        }
+    } else {
+        if let Some(profile) = &data.profile.data {
+            ui.label(text(format!("Signed in as {}", profile.player.riot_id), theme::medium(14.0), TEXT));
+            ui.add_space(8.0);
+            let mut public = profile.meta.is_public;
+            if switch(
+                ui,
+                &mut public,
+                "Public profile",
+                "Lets anyone find you in player search and see your rank, averages, top agents and top maps.",
+            ) {
+                actions.push(Action::SetPublic(public));
+            }
+        }
+        ui.horizontal(|ui| {
+            if secondary(ui, "Sign out").clicked() {
+                actions.push(Action::SignOut);
+            }
+            if quiet(ui, "Manage account on the website").clicked() {
+                ui.ctx().open_url(eframe::egui::OpenUrl::new_tab(format!("{SITE}/account")));
+            }
+        });
+    }
+
+    section(ui, "Window and startup");
+    ui.add_space(4.0);
+    let mut changed = switch(
+        ui,
+        &mut settings.close_to_tray,
+        "Keep running in the tray",
+        "Closing the window leaves Companion in the notification area. Quit from its icon there.",
+    );
+    changed |= switch(
+        ui,
+        &mut settings.start_with_windows,
+        "Start with Windows",
+        "Opens quietly in the notification area when you sign in to Windows.",
+    );
+    changed |= switch(
+        ui,
+        &mut settings.watch_game,
+        "Refresh after you play",
+        "Notices when VALORANT closes and refreshes your stats. It only looks at the names of running programs, never the game itself.",
+    );
+    changed |= ui
+        .add_enabled_ui(settings.watch_game, |ui| {
+            switch(
+                ui,
+                &mut settings.recap,
+                "Show a recap after you play",
+                "A small window with your results and RR change, once your new matches have arrived.",
+            )
+        })
+        .inner;
+    if quiet(ui, "Show an example recap").clicked() {
+        actions.push(Action::ShowExampleRecap);
+    }
+    if changed {
+        actions.push(Action::SettingsChanged);
+    }
+
+    section(ui, "Updates");
+    ui.label(text(format!("Version {VERSION}"), theme::medium(14.0), TEXT));
+    if update::enabled() {
+        if switch(
+            ui,
+            &mut settings.check_updates,
+            "Check for updates on launch",
+            "Updates are only installed when you choose to.",
+        ) {
+            actions.push(Action::SettingsChanged);
+        }
+        ui.horizontal(|ui| match update {
+            Update::Available(release) | Update::Failed(Some(release), _) => {
+                if primary(ui, &format!("Install {}", release.version)).clicked() {
+                    actions.push(Action::InstallUpdate);
+                }
+            }
+            Update::Checking => _ = muted(ui, "Checking\u{2026}"),
+            Update::Downloading => _ = muted(ui, "Downloading\u{2026}"),
+            Update::Idle | Update::Latest | Update::Failed(None, _) => {
+                if secondary(ui, "Check for updates").clicked() {
+                    actions.push(Action::CheckForUpdate);
+                }
+                if matches!(update, Update::Latest) {
+                    muted(ui, "You have the latest version.");
+                }
+            }
+        });
+        if let Update::Failed(_, error) = update {
+            ui.label(text(error.to_string(), theme::body(14.0), NOTICE));
+        }
+    } else {
+        muted(ui, "This is a development build, so it doesn't receive updates.");
+    }
+
+    section(ui, "About");
+    ui.vertical(|ui| {
+        ui.set_max_width(ui.available_width().min(640.0));
+        muted(ui, "Agent, map and rank pictures come from valorant-api.com, an unofficial community project.");
+        ui.label(text(
+            "Aventas Companion isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc.",
+            theme::body(13.0),
+            MUTED,
+        ));
+    });
+}
