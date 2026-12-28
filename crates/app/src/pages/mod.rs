@@ -33,7 +33,7 @@ pub use progress::progress;
 pub use settings::{Notes, settings};
 pub use share::{Note, Picture, Sharing, sharing};
 pub use sign_in::{SignIn, sign_in};
-pub use update::new_version;
+pub use update::{new_version, whats_new};
 pub use welcome::welcome;
 
 use aventas_core::model::{Match, MatchResult};

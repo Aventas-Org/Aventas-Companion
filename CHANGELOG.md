@@ -2,6 +2,10 @@
 
 Players see the list for a new version before they update, so write it for them.
 
+## 0.2.3
+
+- When a new version is out, a small window offers to install it, even while Companion is in the tray. Choose Install now and Companion updates and opens again by itself.
+
 ## 0.2.2
 
 - Open a match to see its scoreboard, every round kill by kill, and your own stats: duels, weapons, clutches, attack and defence.

@@ -17,7 +17,7 @@ A VALORANT stats tracker for Windows, written in Rust. It signs in with your Ave
 
 | Path | What it holds |
 | --- | --- |
-| `crates/core` | API client, browser sign-in, settings, match review, the Grind, recaps, Discord status, game detection, game art, signed updates. No UI. |
+| `crates/core` | API client, browser sign-in, settings, match review, the Grind, recaps, Discord status, game detection, game art, updates. No UI. |
 | `crates/app` | The window, built with [egui](https://github.com/emilk/egui), plus tray, startup and link handling. |
 | `installer` | Inno Setup script for a per-user installer. |
 | `scripts` | Fixture capture, installer build and Windows smoke test. |
@@ -57,15 +57,17 @@ Before a release, go through [the checks to do by hand on a Windows PC](docs/tes
 
 ## Release
 
-One-time setup, on your own Windows PC: run `scripts/make-update-key.ps1`. It makes the key that signs updates and walks you through adding both halves to this repository's Actions settings: the variable `AVENTAS_UPDATE_PUBLIC_KEY` and the secret `AVENTAS_UPDATE_SECRET_KEY`. Keep the key backed up and private. If it is lost, installed copies can't update.
-
 For each release:
 
 1. Raise `version` in `Cargo.toml` and say what changed in `CHANGELOG.md`. Players see that list.
-2. Merge it into `main`. CI builds and signs the installer, then drafts a release.
+2. Merge it into `main`. CI builds the installer, then drafts a release.
 3. Publish the draft on GitHub. Until then nobody gets it.
 
-Installed copies look for a new version when they open and every three hours, then offer it. Copies built before the key was added can't update themselves and need the installer once.
+Installed copies look for a new version when they open and every hour, then offer it in the app, or in a small window on the desktop when the app is out of sight. Copies older than 0.2.3 can't update themselves and need the installer once.
+
+An installer is only run if its SHA-256 matches the one in the release's `latest.json`. Both come from this repository's releases over HTTPS, so anyone who can publish a release here can update every copy: keep write access to few people, with two-factor sign-in.
+
+Optional: `scripts/make-update-key.ps1` makes a free signing key and walks you through adding it to the Actions settings. Copies built after that only accept updates signed with it, so if the key is lost they can't update.
 
 The installer isn't Authenticode-signed, so Windows SmartScreen warns about it on first install. Fixing that needs a code-signing certificate.
 

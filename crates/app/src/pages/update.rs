@@ -6,6 +6,16 @@ use crate::state::Action;
 use crate::theme::{self, EDGE, NOTICE, PANEL, SOFT, TEXT};
 use crate::widgets::{display, muted, primary, quiet, text};
 
+/// The change log's list for a version.
+pub fn whats_new(ui: &mut Ui, notes: &str, height: f32) {
+    ScrollArea::vertical().max_height(height).show(ui, |ui| {
+        for line in notes.lines().map(str::trim).filter(|line| !line.is_empty()) {
+            let line = line.strip_prefix("- ").unwrap_or(line);
+            ui.label(text(format!("\u{2022} {line}"), theme::body(14.0), SOFT));
+        }
+    });
+}
+
 /// Says a new version is out, in the corner so the page stays usable.
 pub fn new_version(ui: &Ui, release: &Release, update: &Update, actions: &mut Vec<Action>) {
     Area::new(Id::unique("new-version"))
@@ -23,12 +33,7 @@ pub fn new_version(ui: &Ui, release: &Release, update: &Update, actions: &mut Ve
                     muted(ui, format!("Version {} is ready. You have {}.", release.version, aventas_core::VERSION));
                     if !release.notes.trim().is_empty() {
                         ui.add_space(6.0);
-                        ScrollArea::vertical().max_height(160.0).show(ui, |ui| {
-                            for line in release.notes.lines().map(str::trim).filter(|line| !line.is_empty()) {
-                                let line = line.strip_prefix("- ").unwrap_or(line);
-                                ui.label(text(format!("\u{2022} {line}"), theme::body(14.0), SOFT));
-                            }
-                        });
+                        whats_new(ui, &release.notes, 160.0);
                     }
                     ui.add_space(10.0);
                     if let Update::Downloading = update {
@@ -42,7 +47,7 @@ pub fn new_version(ui: &Ui, release: &Release, update: &Update, actions: &mut Ve
                         ui.add_space(4.0);
                     }
                     ui.horizontal(|ui| {
-                        if primary(ui, if failed.is_some() { "Try again" } else { "Update now" }).clicked() {
+                        if primary(ui, if failed.is_some() { "Try again" } else { "Install now" }).clicked() {
                             actions.push(Action::InstallUpdate);
                         }
                         ui.add_space(8.0);

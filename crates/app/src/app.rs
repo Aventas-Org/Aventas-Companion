@@ -46,7 +46,7 @@ const LIVE_REFRESH: Duration = Duration::from_secs(180);
 /// How often to see whether a new week has begun.
 const WEEK_CHECK: Duration = Duration::from_secs(3600);
 /// How often to look for a new version while Companion stays open.
-const UPDATE_CHECK: Duration = Duration::from_secs(3 * 3600);
+const UPDATE_CHECK: Duration = Duration::from_secs(3600);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
@@ -81,6 +81,8 @@ pub struct App {
     notice: Option<String>,
     update: Update,
     release: Option<Release>,
+    /// The version already offered on the desktop.
+    update_offered: Option<String>,
     /// When to look for a new version again. `None` in builds that can't update.
     update_at: Option<Instant>,
     /// The version the player chose to install later.
@@ -177,6 +179,7 @@ impl App {
             notice: None,
             update: Update::Idle,
             release: None,
+            update_offered: None,
             update_at: None,
             update_later: None,
             logo: theme::logo(ctx),
@@ -391,6 +394,17 @@ impl App {
         let later = self.update_later.as_ref() == Some(&release.version.to_string());
         let busy = self.sharing.is_some() || self.game_running || self.view.page == Page::Welcome;
         (waiting && !later && !busy).then_some(release)
+    }
+
+    /// The version to offer on the desktop: once each, and only while nobody is
+    /// looking at Companion.
+    pub fn offered_on_desktop(&mut self, looking: bool) -> Option<Release> {
+        if looking {
+            return None;
+        }
+        let release = self.announced().filter(|_| matches!(self.update, Update::Available(_)))?.clone();
+        let version = release.version.to_string();
+        (self.update_offered.replace(version.clone()) != Some(version)).then_some(release)
     }
 
     /// Requests whatever the current page needs and does not have.
@@ -626,7 +640,9 @@ impl App {
             Action::CheckForUpdate => self.check_for_update(),
             Action::UpdateLater => self.update_later = self.release.as_ref().map(|r| r.version.to_string()),
             Action::InstallUpdate => {
-                if let Some(release) = self.release.clone() {
+                if let Some(release) = self.release.clone()
+                    && !matches!(self.update, Update::Downloading)
+                {
                     self.update = Update::Downloading;
                     self.tasks.run_detached(move || Event::UpdateReady(update::download(&release)));
                 }
@@ -770,6 +786,12 @@ impl App {
                     sharing.note = Some(path.map_or(Note::NotSaved, Note::Saved));
                 }
             }
+            Event::InstallUpdate => {
+                // In sight, so the download and any trouble with it are too.
+                self.show_window(ctx);
+                self.act(Action::InstallUpdate);
+            }
+            Event::UpdateLater => self.act(Action::UpdateLater),
             Event::OpenMatches => {
                 self.show_window(ctx);
                 if self.mode != Mode::SignedOut {
@@ -866,6 +888,12 @@ impl App {
         }
         self.look_back(ctx);
         self.watch_for_update(ctx);
+        let looking = ctx.input(|i| i.viewport().focused == Some(true));
+        if self.update_at.is_some()
+            && let Some(release) = self.offered_on_desktop(looking)
+        {
+            platform::show_update(&release.version.to_string(), &release.notes);
+        }
         let playing = self.shown_on_discord();
         if let Some(presence) = &mut self.presence {
             presence.set(playing);
@@ -1027,11 +1055,9 @@ impl App {
             return;
         }
         let (label, button, action) = match update {
-            Some(release) if !sample => (
-                format!("Version {} is ready to install.", release.version),
-                "Update and restart",
-                Action::InstallUpdate,
-            ),
+            Some(release) if !sample => {
+                (format!("Version {} is ready to install.", release.version), "Install now", Action::InstallUpdate)
+            }
             _ => {
                 let (button, action) = leave_sample(self.member.is_some());
                 ("You're viewing sample data.".to_owned(), button, action)

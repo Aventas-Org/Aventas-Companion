@@ -97,13 +97,13 @@ pub fn settings(
             ui,
             &mut settings.check_updates,
             "Tell me about new versions",
-            "Companion looks when it opens and every three hours. It only updates when you say so.",
+            "Companion looks when it opens and every hour. It only updates when you say so.",
         ) {
             actions.push(Action::SettingsChanged);
         }
         ui.horizontal(|ui| match update {
             Update::Available(release) | Update::Failed(Some(release), _) => {
-                if primary(ui, &format!("Install {}", release.version)).clicked() {
+                if primary(ui, &format!("Install {} now", release.version)).clicked() {
                     actions.push(Action::InstallUpdate);
                 }
             }

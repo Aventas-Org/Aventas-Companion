@@ -8,7 +8,7 @@ use aventas_companion::app::{App, Mode};
 use aventas_companion::art::Art;
 use aventas_companion::share::{self, Card, Studio, Subject};
 use aventas_companion::state::Page;
-use aventas_companion::{recap, theme};
+use aventas_companion::{recap, theme, update_window};
 use aventas_core::api::{Api, ApiError, Reply, Transport};
 use aventas_core::demo::{Demo, EmptyMember};
 use aventas_core::game::GameEvent;
@@ -643,7 +643,8 @@ fn release(version: &str) -> Release {
         version: version.parse().expect("a version"),
         notes: "- Matches open on a full page\n- Companion tells you about new versions\n".into(),
         url: String::new(),
-        signature: String::new(),
+        sha256: String::new(),
+        signature: None,
     }
 }
 
@@ -672,14 +673,14 @@ fn a_new_version_is_announced_and_can_wait() {
     window.run_steps(4);
     assert!(window.query_by_label("New update").is_none(), "it stays put away");
     // It can still be installed from the strip, and a newer one is news again.
-    window.get_by_label("Update and restart");
+    window.get_by_label("Install now");
     app(&mut window).update_checked(Ok(Some(release("9.1.0"))));
     window.run_steps(4);
     window.get_by_label_contains("Version 9.1.0 is ready");
 }
 
 #[test]
-fn an_update_never_interrupts_a_game_or_installs_unsigned() {
+fn an_update_never_interrupts_a_game_or_installs_anything_else() {
     let mut window = sample();
     app(&mut window).game(GameEvent::Started);
     app(&mut window).update_checked(Ok(Some(release("9.0.0"))));
@@ -687,12 +688,56 @@ fn an_update_never_interrupts_a_game_or_installs_unsigned() {
     assert!(window.query_by_label("New update").is_none());
     app(&mut window).game(GameEvent::Ended);
     window.run_steps(4);
-    // This build has no signing key, so nothing can be trusted.
-    window.get_by_label("Update now").click();
-    window.run_steps(4);
-    window.get_by_label_contains("didn't pass its signature check");
+    window.get_by_label("Install now").click();
+    for _ in 0..50 {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        window.run_steps(2);
+        if window.query_by_label("Try again").is_some() {
+            break;
+        }
+    }
+    window.get_by_label_contains("Can't reach the update");
     window.get_by_label("Try again");
     shoot(&mut window, "new-version-failed");
+}
+
+#[test]
+fn a_new_version_is_offered_once_on_the_desktop() {
+    let mut window = sample();
+    let app = app(&mut window);
+    app.update_checked(Ok(Some(release("9.0.0"))));
+    assert!(app.offered_on_desktop(true).is_none(), "the page already says so");
+    app.game(GameEvent::Started);
+    assert!(app.offered_on_desktop(false).is_none(), "never over a game");
+    app.game(GameEvent::Ended);
+    assert!(app.offered_on_desktop(false).is_some());
+    app.update_checked(Ok(Some(release("9.0.0"))));
+    assert!(app.offered_on_desktop(false).is_none(), "once is enough");
+    app.update_checked(Ok(Some(release("9.1.0"))));
+    assert!(app.offered_on_desktop(false).is_some());
+}
+
+#[test]
+fn the_update_window_offers_to_install() {
+    let long = "- Open a match to see its scoreboard, every round kill by kill, and your own stats\n".repeat(6);
+    for (notes, name) in [(release("9.0.0").notes, "update-window"), (long, "update-window-long")] {
+        let mut window =
+            Harness::builder().with_pixels_per_point(scale()).with_size(update_window::SIZE).build_ui_state(
+                move |ui, choice: &mut Option<update_window::Choice>| {
+                    theme::install(ui.ctx());
+                    *choice = update_window::draw(ui, "9.0.0", &notes).or(*choice);
+                },
+                None,
+            );
+        window.run_steps(6);
+        window.get_by_label_contains("Version 9.0.0 is ready");
+        let button = window.get_by_label("Install now").rect();
+        assert!(button.bottom() <= update_window::SIZE[1] - 8.0, "{button:?}");
+        shoot(&mut window, name);
+        window.get_by_label("Install now").click();
+        window.run_steps(4);
+        assert_eq!(*window.state(), Some(update_window::Choice::Install));
+    }
 }
 
 /// The release workflow shows players this version's part of the change log.

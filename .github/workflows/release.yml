@@ -1,4 +1,4 @@
-# Merging a new version number into main builds, signs and drafts a release.
+# Merging a new version number into main builds and drafts a release.
 # Nothing reaches players until a person publishes the draft: the updater only
 # sees published releases.
 name: Release
@@ -25,15 +25,12 @@ jobs:
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          PUBLIC_KEY: ${{ vars.AVENTAS_UPDATE_PUBLIC_KEY }}
         run: |
           version="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           # Drafts don't show up here, so an unpublished one is made afresh.
           if git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
             echo "::notice::$version is already released. Raise the version in Cargo.toml for a new update."
-          elif [ -z "$PUBLIC_KEY" ]; then
-            echo "::warning::No release: set the AVENTAS_UPDATE_PUBLIC_KEY variable first (see the README)."
           else
             ./scripts/changelog-part.sh "$version"
             echo "wanted=true" >> "$GITHUB_OUTPUT"
@@ -59,9 +56,9 @@ jobs:
           path: dist/AventasCompanionSetup.exe
           if-no-files-found: error
 
-  # Separate job so the signing key is never on the machine that compiles
-  # third-party code.
-  sign:
+  # Separate job so the machine that compiles third-party code can neither
+  # publish nor see the signing key, where there is one.
+  draft:
     needs: [plan, build]
     runs-on: ubuntu-latest
     environment: release
@@ -78,11 +75,12 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: installer
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq minisign
       - name: Sign
+        if: env.PUBLIC_KEY != ''
         env:
           SECRET_KEY: ${{ secrets.AVENTAS_UPDATE_SECRET_KEY }}
         run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq minisign
           umask 077
           key="$(mktemp)"; trap 'rm -f "$key"' EXIT
           printf '%s\n' "$SECRET_KEY" | tr -d '\r' > "$key"
@@ -91,11 +89,13 @@ jobs:
       - name: Draft the release
         run: |
           ./scripts/changelog-part.sh "$VERSION" > notes.md
+          touch AventasCompanionSetup.exe.minisig # empty without a signing key
           jq -n --arg version "$VERSION" \
             --arg url "https://github.com/Aventas-Org/Aventas-Companion/releases/download/$TAG/AventasCompanionSetup.exe" \
+            --arg sha256 "$(sha256sum AventasCompanionSetup.exe | cut -d' ' -f1)" \
             --rawfile signature AventasCompanionSetup.exe.minisig \
             --rawfile notes notes.md \
-            '{version: $version, notes: $notes, url: $url, signature: $signature}' > latest.json
+            '{version: $version, notes: $notes, url: $url, sha256: $sha256, signature: $signature}' > latest.json
           # Only ever a draft: published versions stop at the plan above.
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release edit "$TAG" --draft --target "$GITHUB_SHA" --notes-file notes.md

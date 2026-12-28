@@ -45,6 +45,19 @@ $recap.WaitForExit()
 Start-Sleep 1
 Assert ((Running) -eq 1) "closing the recap leaves the app running"
 
+# An update runs setup over the open app, right after its own window is answered.
+$offer = Start-Process $exe '--update 9.9.9 "- Something new"' -PassThru
+Start-Sleep 6
+$offer.Refresh()
+Assert ((-not $offer.HasExited) -and ($offer.MainWindowHandle -ne 0)) "shows the update window"
+[System.Drawing.Graphics]::FromImage($picture).CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+$picture.Save("$root\dist\update-window.png")
+$old = @(Get-Process AventasCompanion).Id
+RunSetup "$root\dist\AventasCompanionSetup.exe" "/SILENT /NORESTART /LOG=$root\dist\update.log"
+Start-Sleep 10
+$new = @(Get-Process AventasCompanion -ErrorAction SilentlyContinue).Id
+Assert (($new.Count -eq 1) -and ($new[0] -notin $old)) "updates over the running app and opens it again"
+
 (Get-Process AventasCompanion).CloseMainWindow() | Out-Null
 Start-Sleep 3
 Assert ((Running) -eq 1) "closing the window keeps it in the tray"

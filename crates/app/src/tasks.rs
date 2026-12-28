@@ -43,6 +43,9 @@ pub enum Event {
     /// A picture to share, or `None` if it couldn't be drawn.
     Picture(Box<Card>, Option<ColorImage>),
     PictureSaved(Option<std::path::PathBuf>),
+    /// The update window's answers.
+    InstallUpdate,
+    UpdateLater,
     /// The recap window's "See matches".
     OpenMatches,
     Quit,
