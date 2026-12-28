@@ -75,12 +75,19 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: installer
+      - name: Install minisign
+        if: env.PUBLIC_KEY != ''
+        run: |
+          curl -fsSL https://github.com/jedisct1/minisign/releases/download/2.0.1/minisign-2.0.1-linux.tar.gz -o minisign.tar.gz
+          echo "a6e6f0eb5affcd13b730fcd04acc0537c9260ef03eee0b510af2c35255c4273d  minisign.tar.gz" | sha256sum -c -
+          tar -xzf minisign.tar.gz minisign-linux/x86_64/minisign
+          sudo install -m 0755 minisign-linux/x86_64/minisign /usr/local/bin/minisign
+          rm -rf minisign.tar.gz minisign-linux
       - name: Sign
         if: env.PUBLIC_KEY != ''
         env:
           SECRET_KEY: ${{ secrets.AVENTAS_UPDATE_SECRET_KEY }}
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq minisign
           umask 077
           key="$(mktemp)"; trap 'rm -f "$key"' EXIT
           printf '%s\n' "$SECRET_KEY" | tr -d '\r' > "$key"

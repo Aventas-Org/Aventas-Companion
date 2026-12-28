@@ -208,7 +208,12 @@ impl Api {
 
     /// Ends the session on the server.
     pub fn logout(&self) -> Result<(), ApiError> {
-        self.transport.send("/api/auth/logout", Some(&json!({}))).map(|_| ())
+        let reply = self.transport.send("/api/auth/logout", Some(&json!({})))?;
+        match reply.status {
+            200..=299 | 401 => Ok(()),
+            429 => Err(ApiError::RateLimited),
+            _ => Err(ApiError::Server),
+        }
     }
 }
 
@@ -221,6 +226,14 @@ mod tests {
         fn send(&self, _: &str, _: Option<&Value>) -> Result<Reply, ApiError> {
             Ok(Reply { status: self.0, body: self.1.into() })
         }
+    }
+
+    #[test]
+    fn logout_checks_response_status() {
+        assert_eq!(Api::new(Fixed(200, "{}")).logout(), Ok(()));
+        assert_eq!(Api::new(Fixed(401, "{}")).logout(), Ok(()));
+        assert_eq!(Api::new(Fixed(429, "{}")).logout(), Err(ApiError::RateLimited));
+        assert_eq!(Api::new(Fixed(500, "{}")).logout(), Err(ApiError::Server));
     }
 
     #[test]

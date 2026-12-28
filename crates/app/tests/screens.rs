@@ -740,6 +740,24 @@ fn the_update_window_offers_to_install() {
     }
 }
 
+#[test]
+fn manual_check_reshows_dismissed_update() {
+    let mut window = open(EmptyMember, Mode::Member, [1240.0, 800.0]);
+    app(&mut window).update_checked(Ok(Some(release("9.0.0"))));
+    window.run_steps(4);
+    window.get_by_label("Later").click();
+    window.run_steps(4);
+    assert!(window.query_by_label("New update").is_none());
+
+    app(&mut window).check_for_update();
+    // Let the real answer arrive before the pretend one.
+    window.run_steps(2);
+    app(&mut window).update_checked(Ok(Some(release("9.0.0"))));
+    window.run_steps(4);
+    window.get_by_label("New update");
+    window.get_by_label("Install now");
+}
+
 /// The release workflow shows players this version's part of the change log.
 #[test]
 fn this_version_says_what_is_new() {
@@ -821,4 +839,17 @@ fn a_match_without_rounds_says_so() {
     go(&mut window, latest_match());
     window.get_by_label("Rounds and scoreboard");
     assert!(window.query_by_label("Scoreboard").is_none());
+}
+
+#[test]
+fn offline_sign_out_warns_that_the_website_session_was_not_ended() {
+    let mut window = open(Status(0), Mode::Member, [1240.0, 800.0]);
+    go(&mut window, Page::Settings);
+    window.get_by_label("Sign out").click();
+    window.run_steps(4);
+    assert_eq!(app(&mut window).mode(), Mode::SignedOut);
+    assert!(
+        window.query_all_by_label_contains("couldn't end the session on the website").next().is_some(),
+        "offline sign-out should explain that the website session may still be active"
+    );
 }
