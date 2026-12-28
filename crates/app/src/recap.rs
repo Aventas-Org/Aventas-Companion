@@ -2,20 +2,16 @@
 
 use aventas_core::model::MatchResult;
 use aventas_core::recap::{Recap, Span};
-use eframe::egui::{
-    self, CentralPanel, Color32, CornerRadius, Frame, Rect, Stroke, StrokeKind, Ui, UiBuilder, ViewportBuilder,
-    ViewportCommand, pos2, vec2,
-};
+use eframe::egui::{Color32, CornerRadius, Rect, Stroke, StrokeKind, Ui, UiBuilder, pos2, vec2};
 
-use crate::art::{self, Art};
+use crate::art;
 use crate::theme::{self, BG, EDGE, LOSS, TEXT, WIN};
 use crate::widgets::{form_strip, primary, quiet, text};
-use crate::{format, platform};
+use crate::{format, platform, popup};
 
 pub const SIZE: [f32; 2] = [420.0, 236.0];
 /// Long enough to read, short enough not to be in the way of the next thing.
 const STAY: f64 = 25.0;
-const MARGIN: f32 = 16.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Choice {
@@ -73,69 +69,13 @@ pub fn draw(ui: &mut Ui, recap: &Recap) -> Option<Choice> {
     choice
 }
 
-struct Window {
-    recap: Recap,
-    placed: bool,
-    /// Seconds left to show, and when that was last counted down.
-    left: f64,
-    seen: f64,
-}
-
-impl eframe::App for Window {
-    fn logic(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
-        if !self.placed {
-            self.placed = true;
-            if let Some([right, bottom]) = platform::corner() {
-                let scale = ctx.pixels_per_point();
-                let corner = pos2(right / scale - SIZE[0] - MARGIN, bottom / scale - SIZE[1] - MARGIN);
-                ctx.send_viewport_cmd(ViewportCommand::OuterPosition(corner));
-            }
-            ctx.send_viewport_cmd(ViewportCommand::Visible(true));
-        }
-        // Wait while someone is reading or about to click.
-        let (now, hovered) = ctx.input(|i| (i.time, i.pointer.hover_pos().is_some()));
-        if !hovered {
-            self.left -= (now - self.seen).clamp(0.0, 1.0);
-        }
-        self.seen = now;
-        if self.left <= 0.0 {
-            ctx.send_viewport_cmd(ViewportCommand::Close);
-        }
-        ctx.request_repaint_after(std::time::Duration::from_millis(500));
-    }
-
-    fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
-        let choice = CentralPanel::default().frame(Frame::new().fill(BG)).show(ui, |ui| draw(ui, &self.recap)).inner;
-        if choice == Some(Choice::Matches) {
-            platform::open_matches();
-        }
-        if choice.is_some() {
-            ui.ctx().send_viewport_cmd(ViewportCommand::Close);
-        }
-    }
-}
-
-/// Runs the window until it is dismissed. Never takes focus.
+/// Shows the recap until it is dismissed.
 pub fn open(recap: Recap) -> eframe::Result {
-    let viewport = ViewportBuilder::default()
-        .with_title("Aventas Companion recap")
-        .with_inner_size(SIZE)
-        .with_decorations(false)
-        .with_resizable(false)
-        .with_taskbar(false)
-        .with_always_on_top()
-        .with_active(false)
-        .with_visible(false);
-    let options = eframe::NativeOptions { viewport, ..Default::default() };
-    eframe::run_native(
-        "Aventas Companion recap",
-        options,
-        Box::new(move |context| {
-            theme::install(&context.egui_ctx);
-            if let Some(dir) = aventas_core::art::default_dir() {
-                Art::install(&context.egui_ctx, dir);
-            }
-            Ok(Box::new(Window { recap, placed: false, left: STAY, seen: 0.0 }))
-        }),
-    )
+    popup::open("Aventas Companion recap", SIZE, STAY, move |ui| {
+        let choice = draw(ui, &recap)?;
+        if choice == Choice::Matches {
+            platform::tell(platform::MATCHES);
+        }
+        Some(())
+    })
 }

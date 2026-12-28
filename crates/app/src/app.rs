@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use aventas_core::api::{Api, ApiError, Site};
 use aventas_core::auth::PendingSignIn;
 use aventas_core::demo::Demo;
-use aventas_core::discord::Presence;
+use aventas_core::discord::{Link, Presence};
 use aventas_core::game::{GameEvent, GameWatch, is_running};
 use aventas_core::goals::{Goal, Kind};
 use aventas_core::model::Match;
@@ -26,7 +26,7 @@ use crate::format::{now_ms, week_start};
 use crate::pages::{self, Note, Picture, Sharing, SignIn};
 use crate::platform::{self, Tray};
 use crate::share::{self, Card, Studio};
-use crate::state::{Action, Data, Page, Play, View};
+use crate::state::{Action, Data, MatchTab, Page, Play, View};
 use crate::tasks::{Event, Poster, Tasks};
 use crate::theme::{self, TEXT};
 use crate::widgets::{PAGE_TOP, arrive, quiet, text};
@@ -46,7 +46,7 @@ const LIVE_REFRESH: Duration = Duration::from_secs(180);
 /// How often to see whether a new week has begun.
 const WEEK_CHECK: Duration = Duration::from_secs(3600);
 /// How often to look for a new version while Companion stays open.
-const UPDATE_CHECK: Duration = Duration::from_secs(3 * 3600);
+const UPDATE_CHECK: Duration = Duration::from_secs(3600);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
@@ -81,6 +81,8 @@ pub struct App {
     notice: Option<String>,
     update: Update,
     release: Option<Release>,
+    /// The version already offered on the desktop.
+    update_offered: Option<String>,
     /// When to look for a new version again. `None` in builds that can't update.
     update_at: Option<Instant>,
     /// The version the player chose to install later.
@@ -133,6 +135,19 @@ fn watch_game(poster: Poster) {
     });
 }
 
+/// What the player should know, or do, about their Discord status.
+pub fn discord_words(playing: bool, link: &Link) -> String {
+    match link {
+        _ if !playing => "VALORANT isn't open, so Discord shows nothing.".into(),
+        Link::Idle | Link::Connecting => "Connecting to Discord\u{2026}".into(),
+        Link::Missing => "Can't reach Discord. Open the Discord desktop app; Companion tries again every 30 seconds.".into(),
+        Link::Refused(why) => format!("Discord said no: {why}."),
+        Link::Shown => {
+            "Discord has your status. If your profile doesn't show it, turn on activity sharing in Discord's settings, under Activity Privacy.".into()
+        }
+    }
+}
+
 fn sample_goals() -> Vec<Goal> {
     let set_at = now_ms() - 21 * 86_400_000;
     vec![
@@ -164,6 +179,7 @@ impl App {
             notice: None,
             update: Update::Idle,
             release: None,
+            update_offered: None,
             update_at: None,
             update_later: None,
             logo: theme::logo(ctx),
@@ -381,6 +397,17 @@ impl App {
         (waiting && !later && !busy).then_some(release)
     }
 
+    /// The version to offer on the desktop: once each, and only while nobody is
+    /// looking at Companion.
+    pub fn offered_on_desktop(&mut self, looking: bool) -> Option<Release> {
+        if looking {
+            return None;
+        }
+        let release = self.announced().filter(|_| matches!(self.update, Update::Available(_)))?.clone();
+        let version = release.version.to_string();
+        (self.update_offered.replace(version.clone()) != Some(version)).then_some(release)
+    }
+
     /// Requests whatever the current page needs and does not have.
     fn load_page(&mut self) {
         if self.mode == Mode::SignedOut {
@@ -499,6 +526,11 @@ impl App {
                 self.data.analytics = Default::default();
             }
             Action::ShowWholeClimb(whole) => self.view.whole_climb = whole,
+            Action::ShowMatchTab(tab) => self.view.match_tab = tab,
+            Action::ShowRound(round) => {
+                self.view.round = round;
+                self.view.match_tab = MatchTab::Rounds;
+            }
             Action::LoadOlderMatches => {
                 let offset = self.data.matches.data.as_ref().map_or(0, |list| list.items.len());
                 self.data.matches.begin();
@@ -609,7 +641,9 @@ impl App {
             Action::CheckForUpdate => self.check_for_update(),
             Action::UpdateLater => self.update_later = self.release.as_ref().map(|r| r.version.to_string()),
             Action::InstallUpdate => {
-                if let Some(release) = self.release.clone() {
+                if let Some(release) = self.release.clone()
+                    && !matches!(self.update, Update::Downloading)
+                {
                     self.update = Update::Downloading;
                     self.tasks.run_detached(move || Event::UpdateReady(update::download(&release)));
                 }
@@ -758,6 +792,12 @@ impl App {
                     sharing.note = Some(path.map_or(Note::NotSaved, Note::Saved));
                 }
             }
+            Event::InstallUpdate => {
+                // In sight, so the download and any trouble with it are too.
+                self.show_window(ctx);
+                self.act(Action::InstallUpdate);
+            }
+            Event::UpdateLater => self.act(Action::UpdateLater),
             Event::OpenMatches => {
                 self.show_window(ctx);
                 if self.mode != Mode::SignedOut {
@@ -777,6 +817,18 @@ impl App {
         } else if self.settings.watch_game && self.mode == Mode::Member {
             self.session_ended(self.session_start.unwrap_or_else(now_ms));
         }
+    }
+
+    /// Since when Discord should say the player is in a game. Needs no account.
+    pub fn shown_on_discord(&self) -> Option<i64> {
+        let wanted = self.game_running && self.settings.discord && self.settings.watch_game;
+        self.played_since.filter(|_| wanted)
+    }
+
+    /// What Settings says about the Discord status, where there is one.
+    fn discord_status(&self) -> Option<String> {
+        let link = self.presence.as_ref()?.link();
+        (self.settings.discord && self.settings.watch_game).then(|| discord_words(self.game_running, &link))
     }
 
     /// Schedules the refresh and recap for a session that began at `start`.
@@ -842,9 +894,15 @@ impl App {
         }
         self.look_back(ctx);
         self.watch_for_update(ctx);
-        let show = self.game_running && self.settings.discord && self.settings.watch_game && self.mode == Mode::Member;
+        let looking = ctx.input(|i| i.viewport().focused == Some(true));
+        if self.update_at.is_some()
+            && let Some(release) = self.offered_on_desktop(looking)
+        {
+            platform::show_update(&release.version.to_string(), &release.notes);
+        }
+        let playing = self.shown_on_discord();
         if let Some(presence) = &mut self.presence {
-            presence.set(self.played_since.filter(|_| show));
+            presence.set(playing);
         }
         let following = self.view.page == Page::Live && self.game_running && self.mode == Mode::Member;
         if following && !self.data.matches.loading {
@@ -964,7 +1022,7 @@ impl App {
             Page::Overview => pages::overview(ui, data, view, now, actions),
             Page::Live => pages::live(ui, data, play, now, actions),
             Page::Matches => pages::matches(ui, data, view, now, actions),
-            Page::Match(_) => pages::match_detail(ui, data, &view.page, now, actions),
+            Page::Match(_) => pages::match_detail(ui, data, view, now, actions),
             Page::Agents => pages::agents(ui, data, view, actions),
             Page::Maps => pages::maps(ui, data, view, actions),
             Page::Progress => pages::progress(ui, data, view, now, actions),
@@ -977,6 +1035,7 @@ impl App {
             // Drawn on its own, without the rail.
             Page::Welcome => {}
             Page::Settings => {
+                let discord = self.discord_status();
                 let sample_exit = (self.mode == Mode::Sample).then(|| leave_sample(self.member.is_some()));
                 pages::settings(
                     ui,
@@ -984,7 +1043,7 @@ impl App {
                     sample_exit,
                     &mut self.settings,
                     &self.update,
-                    self.notice.as_deref(),
+                    pages::Notes { discord: discord.as_deref(), problem: self.notice.as_deref() },
                     actions,
                 );
             }
@@ -1002,11 +1061,9 @@ impl App {
             return;
         }
         let (label, button, action) = match update {
-            Some(release) if !sample => (
-                format!("Version {} is ready to install.", release.version),
-                "Update and restart",
-                Action::InstallUpdate,
-            ),
+            Some(release) if !sample => {
+                (format!("Version {} is ready to install.", release.version), "Install now", Action::InstallUpdate)
+            }
             _ => {
                 let (button, action) = leave_sample(self.member.is_some());
                 ("You're viewing sample data.".to_owned(), button, action)

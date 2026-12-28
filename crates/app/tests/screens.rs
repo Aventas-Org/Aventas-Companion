@@ -8,7 +8,7 @@ use aventas_companion::app::{App, Mode};
 use aventas_companion::art::Art;
 use aventas_companion::share::{self, Card, Studio, Subject};
 use aventas_companion::state::Page;
-use aventas_companion::{recap, theme};
+use aventas_companion::{recap, theme, update_window};
 use aventas_core::api::{Api, ApiError, Reply, Transport};
 use aventas_core::demo::{Demo, EmptyMember};
 use aventas_core::game::GameEvent;
@@ -127,7 +127,7 @@ fn a_match_opens_on_a_page_of_its_own() {
     for stat in ["Kills: 21", "Deaths: 14", "Assists: 5", "K/D: 1.50"] {
         window.get_by_label(stat);
     }
-    window.get_by_label("Rounds and scoreboard");
+    assert!(window.query_by_label("Rounds and scoreboard").is_none(), "nothing is missing from a full match");
     window.get_by_label_contains("K/D: 1.50, your average is 1.19");
     assert!(window.query_by_label("Losses").is_none(), "the list makes way for the match");
     assert!(window.query_by_label("Newer match").is_none(), "this is the latest one");
@@ -643,7 +643,8 @@ fn release(version: &str) -> Release {
         version: version.parse().expect("a version"),
         notes: "- Matches open on a full page\n- Companion tells you about new versions\n".into(),
         url: String::new(),
-        signature: String::new(),
+        sha256: String::new(),
+        signature: None,
     }
 }
 
@@ -672,14 +673,14 @@ fn a_new_version_is_announced_and_can_wait() {
     window.run_steps(4);
     assert!(window.query_by_label("New update").is_none(), "it stays put away");
     // It can still be installed from the strip, and a newer one is news again.
-    window.get_by_label("Update and restart");
+    window.get_by_label("Install now");
     app(&mut window).update_checked(Ok(Some(release("9.1.0"))));
     window.run_steps(4);
     window.get_by_label_contains("Version 9.1.0 is ready");
 }
 
 #[test]
-fn an_update_never_interrupts_a_game_or_installs_unsigned() {
+fn an_update_never_interrupts_a_game_or_installs_anything_else() {
     let mut window = sample();
     app(&mut window).game(GameEvent::Started);
     app(&mut window).update_checked(Ok(Some(release("9.0.0"))));
@@ -687,12 +688,56 @@ fn an_update_never_interrupts_a_game_or_installs_unsigned() {
     assert!(window.query_by_label("New update").is_none());
     app(&mut window).game(GameEvent::Ended);
     window.run_steps(4);
-    // This build has no signing key, so nothing can be trusted.
-    window.get_by_label("Update now").click();
-    window.run_steps(4);
-    window.get_by_label_contains("didn't pass its signature check");
+    window.get_by_label("Install now").click();
+    for _ in 0..50 {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        window.run_steps(2);
+        if window.query_by_label("Try again").is_some() {
+            break;
+        }
+    }
+    window.get_by_label_contains("Can't reach the update");
     window.get_by_label("Try again");
     shoot(&mut window, "new-version-failed");
+}
+
+#[test]
+fn a_new_version_is_offered_once_on_the_desktop() {
+    let mut window = sample();
+    let app = app(&mut window);
+    app.update_checked(Ok(Some(release("9.0.0"))));
+    assert!(app.offered_on_desktop(true).is_none(), "the page already says so");
+    app.game(GameEvent::Started);
+    assert!(app.offered_on_desktop(false).is_none(), "never over a game");
+    app.game(GameEvent::Ended);
+    assert!(app.offered_on_desktop(false).is_some());
+    app.update_checked(Ok(Some(release("9.0.0"))));
+    assert!(app.offered_on_desktop(false).is_none(), "once is enough");
+    app.update_checked(Ok(Some(release("9.1.0"))));
+    assert!(app.offered_on_desktop(false).is_some());
+}
+
+#[test]
+fn the_update_window_offers_to_install() {
+    let long = "- Open a match to see its scoreboard, every round kill by kill, and your own stats\n".repeat(6);
+    for (notes, name) in [(release("9.0.0").notes, "update-window"), (long, "update-window-long")] {
+        let mut window =
+            Harness::builder().with_pixels_per_point(scale()).with_size(update_window::SIZE).build_ui_state(
+                move |ui, choice: &mut Option<update_window::Choice>| {
+                    theme::install(ui.ctx());
+                    *choice = update_window::draw(ui, "9.0.0", &notes).or(*choice);
+                },
+                None,
+            );
+        window.run_steps(6);
+        window.get_by_label_contains("Version 9.0.0 is ready");
+        let button = window.get_by_label("Install now").rect();
+        assert!(button.bottom() <= update_window::SIZE[1] - 8.0, "{button:?}");
+        shoot(&mut window, name);
+        window.get_by_label("Install now").click();
+        window.run_steps(4);
+        assert_eq!(*window.state(), Some(update_window::Choice::Install));
+    }
 }
 
 #[test]
@@ -705,10 +750,12 @@ fn manual_check_reshows_dismissed_update() {
     assert!(window.query_by_label("New update").is_none());
 
     app(&mut window).check_for_update();
+    // Let the real answer arrive before the pretend one.
+    window.run_steps(2);
     app(&mut window).update_checked(Ok(Some(release("9.0.0"))));
     window.run_steps(4);
     window.get_by_label("New update");
-    window.get_by_label("Update now");
+    window.get_by_label("Install now");
 }
 
 /// The release workflow shows players this version's part of the change log.
@@ -718,6 +765,80 @@ fn this_version_says_what_is_new() {
     let mut parts = log.split("\n## ").skip(1);
     let part = parts.find(|part| part.lines().next() == Some(aventas_core::VERSION)).expect("a part for this version");
     assert!(part.lines().any(|line| line.starts_with("- ")));
+}
+
+#[test]
+fn discord_needs_no_account() {
+    for mode in [Mode::SignedOut, Mode::Sample, Mode::Member] {
+        let mut window = open(Demo::default(), mode, [1240.0, 800.0]);
+        assert!(app(&mut window).shown_on_discord().is_none());
+        app(&mut window).game(GameEvent::Started);
+        assert!(app(&mut window).shown_on_discord().is_some(), "{mode:?}");
+        app(&mut window).game(GameEvent::Ended);
+        assert!(app(&mut window).shown_on_discord().is_none());
+    }
+}
+
+#[test]
+fn settings_explain_a_missing_discord_status() {
+    use aventas_companion::app::discord_words;
+    use aventas_core::discord::Link;
+    assert!(discord_words(false, &Link::Shown).contains("isn't open"));
+    assert!(discord_words(true, &Link::Missing).contains("Open the Discord desktop app"));
+    assert!(discord_words(true, &Link::Refused("Invalid Client ID (4000)".into())).contains("Invalid Client ID"));
+    assert!(discord_words(true, &Link::Shown).contains("Activity Privacy"));
+}
+
+#[test]
+fn a_match_opens_into_its_scoreboard_rounds_and_stats() {
+    for (size, prefix) in [([1240.0, 1300.0], "full"), ([1000.0, 1300.0], "narrow")] {
+        let mut window = open(Demo::default(), Mode::Sample, size);
+        go(&mut window, latest_match());
+        assert_eq!(window.query_all_by_label_contains("Round ").count(), 21);
+        for (tab, expected) in
+            [("Scoreboard", "Your team, 13 rounds"), ("Rounds", "Kills in order"), ("Your stats", "Your duels")]
+        {
+            window.get_by_label(tab).click();
+            window.run_steps(4);
+            window.get_by_label(expected);
+            for node in window.query_all_by_label_contains("") {
+                assert!(node.rect().right() <= size[0], "{node:?} runs off the window");
+            }
+            shoot(&mut window, &format!("{prefix}-{}", tab.to_lowercase().replace(' ', "-")));
+        }
+    }
+}
+
+#[test]
+fn a_round_can_be_picked_from_the_overview() {
+    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1300.0]);
+    go(&mut window, latest_match());
+    window.get_by_label_contains("Round 5, ").click();
+    window.run_steps(4);
+    window.get_by_label("Round 5");
+    window.get_by_label("Kills in order");
+}
+
+/// Matches as the website sends them today, without rounds.
+struct Plain(Demo);
+impl Transport for Plain {
+    fn send(&self, path: &str, body: Option<&serde_json::Value>) -> Result<Reply, ApiError> {
+        let mut reply = self.0.send(path, body)?;
+        let mut value: serde_json::Value = serde_json::from_str(&reply.body).expect("sample data is JSON");
+        if let Some(parts) = value.as_object_mut() {
+            parts.remove("lobby");
+        }
+        reply.body = value.to_string();
+        Ok(reply)
+    }
+}
+
+#[test]
+fn a_match_without_rounds_says_so() {
+    let mut window = open(Plain(Demo::default()), Mode::Sample, [1240.0, 1500.0]);
+    go(&mut window, latest_match());
+    window.get_by_label("Rounds and scoreboard");
+    assert!(window.query_by_label("Scoreboard").is_none());
 }
 
 #[test]

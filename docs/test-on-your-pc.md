@@ -54,18 +54,19 @@ This needs an account on the tester list, and the website's Companion open to te
 
 ## 8. Discord status
 
-This needs a build with a Discord application ID, and it only shows for a signed-in member.
+It works without signing in, as long as Companion is open.
 
-- [ ] 8.1 With Discord open, start VALORANT. Your Discord profile shows "Playing VALORANT" and "Tracked by Aventas" within about 30 seconds.
+- [ ] 8.1 With Discord open, start VALORANT. Your Discord profile shows "Playing VALORANT" and "With Aventas Companion" within about 30 seconds.
 - [ ] 8.2 Turn off **Show on Discord while you play** in Settings. The status goes away.
 
 ## 9. Updates
 
-This needs an installed version made after the signing key was added, and a newer one published on GitHub.
+This needs version 0.2.3 or later installed, and a newer one published on GitHub.
 
 - [ ] 9.1 Open Companion. **New update** appears at the bottom right within a minute and lists what changed.
-- [ ] 9.2 Choose **Later**. It goes away, and **Update and restart** stays at the top.
-- [ ] 9.3 Choose **Update and restart**. Companion closes, updates and opens again by itself. **Settings** shows the new version, and you're still signed in.
+- [ ] 9.2 Choose **Later**. It goes away, and **Install now** stays at the top, or in **Settings** while you view sample data.
+- [ ] 9.3 Choose **Install now**. Companion closes, updates and opens again by itself. **Settings** shows the new version, and you're still signed in.
+- [ ] 9.4 Next time, leave Companion in the tray before the new version comes out. Within an hour a small window appears at the bottom right of the screen. **Install now** works from there too.
 
 ## 10. Uninstall
 

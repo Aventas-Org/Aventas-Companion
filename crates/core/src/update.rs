@@ -1,6 +1,11 @@
-//! Signed updates. A release publishes `latest.json`, naming the installer and
-//! carrying its minisign signature. The signature's trusted comment must name
-//! the advertised version, so an old signed installer cannot be replayed as new.
+//! Updates from this repository's GitHub releases. A release publishes
+//! `latest.json`, naming the installer and its SHA-256, and both only ever come
+//! from GitHub over HTTPS. Whoever can publish a release here can therefore
+//! update every copy.
+//!
+//! A build made with a public key asks for more: a minisign signature whose
+//! trusted comment names the version, so an old signed installer cannot be
+//! replayed as new.
 
 use std::fs;
 use std::io::{Read, Write};
@@ -9,6 +14,7 @@ use std::path::PathBuf;
 use minisign_verify::{PublicKey, Signature};
 use semver::Version;
 use serde::Deserialize;
+use sha2::{Digest, Sha256};
 use thiserror::Error;
 
 use crate::http::{MAX_JSON_BYTES, download_agent};
@@ -17,14 +23,16 @@ pub const MANIFEST_URL: &str = "https://github.com/Aventas-Org/Aventas-Companion
 const DOWNLOAD_PREFIX: &str = "https://github.com/Aventas-Org/Aventas-Companion/releases/download/";
 const MAX_INSTALLER_BYTES: u64 = 200 * 1024 * 1024;
 
-/// Baked in by the release workflow. Builds without it cannot self-update.
-pub const PUBLIC_KEY: Option<&str> = option_env!("AVENTAS_UPDATE_PUBLIC_KEY");
+const INSTALLER: &str = "AventasCompanionSetup.exe";
+
+/// Baked in by the release workflow where a signing key has been set up.
+const PUBLIC_KEY: Option<&str> = option_env!("AVENTAS_UPDATE_PUBLIC_KEY");
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum UpdateError {
-    #[error("Can't check for updates right now. Try again later.")]
+    #[error("Can't reach the update right now. Check your internet connection, then try again.")]
     Unavailable,
-    #[error("The update didn't pass its signature check, so it wasn't installed.")]
+    #[error("The download didn't match the published update, so it wasn't installed.")]
     Untrusted,
     #[error("The update couldn't be saved. Free up some disk space, then try again.")]
     Disk,
@@ -36,12 +44,19 @@ pub struct Release {
     #[serde(default)]
     pub notes: String,
     pub url: String,
-    pub signature: String,
+    /// Of the installer, in hexadecimal.
+    pub sha256: String,
+    #[serde(default)]
+    pub signature: Option<String>,
 }
 
-/// True when this build can verify, and therefore install, updates.
+/// True in the builds players install.
 pub fn enabled() -> bool {
-    cfg!(windows) && PUBLIC_KEY.is_some_and(|k| !k.is_empty())
+    cfg!(windows) && !cfg!(debug_assertions)
+}
+
+fn public_key() -> Option<&'static str> {
+    PUBLIC_KEY.filter(|key| !key.is_empty())
 }
 
 fn newer(body: &str, current: &str) -> Result<Option<Release>, UpdateError> {
@@ -50,7 +65,8 @@ fn newer(body: &str, current: &str) -> Result<Option<Release>, UpdateError> {
     if release.version <= current {
         return Ok(None);
     }
-    if !release.url.starts_with(DOWNLOAD_PREFIX) {
+    // The address holds the version, so an old release can't pose as new.
+    if release.url != format!("{DOWNLOAD_PREFIX}v{}/{INSTALLER}", release.version) {
         return Err(UpdateError::Untrusted);
     }
     Ok(Some(release))
@@ -73,9 +89,15 @@ pub fn check() -> Result<Option<Release>, UpdateError> {
     newer(&body, crate::VERSION)
 }
 
-fn verify(release: &Release, installer: &[u8], public_key: &str) -> Result<(), UpdateError> {
+fn verify(release: &Release, installer: &[u8], public_key: Option<&str>) -> Result<(), UpdateError> {
+    let digest: String = Sha256::digest(installer).iter().map(|byte| format!("{byte:02x}")).collect();
+    if !digest.eq_ignore_ascii_case(&release.sha256) {
+        return Err(UpdateError::Untrusted);
+    }
+    let Some(public_key) = public_key else { return Ok(()) };
     let key = PublicKey::from_base64(public_key).map_err(|_| UpdateError::Untrusted)?;
-    let signature = Signature::decode(&release.signature).map_err(|_| UpdateError::Untrusted)?;
+    let signature =
+        Signature::decode(release.signature.as_deref().unwrap_or_default()).map_err(|_| UpdateError::Untrusted)?;
     key.verify(installer, &signature, false).map_err(|_| UpdateError::Untrusted)?;
     // The trusted comment is covered by the signature just verified.
     let expected = format!("version:{}", release.version);
@@ -87,9 +109,8 @@ fn verify(release: &Release, installer: &[u8], public_key: &str) -> Result<(), U
 }
 
 /// Downloads and verifies the installer, returning its path. Nothing touches
-/// the disk until the signature has been checked.
+/// the disk until it has been checked.
 pub fn download(release: &Release) -> Result<PathBuf, UpdateError> {
-    let key = PUBLIC_KEY.ok_or(UpdateError::Untrusted)?;
     let mut response = download_agent().get(&release.url).call().map_err(|_| UpdateError::Unavailable)?;
     if response.status().as_u16() != 200 {
         return Err(UpdateError::Unavailable);
@@ -102,7 +123,7 @@ pub fn download(release: &Release) -> Result<PathBuf, UpdateError> {
         .reader()
         .read_to_end(&mut installer)
         .map_err(|_| UpdateError::Unavailable)?;
-    verify(release, &installer, key)?;
+    verify(release, &installer, public_key())?;
 
     let mut suffix = [0u8; 8];
     getrandom::fill(&mut suffix).map_err(|_| UpdateError::Disk)?;
@@ -120,36 +141,64 @@ mod tests {
 
     // Throwaway key generated for these fixtures; it signs nothing real.
     const KEY: &str = include_str!("../fixtures/update/test.pub.txt");
-    const INSTALLER: &[u8] = include_bytes!("../fixtures/update/installer.bin");
+    const FILE: &[u8] = include_bytes!("../fixtures/update/installer.bin");
     const SIGNATURE: &str = include_str!("../fixtures/update/installer.bin.minisig");
 
     fn release(version: &str) -> Release {
         Release {
             version: Version::parse(version).unwrap(),
             notes: String::new(),
-            url: format!("{DOWNLOAD_PREFIX}v{version}/setup.exe"),
-            signature: SIGNATURE.into(),
+            url: format!("{DOWNLOAD_PREFIX}v{version}/{INSTALLER}"),
+            sha256: Sha256::digest(FILE).iter().map(|byte| format!("{byte:02x}")).collect(),
+            signature: Some(SIGNATURE.into()),
         }
     }
 
     #[test]
     fn verifies_signature_and_version_binding() {
-        let key = KEY.trim();
-        assert_eq!(verify(&release("9.9.9"), INSTALLER, key), Ok(()));
-        assert_eq!(verify(&release("9.9.10"), INSTALLER, key), Err(UpdateError::Untrusted));
+        let key = Some(KEY.trim());
+        assert_eq!(verify(&release("9.9.9"), FILE, key), Ok(()));
+        assert_eq!(verify(&release("9.9.10"), FILE, key), Err(UpdateError::Untrusted));
         assert_eq!(verify(&release("9.9.9"), b"tampered", key), Err(UpdateError::Untrusted));
-        let other = "RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3";
-        assert_eq!(verify(&release("9.9.9"), INSTALLER, other), Err(UpdateError::Untrusted));
+        let other = Some("RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3");
+        assert_eq!(verify(&release("9.9.9"), FILE, other), Err(UpdateError::Untrusted));
+        let unsigned = Release { signature: None, ..release("9.9.9") };
+        assert_eq!(verify(&unsigned, FILE, key), Err(UpdateError::Untrusted));
+        assert_eq!(verify(&unsigned, FILE, None), Ok(()));
+        assert_eq!(verify(&unsigned, b"tampered", None), Err(UpdateError::Untrusted));
+    }
+
+    /// Serves `body` once, the way a release download arrives.
+    fn serve(body: &'static [u8]) -> String {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/setup.exe", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let _ = stream.read(&mut [0; 4096]).unwrap();
+            let head = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+            stream.write_all(head.as_bytes()).and_then(|()| stream.write_all(body)).unwrap();
+        });
+        url
+    }
+
+    #[test]
+    fn downloads_the_published_installer_and_nothing_else() {
+        let path = download(&Release { url: serve(FILE), ..release("9.9.9") }).unwrap();
+        assert_eq!(fs::read(&path).unwrap(), FILE);
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+        let swapped = Release { url: serve(b"something else"), ..release("9.9.9") };
+        assert_eq!(download(&swapped), Err(UpdateError::Untrusted));
     }
 
     #[test]
     fn offers_only_newer_releases_from_this_repository() {
-        let manifest = |version: &str, url: &str| format!(r#"{{"version":"{version}","url":"{url}","signature":"s"}}"#);
-        let good = format!("{DOWNLOAD_PREFIX}v2/s.exe");
+        let manifest = |version: &str, url: &str| format!(r#"{{"version":"{version}","url":"{url}","sha256":"0"}}"#);
+        let good = format!("{DOWNLOAD_PREFIX}v0.2.0/{INSTALLER}");
         assert!(newer(&manifest("0.2.0", &good), "0.1.0").unwrap().is_some());
         assert!(newer(&manifest("0.1.0", &good), "0.1.0").unwrap().is_none());
         assert!(newer(&manifest("0.0.9", &good), "0.1.0").unwrap().is_none());
         assert_eq!(newer(&manifest("0.2.0", "https://evil.test/s.exe"), "0.1.0").unwrap_err(), UpdateError::Untrusted);
+        assert_eq!(newer(&manifest("0.3.0", &good), "0.1.0").unwrap_err(), UpdateError::Untrusted);
         assert_eq!(newer("<html>", "0.1.0").unwrap_err(), UpdateError::Unavailable);
     }
 }

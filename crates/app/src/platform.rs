@@ -20,6 +20,12 @@ pub const TRAY_FLAG: &str = "--tray";
 pub const RECAP_FLAG: &str = "--recap";
 /// Launch flag for the recap window with sample matches.
 pub const EXAMPLE_FLAG: &str = "--recap-example";
+/// Launch flag for the update window, followed by the version and what's new.
+pub const UPDATE_FLAG: &str = "--update";
+/// Tells the running copy to install the version it found.
+pub const INSTALL: &str = "install";
+/// Tells the running copy that the new version can wait.
+pub const LATER: &str = "later";
 /// Tells the running copy to open on the match list.
 pub const MATCHES: &str = "matches";
 const MAX_MESSAGE: u64 = 1025;
@@ -40,14 +46,17 @@ pub enum Launch {
     HandedOver,
 }
 
-/// Asks the running copy to come forward on the match list, starting the app
-/// if it has been closed since.
-pub fn open_matches() {
+/// Passes on what was chosen in a small window, starting the app if it has been
+/// closed since and there is something to do.
+pub fn tell(message: &str) {
     allow_foreground();
     let sent = channel_name()
         .and_then(|name| Stream::connect(name).ok())
-        .is_some_and(|mut stream| writeln!(stream, "{MATCHES}").and_then(|()| stream.flush()).is_ok());
-    if !sent && let Ok(exe) = std::env::current_exe() {
+        .is_some_and(|mut stream| writeln!(stream, "{message}").and_then(|()| stream.flush()).is_ok());
+    if !sent
+        && message != LATER
+        && let Ok(exe) = std::env::current_exe()
+    {
         let _ = std::process::Command::new(exe).spawn();
     }
 }
@@ -63,6 +72,13 @@ pub fn show_recap(recap: Option<&Recap>) {
     };
     // Nothing depends on it: without the window, the matches are in the app.
     let _ = command.spawn();
+}
+
+/// Offers a new version in a window of its own, for the same reason.
+pub fn show_update(version: &str, notes: &str) {
+    let Ok(exe) = std::env::current_exe() else { return };
+    // Nothing depends on it: Companion offers the version too, once opened.
+    let _ = std::process::Command::new(exe).args([UPDATE_FLAG, version, notes]).spawn();
 }
 
 /// Hands `link` to a running copy, or claims the role of first copy.
@@ -83,6 +99,8 @@ fn read_message(stream: impl Read) -> Option<Event> {
     match line.trim_end() {
         "show" => Some(Event::Activate(None)),
         MATCHES => Some(Event::OpenMatches),
+        INSTALL => Some(Event::InstallUpdate),
+        LATER => Some(Event::UpdateLater),
         link if is_app_link(link) => Some(Event::Activate(Some(link.to_owned()))),
         _ => None,
     }
@@ -210,7 +228,7 @@ mod imp {
         }
     }
 
-    /// Starts the verified installer, which waits for this app to close.
+    /// Starts the checked installer, which waits for this app to close.
     pub fn run_installer(installer: &Path) -> bool {
         std::process::Command::new(installer).args(["/SILENT", "/NORESTART"]).spawn().is_ok()
     }
@@ -303,6 +321,8 @@ mod tests {
         assert!(matches!(read_message(&b"show\n"[..]), Some(Event::Activate(None))));
         assert!(matches!(read_message(&b"aventas://auth?code=1\n"[..]), Some(Event::Activate(Some(_)))));
         assert!(matches!(read_message(&b"matches\n"[..]), Some(Event::OpenMatches)));
+        assert!(matches!(read_message(&b"install\n"[..]), Some(Event::InstallUpdate)));
+        assert!(matches!(read_message(&b"later\n"[..]), Some(Event::UpdateLater)));
         assert!(read_message(&b"https://example.test\n"[..]).is_none());
         assert!(read_message(&b"\xff\xfe"[..]).is_none());
         assert!(read_message(&vec![b'a'; 1 << 20][..]).is_none());

@@ -3,23 +3,24 @@ use aventas_core::rank;
 use eframe::egui::{Align, Align2, CornerRadius, Layout, Rect, Role, Sense, Ui, Vec2, WidgetInfo, pos2, vec2};
 
 use super::review::match_review;
-use super::{MATCH_COLUMNS, match_row};
+use super::{MATCH_COLUMNS, lobby, match_row};
 use crate::art;
 use crate::format;
 use crate::share::Subject;
-use crate::state::{Action, Data, Page};
+use crate::state::{Action, Data, MatchTab, Page, View};
 use crate::table;
 use crate::theme::{self, BG, LINE, LOSS, MUTED, SOFT, TEXT, WIN};
 use crate::widgets::{
-    Figure, Scene, arrive, backdrop, display, figures, muted, quiet, remote, result_color, rr, secondary, section, text,
+    Figure, Scene, arrive, backdrop, display, figures, muted, quiet, remote, result_color, rr, secondary, section,
+    segmented, text,
 };
 
 /// How far down the picture behind the result reaches.
 const SCENE: f32 = 460.0;
 
 /// Everything known about one match, on a page of its own.
-pub fn match_detail(ui: &mut Ui, data: &Data, page: &Page, now: i64, actions: &mut Vec<Action>) {
-    let Page::Match(id) = page else { return };
+pub fn match_detail(ui: &mut Ui, data: &Data, view: &View, now: i64, actions: &mut Vec<Action>) {
+    let Page::Match(id) = &view.page else { return };
     let listed = data.matches.data.as_ref().map(|list| list.items.as_slice()).unwrap_or_default();
     // The list already knows enough to open with while the rest loads.
     let known = data.detail.data.as_ref().map(|detail| &detail.game).or_else(|| listed.iter().find(|m| m.id == *id));
@@ -61,36 +62,70 @@ pub fn match_detail(ui: &mut Ui, data: &Data, page: &Page, now: i64, actions: &m
                 Figure::new("Headshots", format::percent(game.headshot_percent)),
             ],
         );
+        ui.add_space(24.0);
+        let lobby = detail.lobby.as_ref().filter(|lobby| lobby.sound());
+        let Some(lobby) = lobby else {
+            rounds(ui, &game);
+            overview(ui, data, &game, detail, actions);
+            same_map(ui, listed, &game, now, actions);
+            section(ui, "Rounds and scoreboard");
+            muted(ui, "Round-by-round results and the full lobby need Riot match data, which isn't connected yet.");
+            return;
+        };
+        if let Some(tab) = segmented(ui, view.match_tab, &TABS) {
+            actions.push(Action::ShowMatchTab(tab));
+        }
         ui.add_space(12.0);
-        rounds(ui, &game);
+        match view.match_tab {
+            MatchTab::Overview => {
+                lobby::timeline(ui, lobby, None, actions);
+                overview(ui, data, &game, detail, actions);
+                same_map(ui, listed, &game, now, actions);
+            }
+            MatchTab::Scoreboard => lobby::scoreboard(ui, lobby, &game),
+            MatchTab::Rounds => {
+                // The round may come from a longer match.
+                let round = view.round.min(lobby.rounds.len() - 1);
+                lobby::timeline(ui, lobby, Some(round), actions);
+                lobby::round(ui, lobby, round);
+            }
+            MatchTab::YourStats => lobby::your_stats(ui, lobby),
+        }
+    });
+}
 
-        let gap = 48.0;
-        let main = ((ui.available_width() - gap) * 0.56).floor();
-        let side = ui.available_width() - gap - main;
-        ui.horizontal_top(|ui| {
-            ui.spacing_mut().item_spacing.x = 0.0;
-            let column = Layout::top_down(Align::Min);
-            ui.allocate_ui_with_layout(vec2(main, 0.0), column, |ui| {
-                ui.set_width(main);
-                ui.spacing_mut().item_spacing.x = 8.0;
-                match_review(ui, data, &game, actions);
-            });
-            ui.add_space(gap);
-            ui.allocate_ui_with_layout(vec2(side, 0.0), column, |ui| {
-                ui.set_width(side);
-                ui.spacing_mut().item_spacing.x = 8.0;
-                let averages = data.dashboard.data.as_ref().map(|d| &d.statistics).filter(|s| s.games > 0);
-                if let Some(averages) = averages {
-                    comparison(ui, &game, averages);
-                }
-                if game.competitive() {
-                    rank_change(ui, &game, detail);
-                }
-            });
+const TABS: [(MatchTab, &str); 4] = [
+    (MatchTab::Overview, "Overview"),
+    (MatchTab::Scoreboard, "Scoreboard"),
+    (MatchTab::Rounds, "Rounds"),
+    (MatchTab::YourStats, "Your stats"),
+];
+
+/// The review beside how the match compares with the member's own average.
+fn overview(ui: &mut Ui, data: &Data, game: &Match, detail: &MatchDetail, actions: &mut Vec<Action>) {
+    let gap = 48.0;
+    let main = ((ui.available_width() - gap) * 0.56).floor();
+    let side = ui.available_width() - gap - main;
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        let column = Layout::top_down(Align::Min);
+        ui.allocate_ui_with_layout(vec2(main, 0.0), column, |ui| {
+            ui.set_width(main);
+            ui.spacing_mut().item_spacing.x = 8.0;
+            match_review(ui, data, game, actions);
         });
-        same_map(ui, listed, &game, now, actions);
-        section(ui, "Rounds and scoreboard");
-        muted(ui, "Round-by-round results and the full lobby need Riot match data, which isn't connected yet.");
+        ui.add_space(gap);
+        ui.allocate_ui_with_layout(vec2(side, 0.0), column, |ui| {
+            ui.set_width(side);
+            ui.spacing_mut().item_spacing.x = 8.0;
+            let averages = data.dashboard.data.as_ref().map(|d| &d.statistics).filter(|s| s.games > 0);
+            if let Some(averages) = averages {
+                comparison(ui, game, averages);
+            }
+            if game.competitive() {
+                rank_change(ui, game, detail);
+            }
+        });
     });
 }
 

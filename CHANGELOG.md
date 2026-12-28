@@ -2,11 +2,25 @@
 
 Players see the list for a new version before they update, so write it for them.
 
+## 0.2.3
+
+- When a new version is out, a small window offers to install it, even while Companion is in the tray. Choose Install now and Companion updates and opens again by itself.
+
+## 0.2.2
+
+- Open a match to see its scoreboard, every round kill by kill, and your own stats: duels, weapons, clutches, attack and defence.
+
+## 0.2.1
+
+- Your Discord status also works when another program is using Discord's first connection.
+- Settings says whether your Discord status is showing, and what to do if it isn't.
+
 ## 0.2.0
 
 - A match now opens on a full page with all its stats.
 - Move to the newer or older match, or see your other matches on the same map.
 - Companion tells you when a new version is out and updates itself when you say so.
+- Your Discord status can show that you're playing VALORANT. Turn it off in Settings.
 
 ## 0.1.0
 

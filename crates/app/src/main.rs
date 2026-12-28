@@ -1,8 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use aventas_companion::app::App;
-use aventas_companion::platform::{EXAMPLE_FLAG, Launch, RECAP_FLAG, TRAY_FLAG, claim};
-use aventas_companion::recap;
+use aventas_companion::platform::{EXAMPLE_FLAG, Launch, RECAP_FLAG, TRAY_FLAG, UPDATE_FLAG, claim};
+use aventas_companion::{recap, update_window};
 use aventas_core::auth::is_app_link;
 use aventas_core::recap::Recap;
 use eframe::egui::{IconData, ViewportBuilder};
@@ -20,6 +20,11 @@ fn main() -> eframe::Result {
         Some(RECAP_FLAG) => {
             let recap = arguments.get(1).and_then(|json| serde_json::from_str(json).ok());
             return recap.map_or(Ok(()), recap::open);
+        }
+        Some(UPDATE_FLAG) => {
+            let mut rest = arguments.into_iter().skip(1);
+            let Some(version) = rest.next() else { return Ok(()) };
+            return update_window::open(version, rest.next().unwrap_or_default());
         }
         _ => {}
     }

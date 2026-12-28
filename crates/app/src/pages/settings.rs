@@ -8,17 +8,23 @@ use crate::state::{Action, Data};
 use crate::theme::{self, MUTED, NOTICE, TEXT};
 use crate::widgets::{Scene, header, muted, primary, quiet, secondary, section, switch, text};
 
+/// What the page has to say about how things are going.
+pub struct Notes<'a> {
+    pub discord: Option<&'a str>,
+    pub problem: Option<&'a str>,
+}
+
 pub fn settings(
     ui: &mut Ui,
     data: &Data,
     sample_exit: Option<(&str, Action)>,
     settings: &mut Settings,
     update: &Update,
-    notice: Option<&str>,
+    notes: Notes<'_>,
     actions: &mut Vec<Action>,
 ) {
     header(ui, "Settings", Scene::default());
-    if let Some(notice) = notice {
+    if let Some(notice) = notes.problem {
         ui.label(text(notice, theme::body(14.0), NOTICE));
     }
 
@@ -71,6 +77,12 @@ pub fn settings(
     changed |= play(ui, settings);
     changed |= weekly(ui, settings);
     changed |= discord(ui, settings);
+    if let Some(status) = notes.discord {
+        muted(ui, status);
+        ui.add_space(8.0);
+        // The connection changes on its own while this is being read.
+        ui.ctx().request_repaint_after(std::time::Duration::from_secs(1));
+    }
     if quiet(ui, "Show an example recap").clicked() {
         actions.push(Action::ShowExampleRecap);
     }
@@ -85,13 +97,13 @@ pub fn settings(
             ui,
             &mut settings.check_updates,
             "Tell me about new versions",
-            "Companion looks when it opens and every three hours. It only updates when you say so.",
+            "Companion looks when it opens and every hour. It only updates when you say so.",
         ) {
             actions.push(Action::SettingsChanged);
         }
         ui.horizontal(|ui| match update {
             Update::Available(release) | Update::Failed(Some(release), _) => {
-                if primary(ui, &format!("Install {}", release.version)).clicked() {
+                if primary(ui, &format!("Install {} now", release.version)).clicked() {
                     actions.push(Action::InstallUpdate);
                 }
             }
@@ -155,7 +167,7 @@ pub(super) fn weekly(ui: &mut Ui, settings: &mut Settings) -> bool {
     )
 }
 
-/// Only in builds that know which Discord app to show.
+/// Discord only offers this on Windows.
 pub(super) fn discord(ui: &mut Ui, settings: &mut Settings) -> bool {
     aventas_core::discord::available()
         && ui
@@ -164,7 +176,7 @@ pub(super) fn discord(ui: &mut Ui, settings: &mut Settings) -> bool {
                     ui,
                     &mut settings.discord,
                     "Show on Discord while you play",
-                    "Your Discord status says you're playing VALORANT, tracked by Aventas. It never includes your rank or stats.",
+                    "Your Discord status says you're playing VALORANT with Aventas Companion. It never includes your rank or stats.",
                 )
             })
             .inner
