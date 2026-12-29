@@ -121,7 +121,7 @@ pub fn player(ui: &mut Ui, data: &Data, actions: &mut Vec<Action>) {
             statistics,
             changes: false,
         };
-        hero(ui, &opening, |ui| {
+        let controls = |ui: &mut Ui| {
             if secondary(ui, "Compare with me").clicked() {
                 actions.push(Action::Go(Page::Compare(who.handle.clone())));
             }
@@ -129,7 +129,8 @@ pub fn player(ui: &mut Ui, data: &Data, actions: &mut Vec<Action>) {
             form_strip(ui, &profile.recent_form);
             ui.add_space(8.0);
             back(ui, actions);
-        });
+        };
+        hero(ui, &opening, controls, None::<fn(&mut Ui, Rect)>);
         muted(
             ui,
             format!(

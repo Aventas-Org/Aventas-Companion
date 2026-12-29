@@ -12,6 +12,7 @@ use eframe::egui::{
 
 use crate::art;
 use crate::format;
+use crate::stage;
 use crate::state::{Action, Remote};
 use crate::theme::{self, BG, EDGE, LINE, LOSS, MUTED, NOTICE, PANEL, SOFT, TEXT, WIN};
 
@@ -23,18 +24,33 @@ pub fn muted(ui: &mut Ui, value: impl Into<String>) -> Response {
     ui.label(text(value, theme::body(14.0), MUTED))
 }
 
-/// Large type set tight, as on the website.
+/// Poster type is wide, so it is set a little smaller than what it replaces.
+const POSTER: f32 = 0.82;
+
+/// Names and headlines, set tight.
 pub fn display(value: impl Into<String>, size: f32) -> RichText {
-    text(value, theme::semibold(size), TEXT).extra_letter_spacing(size * -0.04)
+    text(value, theme::poster(size * POSTER), TEXT).extra_letter_spacing(size * -0.025)
 }
 
-/// The same for painted text.
-pub fn paint_display(ui: &Ui, at: Pos2, align: Align2, value: &str, size: f32, color: Color32) -> Rect {
-    let format = TextFormat { extra_letter_spacing: size * -0.04, ..TextFormat::simple(theme::semibold(size), color) };
-    let galley = ui.painter().layout_job(LayoutJob::single_section(value.to_owned(), format));
+/// The same for painted text, shrunk until it is no wider than `room`.
+pub fn paint_fitted(ui: &Ui, at: Pos2, align: Align2, value: &str, size: f32, room: f32, color: Color32) -> Rect {
+    let format = |size: f32| TextFormat {
+        extra_letter_spacing: size * -0.025,
+        ..TextFormat::simple(theme::poster(size * POSTER), color)
+    };
+    let lay = |size| ui.painter().layout_job(LayoutJob::single_section(value.to_owned(), format(size)));
+    let mut galley = lay(size);
+    if galley.size().x > room {
+        galley = lay(size * room / galley.size().x);
+    }
     let rect = align.anchor_size(at, galley.size());
     ui.painter().galley(rect.min, galley, color);
     rect
+}
+
+/// The same as wide as it comes.
+pub fn paint_display(ui: &Ui, at: Pos2, align: Align2, value: &str, size: f32, color: Color32) -> Rect {
+    paint_fitted(ui, at, align, value, size, f32::INFINITY, color)
 }
 
 pub fn title(ui: &mut Ui, value: impl Into<String>) {
@@ -162,16 +178,21 @@ pub const PAGE_TOP: f32 = 68.0;
 
 /// Paints `scene` from the top of the window, under everything that follows.
 /// Call it before anything else on the page.
-pub fn backdrop(ui: &Ui, scene: Scene, height: f32) {
+pub fn backdrop(ui: &mut Ui, scene: Scene, height: f32) {
     if scene.map.is_none() && scene.agent.is_none() {
         return;
     }
     let window = ui.clip_rect();
     let top = ui.cursor().top() - PAGE_TOP;
     let area = Rect::from_min_size(pos2(window.left(), top), vec2(window.width(), height));
+    let sway = stage::sway(ui);
+    let light = scene.agent.map(|agent| art::agent_light(ui, agent));
     if let Some(map) = scene.map {
-        art::map_splash(ui, area, map, CornerRadius::ZERO);
-        ui.painter().rect_filled(area, 0, BG.gamma_multiply(0.36));
+        // The map is furthest away, so it moves least.
+        let mut wall = ui.new_child(UiBuilder::new().max_rect(area));
+        wall.set_clip_rect(area.intersect(window));
+        art::map_splash(&wall, area.expand(14.0).translate(sway * -6.0), map, CornerRadius::ZERO);
+        ui.painter().rect_filled(area, 0, BG.gamma_multiply(if light.is_some() { 0.58 } else { 0.36 }));
     }
     if let Some(agent) = scene.agent {
         // Tall heroes show the agent to the hip; short headers, head and shoulders.
@@ -182,6 +203,12 @@ pub fn backdrop(ui: &Ui, scene: Scene, height: f32) {
         let figure = Rect::from_min_max(pos2(right - width, top + height * 0.07), pos2(right, area.bottom()));
         // Room for capes and rifles, which reach past the agent's own middle.
         let figure = figure.expand2(vec2(width * 0.3, 0.0));
+        if let Some(light) = light {
+            let source = pos2(figure.center().x, top + height * 0.42) + sway * -10.0;
+            stage::glow(ui, source, vec2(width * 0.92, height * 0.66), light, 0.42);
+            stage::motes(ui, area.with_min_x(right - width * 1.2), light);
+        }
+        let figure = figure.translate(vec2(sway.x * 9.0, sway.y.max(0.0) * 5.0));
         art::agent_portrait(ui, figure, agent, if height > 400.0 { 1.5 } else { 2.1 }, CornerRadius::ZERO);
     }
     let words = area.with_max_x(area.left() + area.width() * 0.62);
@@ -227,7 +254,7 @@ pub fn figures(ui: &mut Ui, items: &[Figure]) {
         }
         painter.text(pos2(x, rect.top() + 14.0), Align2::LEFT_TOP, item.label, theme::body(13.0), SOFT);
         let value =
-            painter.text(pos2(x, rect.bottom() - 11.0), Align2::LEFT_BOTTOM, &item.value, theme::number(24.0), TEXT);
+            painter.text(pos2(x, rect.bottom() - 11.0), Align2::LEFT_BOTTOM, &item.value, theme::poster(20.0), TEXT);
         if let Some((change, better)) = &item.change {
             let color = if *better { WIN } else { LOSS };
             painter.text(
@@ -266,7 +293,9 @@ pub fn arrive(ui: &Ui, id: impl std::hash::Hash + std::fmt::Debug, seconds: f32)
     1.0 - (1.0 - t).powi(3)
 }
 
-pub const HERO: f32 = 424.0;
+const HERO: f32 = 424.0;
+/// More of it where there is an invitation under the rank.
+const INVITED: f32 = 44.0;
 
 pub struct Hero<'a> {
     pub name: &'a str,
@@ -284,10 +313,11 @@ pub struct Hero<'a> {
 }
 
 /// Opens a player's page: who they are and where they stand, over the full
-/// width of the window. `controls` go under the name.
-pub fn hero(ui: &mut Ui, hero: &Hero, controls: impl FnOnce(&mut Ui)) {
-    backdrop(ui, hero.scene, 620.0);
-    let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), HERO), Sense::hover());
+/// width of the window. `controls` go under the name, `invite` under the rank.
+pub fn hero(ui: &mut Ui, hero: &Hero, controls: impl FnOnce(&mut Ui), invite: Option<impl FnOnce(&mut Ui, Rect)>) {
+    let more = if invite.is_some() { INVITED } else { 0.0 };
+    backdrop(ui, hero.scene, 620.0 + more);
+    let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), HERO + more), Sense::hover());
     let who = &mut ui.new_child(UiBuilder::new().max_rect(area));
     who.spacing_mut().item_spacing.y = 8.0;
     who.horizontal(|ui| {
@@ -301,7 +331,10 @@ pub fn hero(ui: &mut Ui, hero: &Hero, controls: impl FnOnce(&mut Ui)) {
     });
     who.horizontal(controls);
     standing(ui, area.with_min_y(area.top() + 116.0), hero);
-    averages(ui, area.with_min_y(area.top() + 340.0), hero);
+    averages(ui, area.with_min_y(area.top() + 340.0 + more), hero);
+    if let Some(invite) = invite {
+        invite(ui, area.with_min_y(area.top() + 320.0));
+    }
 }
 
 /// "Pro", then the title and badge the member picked.
@@ -331,12 +364,14 @@ fn standing(ui: &Ui, area: Rect, hero: &Hero) {
     painter.text(name.right_bottom() + vec2(14.0, -3.0), Align2::LEFT_BOTTOM, &peak, theme::body(14.0), SOFT);
     // Figures sit on the emblem's own base line.
     let base = area.top() + EMBLEM + 20.0;
-    let points = hero.rank.rr.to_string();
+    // Counts up with the bar below it.
+    let along = arrive(ui, "rank", 0.9);
+    let points = ((hero.rank.rr as f32 * along).round() as i32).to_string();
     let points = paint_display(ui, pos2(left - 6.0, base), Align2::LEFT_BOTTOM, &points, 116.0, TEXT);
     paint_display(ui, pos2(points.right() + 2.0, base - 21.0), Align2::LEFT_BOTTOM, "RR", 26.0, TEXT);
 
     let bar = Rect::from_min_size(pos2(area.left(), area.top() + 152.0), vec2(440.0, 6.0));
-    let filled = bar.width() * (hero.rank.rr as f32 / 100.0).clamp(0.0, 1.0) * arrive(ui, "rank", 0.6);
+    let filled = bar.width() * (hero.rank.rr as f32 / 100.0).clamp(0.0, 1.0) * along;
     painter.rect_filled(bar, CornerRadius::same(3), Color32::from_white_alpha(40));
     let fill = if hero.pro.is_some() { theme::accent(ui.ctx()) } else { TEXT };
     painter.rect_filled(bar.with_max_x(bar.left() + filled), CornerRadius::same(3), fill);
@@ -434,8 +469,20 @@ fn match_tile(ui: &mut Ui, size: Vec2, game: &Match, now: i64) -> bool {
     }
     let hot = response.hovered() || response.has_focus();
     art::map_splash(ui, rect, &game.map, theme::CARD);
-    let painter = ui.painter();
-    painter.rect_filled(rect, theme::CARD, BG.gamma_multiply(if hot { 0.2 } else { 0.4 }));
+    let painter = &ui.painter().clone();
+    let near = ui.ctx().animate_bool_responsive(response.id.with("near"), hot);
+    painter.rect_filled(rect, theme::CARD, BG.gamma_multiply(0.5 - 0.15 * near));
+    let light = art::agent_light(ui, &game.agent);
+    let mut lit = ui.new_child(UiBuilder::new().max_rect(rect));
+    lit.set_clip_rect(rect.shrink(1.0).intersect(ui.clip_rect()));
+    let middle = rect.center().x + 14.0;
+    stage::glow(&lit, pos2(middle, rect.top() + 78.0), Vec2::splat(120.0), light, 0.3 + 0.25 * near);
+    // The agent steps up to whoever is pointing at it.
+    let height = 330.0 + 26.0 * near;
+    let frame = rect.with_min_y(rect.top() + 2.0);
+    if !art::agent_figure(&lit, frame, &game.agent, middle, rect.top() + 14.0 - 6.0 * near, height, 1.0) {
+        art::agent_icon(ui, Rect::from_min_size(rect.min + vec2(14.0, 14.0), Vec2::splat(38.0)), &game.agent);
+    }
     // The bottom corners are drawn solid, so the fade can be square above them.
     let foot = rect.with_min_y(rect.bottom() - 14.0);
     let ground = BG.gamma_multiply(0.94);
@@ -453,8 +500,6 @@ fn match_tile(ui: &mut Ui, size: Vec2, game: &Match, now: i64) -> bool {
         result_color(game.result),
     );
 
-    let face = Rect::from_min_size(rect.min + vec2(14.0, 14.0), Vec2::splat(38.0));
-    art::agent_icon(ui, face, &game.agent);
     let (left, right) = (rect.left() + 14.0, rect.right() - 14.0);
     let y = rect.bottom() - 18.0;
     let kda = format!("{}/{}/{}", game.kills, game.deaths, game.assists);
@@ -466,7 +511,7 @@ fn match_tile(ui: &mut Ui, size: Vec2, game: &Match, now: i64) -> bool {
     };
     let score = paint_display(ui, pos2(left, y - 19.0), Align2::LEFT_BOTTOM, &format::score(game), 28.0, score);
     let when = format!("{}, {}", game.map, format::recent(game.played_at, now));
-    painter.text(pos2(left, score.top() + 1.0), Align2::LEFT_BOTTOM, when, theme::body(13.0), SOFT);
+    painter.text(pos2(left, score.top() - 2.0), Align2::LEFT_BOTTOM, when, theme::body(13.0), SOFT);
     if hot {
         painter.rect_stroke(rect, theme::CARD, Stroke::new(1.0, EDGE), StrokeKind::Inside);
     }

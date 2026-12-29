@@ -30,7 +30,7 @@ pub fn live(ui: &mut Ui, data: &Data, play: Play, now: i64, actions: &mut Vec<Ac
         let (dot, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
         ui.painter().circle_filled(dot.center(), 6.0, if play.running { WIN } else { EDGE });
         let words = if play.running { "VALORANT is open" } else { "VALORANT isn't open" };
-        ui.label(text(words, theme::semibold(24.0), TEXT));
+        ui.label(text(words, theme::poster(21.0), TEXT));
     });
     remote(ui, &data.matches, actions, |ui, list, actions| {
         let Some(since) = play.since else {

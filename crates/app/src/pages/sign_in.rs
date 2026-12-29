@@ -1,6 +1,7 @@
 use eframe::egui::{Align, Color32, CornerRadius, Layout, Rect, Ui, pos2, vec2};
 
 use crate::art;
+use crate::stage::{glow, motes, sway};
 use crate::state::Action;
 use crate::theme::{self, NOTICE, SOFT, TEXT};
 use crate::widgets::{display, primary, quiet, secondary, text};
@@ -28,15 +29,20 @@ pub fn sign_in(
     art::wash(ui, words, theme::BG.gamma_multiply(0.95), Color32::TRANSPARENT);
     let stage_area = Rect::from_min_max(pos2(room.left() + room.width() * 0.55, room.top()), room.max);
     let figure = Rect::from_min_max(stage_area.min + vec2(0.0, room.height() * 0.07), stage_area.max);
+    let light = art::agent_light(ui, "Jett");
+    let behind = pos2(figure.center().x, room.top() + room.height() * 0.42) + sway(ui) * -10.0;
+    glow(ui, behind, vec2(room.width() * 0.42, room.height() * 0.62), light, 0.6);
+    motes(ui, stage_area, light);
     art::agent_portrait(ui, figure, "Jett", 1.45, CornerRadius::ZERO);
     ui.add_space((ui.available_height() * 0.24).max(24.0));
     ui.horizontal(|ui| {
         ui.add_space((ui.available_width() * 0.08).min(140.0));
-        ui.allocate_ui_with_layout(vec2(460.0, 420.0), Layout::top_down(Align::Min), |ui| {
+        ui.allocate_ui_with_layout(vec2(560.0, 460.0), Layout::top_down(Align::Min), |ui| {
             ui.add(eframe::egui::Image::new(logo).fit_to_exact_size(vec2(66.0, 44.0)));
             ui.add_space(20.0);
-            ui.label(display("Know how you're really playing", 48.0));
-            ui.add_space(4.0);
+            ui.label(display("Know how you're really playing", 72.0));
+            ui.add_space(6.0);
+            ui.set_max_width(460.0);
             ui.label(text(
                 "Your VALORANT matches, agents, maps and rank in one window that stays out of the way while you play.",
                 theme::body(16.0),

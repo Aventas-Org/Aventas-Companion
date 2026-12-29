@@ -22,11 +22,13 @@ use eframe::egui_wgpu::RenderState;
 
 use crate::art::Art;
 use crate::chrome;
+use crate::foil;
 use crate::format::{now_ms, week_start};
 use crate::pages::{self, Note, Picture, Sharing, SignIn};
 use crate::platform::{self, Tray};
-use crate::share::{self, Card, Studio};
-use crate::state::{Action, Data, MatchTab, Page, Play, Replay, View};
+use crate::share::{self, Card, Face, Studio};
+use crate::stage;
+use crate::state::{Action, Data, MatchTab, Page, Play, Replay, Telling, View};
 use crate::tasks::{Event, Poster, Tasks};
 use crate::theme::{self, TEXT};
 use crate::widgets::{PAGE_TOP, arrive, quiet, text};
@@ -234,6 +236,11 @@ impl App {
         self.act(Action::Go(page));
     }
 
+    /// Moves the player's story to a moment of it.
+    pub fn tell(&mut self, telling: Telling) {
+        self.act(Action::Tell(telling));
+    }
+
     /// Lets pictures be drawn on `graphics`, with game art kept in `art`.
     pub fn draw_with(&mut self, graphics: RenderState, art: Option<PathBuf>) {
         self.graphics = Some((graphics, art));
@@ -299,12 +306,7 @@ impl App {
             subject,
             now: now_ms(),
         };
-        if self.studio.is_none()
-            && let Some((graphics, art)) = &self.graphics
-        {
-            self.studio = Some(Arc::new(Studio::new(graphics, art.clone())));
-        }
-        let picture = if let Some(studio) = self.studio.clone() {
+        let picture = if let Some(studio) = self.studio() {
             let card = card.clone();
             self.tasks.run(move || {
                 let picture = studio.picture(&card);
@@ -393,7 +395,7 @@ impl App {
         let release = self.release.as_ref()?;
         let waiting = matches!(self.update, Update::Available(_) | Update::Downloading | Update::Failed(Some(_), _));
         let later = self.update_later.as_ref() == Some(&release.version.to_string());
-        let busy = self.sharing.is_some() || self.game_running || self.view.page == Page::Welcome;
+        let busy = self.sharing.is_some() || self.game_running || matches!(self.view.page, Page::Welcome | Page::Story);
         (waiting && !later && !busy).then_some(release)
     }
 
@@ -471,13 +473,64 @@ impl App {
                     need!(dashboard, |api: Api| Event::Dashboard(api.dashboard()));
                 }
             }
+            Page::Story => {
+                need!(matches, |api: Api| Event::Matches(api.matches(0, MATCH_PAGE)));
+                need!(progress, |api: Api| Event::Progress(period, api.progress(period)));
+                need!(dashboard, |api: Api| Event::Dashboard(api.dashboard()));
+            }
+            Page::Card => need!(dashboard, |api: Api| Event::Dashboard(api.dashboard())),
             Page::Players | Page::Settings => {}
+        }
+        if matches!(self.view.page, Page::Overview | Page::Card | Page::Story) {
+            self.make_card();
+        }
+    }
+
+    fn studio(&mut self) -> Option<Arc<Studio>> {
+        if self.studio.is_none()
+            && let Some((graphics, art)) = &self.graphics
+        {
+            self.studio = Some(Arc::new(Studio::new(graphics, art.clone())));
+        }
+        self.studio.clone()
+    }
+
+    /// Draws both sides of the player's card, again whenever their stats change.
+    fn make_card(&mut self) {
+        let Some(face) = self.data.dashboard.data.as_ref().and_then(Face::of) else { return };
+        let look = self.data.pro_look();
+        let front = Card {
+            player: face.name.clone(),
+            title: look.and_then(|look| look.title.clone()),
+            accent: look.and_then(|look| theme::accent_named(look.accent.as_deref()?)).unwrap_or(TEXT),
+            subject: share::Subject::Player(Box::new(face.clone())),
+            now: 0,
+        };
+        if self.data.card.wanted.as_ref() == Some(&front) {
+            return;
+        }
+        // Without graphics it is tried again the next time a page wants it.
+        let studio = self.studio();
+        self.data.card.failed = studio.is_none();
+        let Some(studio) = studio else { return };
+        self.data.card.wanted = Some(front.clone());
+        let subject = share::Subject::Player(Box::new(Face { back: true, ..face }));
+        for card in [front.clone(), Card { subject, ..front }] {
+            let studio = studio.clone();
+            self.tasks.run(move || {
+                let picture = studio.picture(&card).map(|mut picture| {
+                    foil::cut_out(&mut picture);
+                    picture
+                });
+                Event::CardFace(Box::new(card), picture)
+            });
         }
     }
 
     /// Refetches this page's data; other pages reload when next opened.
     fn refresh(&mut self) {
         let mut old = std::mem::take(&mut self.data);
+        self.data.card = std::mem::take(&mut old.card);
         // Keep what is on screen until its replacement arrives.
         macro_rules! keep {
             ($($slot:ident),*) => {{ $( self.data.$slot.data = old.$slot.data.take(); )* }};
@@ -485,7 +538,8 @@ impl App {
         self.load_page();
         keep!(profile, pro);
         match self.view.page {
-            Page::Overview => keep!(dashboard, progress, matches),
+            Page::Overview | Page::Story => keep!(dashboard, progress, matches),
+            Page::Card => keep!(dashboard),
             Page::Matches | Page::Live | Page::Grind => keep!(matches),
             Page::Insights => keep!(insights, matches),
             Page::Match(_) => keep!(detail, matches, dashboard),
@@ -516,6 +570,7 @@ impl App {
                         self.view.replay = Replay { follow: None, ..self.view.replay.rewound() };
                     }
                     Page::Player(_) | Page::Compare(_) => self.data.player = Default::default(),
+                    Page::Story => self.view.telling = Default::default(),
                     _ => {}
                 }
                 self.view.page = page;
@@ -536,6 +591,10 @@ impl App {
                 self.view.match_tab = MatchTab::Rounds;
             }
             Action::SetReplay(replay) => self.view.replay = replay,
+            Action::Tell(telling) => self.view.telling = telling,
+            Action::TurnCard => self.view.card_over = !self.view.card_over,
+            Action::PickAgent(name) => self.view.agent = Some(name),
+            Action::PickMap(name) => self.view.map = Some(name),
             Action::LoadOlderMatches => {
                 let offset = self.data.matches.data.as_ref().map_or(0, |list| list.items.len());
                 self.data.matches.begin();
@@ -792,6 +851,27 @@ impl App {
                     });
                 }
             }
+            Event::CardFace(card, picture) => {
+                let share::Subject::Player(face) = &card.subject else { return };
+                let back = face.back;
+                let front = Card {
+                    subject: share::Subject::Player(Box::new(Face { back: false, ..(**face).clone() })),
+                    ..*card
+                };
+                // The stats moved on while it was being drawn.
+                if self.data.card.wanted.as_ref() != Some(&front) {
+                    return;
+                }
+                let Some(picture) = picture else {
+                    self.data.card.failed = true;
+                    return;
+                };
+                // Small on Overview and large on its own page.
+                let options =
+                    TextureOptions { mipmap_mode: Some(egui::TextureFilter::Linear), ..TextureOptions::LINEAR };
+                let texture = Some(ctx.load_texture("card", picture, options));
+                *(if back { &mut self.data.card.back } else { &mut self.data.card.front }) = texture;
+            }
             Event::PictureSaved(path) => {
                 if let Some(sharing) = &mut self.sharing {
                     sharing.note = Some(path.map_or(Note::NotSaved, Note::Saved));
@@ -956,6 +1036,13 @@ impl App {
         {
             actions.push(Action::Go(Page::Matches));
         }
+        if matches!(self.view.page, Page::Story | Page::Card)
+            && self.sharing.is_none()
+            && ui.input(|i| i.key_pressed(Key::Escape))
+        {
+            actions.push(Action::Go(Page::Overview));
+        }
+        stage::set_playing(ui.ctx(), self.game_running);
         chrome::resize_edges(ui);
         if self.mode == Mode::SignedOut {
             CentralPanel::default().frame(Frame::new().fill(theme::BG)).show(ui, |ui| {
@@ -968,6 +1055,11 @@ impl App {
                 pages::welcome(ui, &self.data, &mut self.settings, &mut self.view, notice, now_ms(), &mut actions);
             });
             chrome::strip(ui, 0.0, 0.0, false, |_| {});
+        } else if self.view.page == Page::Story {
+            CentralPanel::default().frame(Frame::new().fill(theme::BG)).show(ui, |ui| {
+                pages::story(ui, &self.data, &self.view, &mut actions);
+            });
+            chrome::strip(ui, 0.0, 0.0, false, |ui| pages::story_controls(ui, self.view.telling, &mut actions));
         } else {
             CentralPanel::default().frame(Frame::new().fill(theme::BG)).show(ui, |ui| self.pages(ui, &mut actions));
         }
@@ -1037,8 +1129,9 @@ impl App {
             Page::Compare(_) => pages::compare(ui, data, actions),
             Page::Players => pages::players(ui, data, view, actions),
             Page::Player(_) => pages::player(ui, data, actions),
-            // Drawn on its own, without the rail.
-            Page::Welcome => {}
+            Page::Card => pages::card(ui, data, view, actions),
+            // Drawn on their own, without the rail.
+            Page::Welcome | Page::Story => {}
             Page::Settings => {
                 let discord = self.discord_status();
                 let sample_exit = (self.mode == Mode::Sample).then(|| leave_sample(self.member.is_some()));

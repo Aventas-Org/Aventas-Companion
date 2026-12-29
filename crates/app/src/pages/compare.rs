@@ -111,7 +111,7 @@ fn stage(ui: &mut Ui, sides: &[Side; 2]) {
             if mine { (half.left() + 24.0, Align2::LEFT_CENTER) } else { (half.right() - 24.0, Align2::RIGHT_CENTER) };
         let painter = ui.painter().with_clip_rect(half);
         let y = half.top() + 78.0;
-        painter.text(pos2(x, y), align, &side.name, theme::semibold(32.0), TEXT);
+        painter.text(pos2(x, y), align, &side.name, theme::poster(30.0), TEXT);
         painter.text(pos2(x, y - 32.0), align, if mine { "You" } else { "Them" }, theme::body(14.0), TEXT);
         let label = format!("{}, {} RR", rank::label(side.rank), side.rank.rr);
         let emblem = if mine { x + 18.0 } else { x - 18.0 };
@@ -161,7 +161,7 @@ fn figures(ui: &mut Ui, mine: &Statistics, theirs: &Statistics, name: &str) {
             painter.rect_filled(bar, CornerRadius::same(3), if side < 0.0 { TEXT } else { EDGE });
             let align = if side < 0.0 { Align2::RIGHT_CENTER } else { Align2::LEFT_CENTER };
             let color = if ahead || level { TEXT } else { MUTED };
-            painter.text(pos2(end + side * 12.0, y), align, show(value), theme::number(18.0), color);
+            painter.text(pos2(end + side * 12.0, y), align, show(value), theme::poster(16.0), color);
         }
     }
 }

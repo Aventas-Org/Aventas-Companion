@@ -83,6 +83,11 @@ pub fn semibold(size: f32) -> FontId {
     FontId::new(size, family("semibold"))
 }
 
+/// Wide and heavy, for names and the figures that matter most.
+pub fn poster(size: f32) -> FontId {
+    FontId::new(size, family("poster"))
+}
+
 /// Inter Medium with fixed-width digits, for figures that line up.
 pub fn number(size: f32) -> FontId {
     FontId::new(size, family("number"))
@@ -103,6 +108,12 @@ pub fn install(ctx: &egui::Context) {
         chain.extend(fallback.iter().cloned());
         fonts.families.insert(family, chain);
     }
+    let archivo = FontData::from_static(include_bytes!("../assets/fonts/Archivo-ExpandedExtraBold.ttf"));
+    fonts.font_data.insert("archivo".into(), Arc::new(archivo));
+    // Letters it lacks come from Inter's heaviest.
+    let mut chain = vec!["archivo".to_owned(), "inter-semibold".to_owned()];
+    chain.extend(fallback);
+    fonts.families.insert(family("poster"), chain);
     ctx.set_fonts(fonts);
     ctx.set_theme(Theme::Dark);
 

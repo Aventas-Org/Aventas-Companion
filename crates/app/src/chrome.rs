@@ -72,14 +72,23 @@ pub fn rail(ui: &Ui, logo: &TextureHandle, current: &Page, playing: bool, action
         let mark = Rect::from_center_size(pos2(rail.center().x, rail.top() + 34.0), vec2(30.0, 20.0));
         egui::Image::new(logo).paint_at(ui, mark);
         let size = vec2(68.0, 53.0);
-        let mut y = rail.top() + 64.0;
-        for (page, label) in Page::NAV {
+        let place = |index: usize, page: &Page| {
             // Settings waits at the bottom, apart from the player's own pages.
-            if page == Page::Settings {
-                y = rail.bottom() - size.y - 8.0;
-            }
-            let rect = Rect::from_min_size(pos2(rail.center().x - size.x / 2.0, y), size);
-            y += size.y + 4.0;
+            let last = *page == Page::Settings;
+            let y = if last { rail.bottom() - size.y - 8.0 } else { rail.top() + 64.0 + 57.0 * index as f32 };
+            Rect::from_min_size(pos2(rail.center().x - size.x / 2.0, y), size)
+        };
+        // One marker, which slides to the page that was picked.
+        if let Some(index) = Page::NAV.iter().position(|(page, _)| page == current) {
+            let goal = place(index, current);
+            let y = match ui.style().animation_time {
+                0.0 => goal.top(),
+                _ => ui.ctx().animate_value_with_time(Id::unique("rail-marker"), goal.top(), 0.16),
+            };
+            ui.painter().rect_filled(goal.translate(vec2(0.0, y - goal.top())), 12, theme::accent(ui.ctx()));
+        }
+        for (index, (page, label)) in Page::NAV.into_iter().enumerate() {
+            let rect = place(index, &page);
             if entry(ui, rect, &page, label, page == *current, playing && page == Page::Live) {
                 actions.push(Action::Go(page));
             }
@@ -91,7 +100,6 @@ fn entry(ui: &Ui, rect: Rect, page: &Page, label: &str, on: bool, mark: bool) ->
     let response = ui.interact(rect, ui.scope_id().with(label), Sense::click());
     response.widget_info(|| WidgetInfo::selected(Role::Button, true, on, label));
     let color = if on {
-        ui.painter().rect_filled(rect, 12, theme::accent(ui.ctx()));
         BG
     } else if response.hovered() {
         ui.painter().rect_filled(rect, 12, Color32::from_white_alpha(18));

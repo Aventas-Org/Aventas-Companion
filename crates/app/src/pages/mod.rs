@@ -1,6 +1,7 @@
 //! One function per screen. Each reads state and pushes `Action`s.
 
 mod breakdown;
+mod card;
 mod compare;
 mod goals;
 mod grind;
@@ -17,10 +18,12 @@ mod review;
 mod settings;
 mod share;
 mod sign_in;
+mod story;
 mod update;
 mod welcome;
 
 pub use breakdown::{agents, maps};
+pub use card::card;
 pub use compare::compare;
 pub use goals::goals;
 pub use grind::grind_page;
@@ -34,6 +37,7 @@ pub use progress::progress;
 pub use settings::{Notes, settings};
 pub use share::{Note, Picture, Sharing, sharing};
 pub use sign_in::{SignIn, sign_in};
+pub use story::{story, story_controls};
 pub use update::{new_version, whats_new};
 pub use welcome::welcome;
 

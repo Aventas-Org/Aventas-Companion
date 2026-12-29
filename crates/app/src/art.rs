@@ -372,6 +372,17 @@ pub fn agent_tint(ui: &Ui, name: &str) -> Color32 {
     })
 }
 
+/// The same colour as light: as bright as it gets without losing its hue.
+pub fn agent_light(ui: &Ui, name: &str) -> Color32 {
+    agent(ui, name).map_or(MUTED, |a| {
+        // Some agents' first colour is close to black.
+        let [r, g, b] = a.colors.into_iter().max_by_key(|c| c.iter().max().copied()).unwrap_or_default();
+        let top = f32::from(r.max(g).max(b)).max(1.0);
+        let lift = |channel: u8| (f32::from(channel) / top * 214.0 + 36.0) as u8;
+        Color32::from_rgb(lift(r), lift(g), lift(b))
+    })
+}
+
 /// Round head shot, or the agent's initial until it loads.
 pub fn agent_icon(ui: &Ui, rect: Rect, name: &str) {
     agent_face(ui, rect, name, CornerRadius::same((rect.height() / 2.0) as u8), 1.0);
@@ -385,6 +396,21 @@ pub fn agent_face(ui: &Ui, rect: Rect, name: &str, corners: CornerRadius, opacit
     } else if let Some(initial) = name.chars().next() {
         ui.painter().text(rect.center(), Align2::CENTER_CENTER, initial, theme::semibold(rect.height() * 0.45), MUTED);
     }
+}
+
+/// The whole agent, `height` tall with its middle at `middle`, cut off by
+/// `frame`. Says whether it could be drawn yet.
+pub fn agent_figure(ui: &Ui, frame: Rect, name: &str, middle: f32, top: f32, height: f32, opacity: f32) -> bool {
+    let stored = if height > 520.0 { 1000.0 } else { 480.0 };
+    let Some(picture) = find(ui, Fit::Trimmed, stored, |i| Some(i.agent(name)?.portrait.clone())) else { return false };
+    let size = vec2(height * picture.aspect(), height);
+    let full = Rect::from_min_size(pos2(middle - size.x / 2.0, top), size);
+    let seen = full.intersect(frame);
+    if seen.is_positive() {
+        let uv = |p: Pos2| pos2((p.x - full.left()) / size.x, (p.y - full.top()) / size.y);
+        picture.paint(ui, seen, Rect::from_min_max(uv(seen.min), uv(seen.max)), CornerRadius::ZERO, opacity);
+    }
+    true
 }
 
 /// The agent from the head down, `width` wide, filling `rect` from the top.

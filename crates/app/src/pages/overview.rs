@@ -1,14 +1,17 @@
-use aventas_core::model::{Breakdown, Dashboard, MatchResult};
+use aventas_core::model::{Breakdown, Dashboard, MatchResult, Player};
 use aventas_core::recap::Recap;
-use eframe::egui::{Align, Frame, Layout, Margin, Rect, Sense, Ui, Vec2, vec2};
+use eframe::egui::{
+    Align, CursorIcon, Frame, Layout, Margin, Rect, Role, Sense, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
+};
 
 use super::progress::climb;
+use crate::foil::{self, Finish, Hold};
 use crate::share::Subject;
 use crate::state::{Action, Data, Page, View};
 use crate::theme::{self, LOSS, PANEL, SOFT, TEXT, WIN};
 use crate::widgets::{
-    Hero, Scene, display, form_strip, hero, match_tiles, message, meter, muted, panel_part, quiet, remote, secondary,
-    section, text, tiles_across, title,
+    Hero, Scene, display, form_strip, hero, match_tiles, message, meter, muted, panel_part, primary, quiet, remote,
+    secondary, section, text, tiles_across, title,
 };
 use crate::{art, format};
 
@@ -66,9 +69,41 @@ pub fn overview(ui: &mut Ui, data: &Data, view: &View, now: i64, actions: &mut V
             statistics: &dashboard.statistics,
             changes: true,
         };
-        hero(ui, &opening, &mut refresh);
+        let mut wanted = None;
+        hero(ui, &opening, &mut refresh, Some(|ui: &mut Ui, area: Rect| wanted = invite(ui, area, data, player)));
+        if let Some(page) = wanted {
+            actions.push(Action::Go(page));
+        }
         body(ui, data, view, dashboard, now, actions);
     });
+}
+
+/// The way into the player's story and card, with the card itself at the far
+/// side where there is room for it.
+fn invite(ui: &mut Ui, area: Rect, data: &Data, player: &Player) -> Option<Page> {
+    let mut wanted = None;
+    let row = Rect::from_min_size(area.min, vec2(440.0, 36.0));
+    ui.new_child(UiBuilder::new().max_rect(row)).horizontal(|ui| {
+        if primary(ui, "Play your story").clicked() {
+            wanted = Some(Page::Story);
+        }
+        if secondary(ui, "Open your card").clicked() {
+            wanted = Some(Page::Card);
+        }
+    });
+    if area.width() > 1000.0 && data.card.front.is_some() {
+        let place = Rect::from_center_size(pos2(area.right() - 104.0, area.top() - 40.0), vec2(176.0, 220.0));
+        let response = ui.interact(place, ui.scope_id().with("card"), Sense::click());
+        response.widget_info(|| WidgetInfo::labeled(Role::Button, true, "Your card"));
+        let near = ui.ctx().animate_bool_responsive(response.id, response.hovered() || response.has_focus());
+        let held = foil::held(ui, place);
+        let hold = Hold { turn: held.turn - 0.28 * (1.0 - near), roll: 0.12 * (1.0 - near), ..held };
+        foil::draw(ui, place.scale_from_center(1.0 + 0.06 * near), &data.card, Finish::of(&player.current_rank), hold);
+        if response.on_hover_cursor(CursorIcon::PointingHand).clicked() {
+            wanted = Some(Page::Card);
+        }
+    }
+    wanted
 }
 
 fn body(ui: &mut Ui, data: &Data, view: &View, dashboard: &Dashboard, now: i64, actions: &mut Vec<Action>) {

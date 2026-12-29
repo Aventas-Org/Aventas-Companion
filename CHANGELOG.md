@@ -4,6 +4,10 @@ Players see the list for a new version before they update, so write it for them.
 
 ## 0.3.0
 
+- Play your story: your matches as a short film, with your go-to agent, your best map, your highest rank, your best match and your longest run of wins.
+- Your own card: tilt it with the mouse, turn it over and share either side. Its foil follows your rank, from Iron to Radiant.
+- A new look: each page is lit in the color of the agent you play, with bold new type.
+- Agents and Maps put one agent or map on stage, with the rest lined up below.
 - Replay any round on its map: open a match, choose Rounds and pick one. See where everyone stood and looked at each kill, plant and defuse, how they got there, who killed whom, with what and from how far.
 - Play it at 1, 2 or 4 times the speed, drag along the round, zoom in, follow any player and show the names of places.
 - Play your best round straight from the top of a match.

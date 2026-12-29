@@ -20,6 +20,7 @@ pub mod replay;
 pub mod review;
 pub mod rounds;
 pub mod settings;
+pub mod story;
 pub mod token;
 pub mod update;
 

@@ -37,6 +37,14 @@ You don't need a tester account for parts 1 to 5: they use sample data.
 - [ ] 5.2 Turn on **Start with Windows** and restart the PC. The app starts quietly near the clock.
 - [ ] 5.3 Turn it off again.
 
+### Your story and your card
+
+- [ ] On **Overview**, choose **Play your story**. It moves on by itself; the arrow keys go back and forward, and the space bar pauses it.
+- [ ] Let it reach the end. Your card spins in and stops.
+- [ ] Move the mouse over the card. It tilts and its foil shimmers. Click it to turn it over.
+- [ ] Choose **Share your card**, then **Copy picture**, and paste it into Discord.
+- [ ] Open **Agents** and **Maps** and pick another one from the line-up.
+
 ### Round replay
 
 - [ ] Open a match, choose **Rounds** and pick a round. The map comes into view with its **Play** button.

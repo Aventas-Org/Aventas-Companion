@@ -7,7 +7,7 @@
 use aventas_companion::app::{App, Mode};
 use aventas_companion::art::Art;
 use aventas_companion::share::{self, Card, Studio, Subject};
-use aventas_companion::state::Page;
+use aventas_companion::state::{Page, Telling};
 use aventas_companion::{recap, theme, update_window};
 use aventas_core::api::{Api, ApiError, Reply, Transport};
 use aventas_core::demo::{Demo, EmptyMember};
@@ -387,7 +387,7 @@ fn the_level_waits_for_every_match() {
 
 #[test]
 fn every_insight_is_listed() {
-    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1500.0]);
+    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1600.0]);
     window.get_by_label("All insights").click();
     window.run_steps(4);
     assert_eq!(app(&mut window).page(), &Page::Insights);
@@ -475,6 +475,10 @@ fn fits_the_smallest_window() {
     for (page, label) in Page::NAV {
         go(&mut window, page);
         for node in window.query_all_by_label_contains("") {
+            // The line-up of agents and maps is longer than the window and scrolls.
+            if node.accesskit_node().label().is_some_and(|label| label.starts_with("Show ")) {
+                continue;
+            }
             let rect = node.rect();
             assert!(rect.right() <= 1000.0, "{label}: {node:?} runs off the window at {rect:?}");
         }
@@ -1026,4 +1030,135 @@ fn every_map_has_a_replay() {
         seen.push(game.map);
     }
     assert!(seen.len() >= 8, "{seen:?}");
+}
+
+/// The sample window with a graphics adapter, where there is one.
+fn drawn(size: [f32; 2]) -> Window {
+    let mut window = open(Demo::default(), Mode::Sample, size);
+    if std::env::var_os("AVENTAS_SHOTS").is_some() {
+        let setup = egui_kittest::wgpu::default_wgpu_setup();
+        let graphics = egui_kittest::wgpu::create_render_state(setup, Default::default());
+        app(&mut window).draw_with(graphics, std::env::var_os("AVENTAS_ART").map(Into::into));
+        go(&mut window, Page::Card);
+    }
+    window
+}
+
+fn tell(window: &mut Window, scene: usize, seconds: f32) {
+    app(window).tell(Telling { scene, seconds, paused: true });
+    window.run_steps(3);
+}
+
+#[test]
+fn a_story_is_told_scene_by_scene() {
+    let mut window = drawn([1240.0, 800.0]);
+    go(&mut window, Page::Overview);
+    shoot(&mut window, "overview-card");
+    window.get_by_label("Play your story").click();
+    window.run_steps(4);
+    assert_eq!(app(&mut window).page(), &Page::Story);
+    let facts = [
+        ("story-matches", "So far you've played 42 matches"),
+        ("story-agent", "Your go-to agent is Jett"),
+        ("story-map", "The map you win most on is"),
+        ("story-climb", "Your highest point was Ascendant 1"),
+        ("story-best", "Your best match"),
+        ("story-run", "At your hottest, you won"),
+    ];
+    for (scene, (name, fact)) in facts.into_iter().enumerate() {
+        tell(&mut window, scene, 5.0);
+        window.get_by_label_contains(fact);
+        shoot(&mut window, name);
+    }
+    window.key_press(eframe::egui::Key::ArrowRight);
+    window.run_steps(4);
+    tell(&mut window, 6, 5.0);
+    window.get_by_label("Share your card");
+    shoot(&mut window, "story-card");
+    window.ctx.all_styles_mut(|style| style.animation_time = 0.1);
+    tell(&mut window, 6, 0.25);
+    shoot(&mut window, "story-card-arriving");
+    window.ctx.all_styles_mut(|style| style.animation_time = 0.0);
+    window.get_by_label("Play again").click();
+    window.run_steps(4);
+    window.get_by_label_contains("So far you've played");
+    window.get_by_label("Close story").click();
+    window.run_steps(4);
+    assert_eq!(app(&mut window).page(), &Page::Overview);
+}
+
+#[test]
+fn a_story_moves_on_by_itself_until_paused() {
+    let mut window = sample();
+    // The harness turns animations off, and without them a story stands still.
+    window.ctx.all_styles_mut(|style| style.animation_time = 0.1);
+    go(&mut window, Page::Story);
+    app(&mut window).tell(Telling { scene: 0, seconds: 6.99, paused: false });
+    window.run_steps(6);
+    window.get_by_label_contains("Your go-to agent");
+    window.get_by_label("Pause").click();
+    window.run_steps(4);
+    app(&mut window).tell(Telling { scene: 1, seconds: 6.99, paused: true });
+    window.run_steps(6);
+    window.get_by_label_contains("Your go-to agent");
+    window.get_by_label("Play");
+}
+
+#[test]
+fn a_player_without_matches_has_no_story_or_card_yet() {
+    let mut window = open(EmptyMember, Mode::Member, [1000.0, 640.0]);
+    go(&mut window, Page::Story);
+    window.get_by_label("Your story starts soon");
+    go(&mut window, Page::Card);
+    window.get_by_label("No card yet");
+}
+
+#[test]
+fn the_card_can_be_turned_over_and_shared() {
+    let mut window = drawn([1240.0, 800.0]);
+    go(&mut window, Page::Card);
+    window.get_by_label("Diamond finish");
+    window.get_by_label("126 RR to the Ascendant finish.");
+    shoot(&mut window, "your-card");
+    window.get_by_label("Turn it over").click();
+    window.run_steps(12);
+    shoot(&mut window, "your-card-back");
+    if std::env::var_os("AVENTAS_SHOTS").is_some() {
+        window.get_by_label("Your card, Diamond finish, showing its back");
+    }
+    window.get_by_label("Share this side").click();
+    window.run_steps(4);
+    window.get_by_label("Stop sharing");
+}
+
+#[test]
+fn an_agent_or_map_is_picked_for_the_stage() {
+    let mut window = sample();
+    go(&mut window, Page::Agents);
+    window.get_by_label_contains("Jett on stage");
+    window.get_by_label("Show Raze").click();
+    window.run_steps(8);
+    window.get_by_label_contains("Raze on stage: 6 ranked matches");
+    shoot(&mut window, "agents-raze");
+    go(&mut window, Page::Maps);
+    window.get_by_label("Show Split").click();
+    window.run_steps(8);
+    window.get_by_label_contains("Split on stage");
+    shoot(&mut window, "maps-split");
+}
+
+#[test]
+fn the_new_screens_fit_the_smallest_window() {
+    let mut window = drawn([1000.0, 640.0]);
+    go(&mut window, Page::Card);
+    shoot(&mut window, "small-card");
+    go(&mut window, Page::Story);
+    for scene in 0..7 {
+        tell(&mut window, scene, 5.0);
+        shoot(&mut window, &format!("small-story-{scene}"));
+    }
+    for side in ["Share your card", "Play again", "Back to Overview"] {
+        let seen = window.get_by_label(side).rect();
+        assert!(seen.right() < 1000.0 && seen.bottom() < 610.0, "{side} is cut off");
+    }
 }

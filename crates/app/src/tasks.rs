@@ -43,6 +43,8 @@ pub enum Event {
     Week(i64, Reply<MatchPage>),
     /// A picture to share, or `None` if it couldn't be drawn.
     Picture(Box<Card>, Option<ColorImage>),
+    /// One side of the player's own card, for the app itself.
+    CardFace(Box<Card>, Option<ColorImage>),
     PictureSaved(Option<std::path::PathBuf>),
     /// The update window's answers.
     InstallUpdate,

@@ -43,7 +43,7 @@ pub fn draw(ui: &mut Ui, recap: &Recap) -> Option<Choice> {
         }
         None => (format!("{} K/D", format::ratio(recap.kd)), TEXT),
     };
-    inner.label(text(headline, theme::semibold(46.0), color));
+    inner.label(text(headline, theme::poster(40.0), color));
     inner.label(text(
         format!("{} K/D, {} combat score", format::ratio(recap.kd), format::int(recap.acs)),
         theme::body(14.0),
