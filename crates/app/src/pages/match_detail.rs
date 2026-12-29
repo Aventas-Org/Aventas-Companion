@@ -1,6 +1,7 @@
 use aventas_core::model::{Match, MatchDetail, Statistics};
 use aventas_core::rank;
 use aventas_core::replay::mapped;
+use aventas_core::rounds::Lobby;
 use eframe::egui::{Align, Align2, CornerRadius, Layout, Rect, Role, Sense, Ui, Vec2, WidgetInfo, pos2, vec2};
 
 use super::review::match_review;
@@ -8,12 +9,12 @@ use super::{MATCH_COLUMNS, lobby, match_row, replay};
 use crate::art;
 use crate::format;
 use crate::share::Subject;
-use crate::state::{Action, Data, MatchTab, Page, View};
+use crate::state::{Action, Data, MatchTab, Page, Replay, View};
 use crate::table;
 use crate::theme::{self, BG, LINE, LOSS, MUTED, SOFT, TEXT, WIN};
 use crate::widgets::{
-    Figure, Scene, arrive, backdrop, display, figures, muted, quiet, remote, result_color, rr, secondary, section,
-    segmented, text,
+    Figure, Scene, arrive, backdrop, display, figures, muted, primary, quiet, remote, result_color, rr, secondary,
+    section, segmented, text,
 };
 
 /// How far down the picture behind the result reaches.
@@ -49,7 +50,8 @@ pub fn match_detail(ui: &mut Ui, data: &Data, view: &View, now: i64, actions: &m
     remote(ui, &data.detail, actions, |ui, detail, actions| {
         let mut game = detail.game.clone();
         game.rr_change = detail.rr_change.or(game.rr_change);
-        opening(ui, &game, actions);
+        let lobby = detail.lobby.as_ref().filter(|lobby| lobby.sound());
+        opening(ui, &game, lobby, view, actions);
         ui.add_space(20.0);
         figures(
             ui,
@@ -64,7 +66,6 @@ pub fn match_detail(ui: &mut Ui, data: &Data, view: &View, now: i64, actions: &m
             ],
         );
         ui.add_space(24.0);
-        let lobby = detail.lobby.as_ref().filter(|lobby| lobby.sound());
         let Some(lobby) = lobby else {
             rounds(ui, &game);
             overview(ui, data, &game, detail, actions);
@@ -138,7 +139,7 @@ fn overview(ui: &mut Ui, data: &Data, game: &Match, detail: &MatchDetail, action
 }
 
 /// How it ended, over the map it was played on.
-fn opening(ui: &mut Ui, game: &Match, actions: &mut Vec<Action>) {
+fn opening(ui: &mut Ui, game: &Match, lobby: Option<&Lobby>, view: &View, actions: &mut Vec<Action>) {
     let color = result_color(game.result);
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing.y = 4.0;
@@ -152,12 +153,44 @@ fn opening(ui: &mut Ui, game: &Match, actions: &mut Vec<Action>) {
             }
         });
         ui.label(text(format!("{} on {}", game.agent, game.map), theme::semibold(20.0), TEXT));
-        let when = format!("{}, {}", format::title_case(&game.mode), format::full_date(game.played_at));
+        let overtime = if game.rounds_won + game.rounds_lost > 24 { ", overtime" } else { "" };
+        let mode = format::title_case(&game.mode);
+        let when = format!("{mode}{overtime}, {}", format::full_date(game.played_at));
         ui.label(text(when, theme::body(14.0), SOFT));
     });
     ui.add_space(10.0);
-    if secondary(ui, "Share this match").clicked() {
-        actions.push(Action::Share(Subject::Match(Box::new(game.clone()))));
+    ui.horizontal(|ui| {
+        let best = lobby.and_then(|lobby| Some((lobby, lobby.best_round()?)));
+        if let Some((lobby, index)) = best {
+            best_round(ui, lobby, index, view, actions);
+        }
+        if secondary(ui, "Share this match").clicked() {
+            actions.push(Action::Share(Subject::Match(Box::new(game.clone()))));
+        }
+    });
+}
+
+/// How long before the member's first kill the replay starts, in milliseconds.
+const LEAD: u32 = 6_000;
+
+/// Straight to the round most worth seeing again, playing where that can be done.
+fn best_round(ui: &mut Ui, lobby: &Lobby, index: usize, view: &View, actions: &mut Vec<Action>) {
+    let round = &lobby.rounds[index];
+    let mine = lobby.mine(round);
+    let plays = mapped(round);
+    let label = if plays { "Play your best round" } else { "See your best round" };
+    let kills = if mine.kills == 1 { "1 kill".into() } else { format!("{} kills", mine.kills) };
+    let clutch = mine.clutch.filter(|c| c.won).map(|c| format!(" and a 1v{} clutch", c.enemies)).unwrap_or_default();
+    let words = format!("{kills}{clutch} in round {}", index + 1);
+    if primary(ui, label).on_hover_text(words).clicked() {
+        actions.push(Action::ShowRound(index));
+        if plays {
+            let me = lobby.me();
+            let first = round.kills.iter().find(|k| k.killer == me).map_or(0, |k| k.at);
+            let at = Some(first.saturating_sub(LEAD) as f32);
+            actions.push(Action::SetReplay(Replay { at, playing: true, follow: None, ..view.replay }));
+            replay::reveal(ui);
+        }
     }
 }
 

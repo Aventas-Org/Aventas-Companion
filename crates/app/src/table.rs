@@ -44,6 +44,8 @@ pub enum Cell {
         agent: String,
         name: Option<String>,
         you: bool,
+        /// An honour written after the name.
+        mark: Option<&'static str>,
     },
     /// Larger, with the agent's role underneath.
     AgentCard(String),
@@ -51,6 +53,8 @@ pub enum Cell {
     /// The map's picture across the whole cell, with its name on top.
     MapCard(String),
     Rank(RankRef),
+    /// The best figure of its kind in the table's match.
+    Best(String),
     /// A figure that is good or bad news.
     Tinted(String, Color32),
     /// What was played and how it went. Turns its row into a card.
@@ -69,12 +73,22 @@ impl Cell {
             Self::Agent(s) | Self::AgentCard(s) | Self::Map(s) | Self::MapCard(s) => s.clone(),
             Self::Player { agent, name: Some(name), .. } => format!("{name} ({agent})"),
             Self::Player { agent, .. } => agent.clone(),
+            Self::Best(s) => s.clone(),
             Self::Marked(s, _) => (*s).to_owned(),
             Self::Rank(r) => rank::label(r),
             Self::Tinted(s, _) => s.clone(),
             Self::Game { map, agent, result, mode } => {
                 format!("{} on {map} as {agent}, {}", format::result(*result), format::title_case(mode))
             }
+        }
+    }
+
+    /// The same for a screen reader, with what only the drawing shows.
+    fn spoken(&self) -> String {
+        match self {
+            Self::Player { mark: Some(mark), .. } => format!("{}, {mark}", self.content()),
+            Self::Best(s) => format!("{s}, best in the match"),
+            _ => self.content(),
         }
     }
 
@@ -152,7 +166,7 @@ impl Cell {
             Self::MapCard(_) => (theme::semibold(17.0), TEXT),
             Self::Tinted(_, color) => (theme::number(14.0), *color),
             Self::Game { .. } => (theme::semibold(15.0), TEXT),
-            Self::Number(_) => (theme::number(14.0), TEXT),
+            Self::Number(_) | Self::Best(_) => (theme::number(14.0), TEXT),
         }
     }
 }
@@ -274,7 +288,7 @@ pub fn show(
             let kind = if clickable { Role::Button } else { Role::Label };
             response.widget_info(|| {
                 let words: Vec<_> =
-                    columns.iter().zip(row).map(|(c, v)| format!("{} {}", c.title, v.content())).collect();
+                    columns.iter().zip(row).map(|(c, v)| format!("{} {}", c.title, v.spoken())).collect();
                 WidgetInfo::labeled(kind, true, words.join(", "))
             });
             let card = row.iter().any(|cell| matches!(cell, Cell::Game { .. }));
@@ -297,7 +311,22 @@ pub fn show(
                 }
                 let (font, color) = value.style();
                 let area = value.picture(ui, cell, clickable && response.hovered());
-                paint(ui, area, &value.content(), font, color, column.right);
+                let words = value.content();
+                let wide = |font: &FontId| ui.painter().layout_no_wrap(words.clone(), font.clone(), color).size().x;
+                if matches!(value, Cell::Best(_)) {
+                    let back = vec2(wide(&font) + 14.0, 24.0);
+                    let back = Rect::from_center_size(area.right_center() - vec2(back.x / 2.0 - 7.0, 0.0), back);
+                    ui.painter().rect_filled(back, 7, theme::accent(ui.ctx()).gamma_multiply(0.32));
+                }
+                if let Cell::Player { mark: Some(mark), .. } = value {
+                    let ink = theme::accent(ui.ctx());
+                    let mark = ui.painter().layout_no_wrap((*mark).to_owned(), theme::semibold(12.0), ink);
+                    let at = pos2(area.left() + wide(&font) + 10.0, area.center().y - mark.size().y / 2.0);
+                    if at.x + mark.size().x <= area.right() {
+                        ui.painter().galley(at, mark, ink);
+                    }
+                }
+                paint(ui, area, &words, font, color, column.right);
             }
             if !card {
                 ui.painter().hline(rect.x_range(), rect.bottom(), Stroke::new(1.0, LINE.gamma_multiply(0.6)));

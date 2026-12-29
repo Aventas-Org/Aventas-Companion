@@ -811,6 +811,50 @@ fn a_match_opens_into_its_scoreboard_rounds_and_stats() {
 }
 
 #[test]
+fn the_best_round_plays_from_the_top_of_the_match() {
+    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1400.0]);
+    go(&mut window, latest_match());
+    window.get_by_label("Play your best round").click();
+    window.run_steps(4);
+    shoot(&mut window, "best-round");
+    // A won 1v4 beats the round with four kills.
+    window.get_by_label("Round 20");
+    window.get_by_label("Pause");
+    let time = |window: &Window| window.get_by_label_contains("Round time ").accesskit_node().label();
+    let before = time(&window);
+    window.run_steps(60);
+    assert_ne!(before, time(&window), "it is playing");
+}
+
+#[test]
+fn a_match_shows_its_halves_and_who_led_it() {
+    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1600.0]);
+    go(&mut window, latest_match());
+    window.get_by_label("Defending, 7\u{2013}5");
+    window.get_by_label("Attacking, 6\u{2013}3");
+    window.get_by_label("Scoreboard").click();
+    window.run_steps(4);
+    assert_eq!(window.query_all_by_label_contains("Match MVP").count(), 1);
+    assert_eq!(window.query_all_by_label_contains("Team MVP").count(), 1);
+    window.get_by_label_contains("First kills: your team ");
+    shoot(&mut window, "scoreboard-tall");
+}
+
+#[test]
+fn overtime_gets_its_own_part_of_the_rounds() {
+    let games = Api::new(Demo::default()).matches(0, 200).unwrap().matches;
+    let long = games.into_iter().find(|m| m.rounds_won + m.rounds_lost > 24).expect("a sample match in overtime");
+    for (size, name) in [([1240.0, 900.0], "overtime"), ([1000.0, 900.0], "narrow-overtime")] {
+        let mut window = open(Demo::default(), Mode::Sample, size);
+        go(&mut window, Page::Match(long.id.clone()));
+        window.get_by_label_contains("overtime, ");
+        let words = window.get_by_label_contains("Overtime, ").rect();
+        assert!(words.right() <= size[0], "{words:?}");
+        shoot(&mut window, name);
+    }
+}
+
+#[test]
 fn a_round_can_be_picked_from_the_overview() {
     let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1300.0]);
     go(&mut window, latest_match());
