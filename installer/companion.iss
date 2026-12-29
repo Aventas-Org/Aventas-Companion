@@ -63,3 +63,14 @@ Filename: "{sys}\cmdkey.exe"; Parameters: "/delete:""session.Aventas Companion""
 Type: filesandordirs; Name: "{userappdata}\Aventas Companion"
 ; Downloaded game art.
 Type: filesandordirs; Name: "{localappdata}\Aventas Companion"
+
+[Code]
+// Asked to close, the app only goes to the tray, and Windows then waits half a
+// minute before forcing it. Nothing is lost: it saves every change as it is made.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Code: Integer;
+begin
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/f /im AventasCompanion.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Result := '';
+end;

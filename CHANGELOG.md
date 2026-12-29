@@ -2,6 +2,10 @@
 
 Players see the list for a new version before they update, so write it for them.
 
+## 0.2.4
+
+- Installing over an open Companion no longer makes you wait half a minute.
+
 ## 0.2.3
 
 - When a new version is out, a small window offers to install it, even while Companion is in the tray. Choose Install now and Companion updates and opens again by itself.

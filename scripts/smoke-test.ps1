@@ -53,7 +53,9 @@ Assert ((-not $offer.HasExited) -and ($offer.MainWindowHandle -ne 0)) "shows the
 [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
 $picture.Save("$root\dist\update-window.png")
 $old = @(Get-Process AventasCompanion).Id
+$clock = [Diagnostics.Stopwatch]::StartNew()
 RunSetup "$root\dist\AventasCompanionSetup.exe" "/SILENT /NORESTART /LOG=$root\dist\update.log"
+Assert ($clock.Elapsed.TotalSeconds -lt 20) "updates without waiting for the open app ($([int]$clock.Elapsed.TotalSeconds) s)"
 Start-Sleep 10
 $new = @(Get-Process AventasCompanion -ErrorAction SilentlyContinue).Id
 Assert (($new.Count -eq 1) -and ($new[0] -notin $old)) "updates over the running app and opens it again"
