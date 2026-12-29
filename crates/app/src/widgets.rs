@@ -4,8 +4,8 @@ use aventas_core::api::ApiError;
 use aventas_core::model::{Match, MatchResult, Period, ProPrefs, RankRef, Statistics};
 use aventas_core::rank;
 use eframe::egui::{
-    self, Align, Align2, Button, Color32, CornerRadius, FontId, Layout, Pos2, Rect, Response, RichText, Role, Sense,
-    Stroke, StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo, pos2,
+    self, Align, Align2, Button, Color32, CornerRadius, FontId, Frame, Layout, Pos2, Rect, Response, RichText, Role,
+    Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo, pos2,
     text::{LayoutJob, TextFormat},
     vec2,
 };
@@ -14,7 +14,7 @@ use crate::art;
 use crate::format;
 use crate::stage;
 use crate::state::{Action, Remote};
-use crate::theme::{self, BG, EDGE, LINE, LOSS, MUTED, NOTICE, PANEL, SOFT, TEXT, WIN};
+use crate::theme::{self, BG, EDGE, LOSS, MUTED, NOTICE, PANEL, SOFT, TEXT, WIN};
 
 pub fn text(value: impl Into<String>, font: FontId, color: Color32) -> RichText {
     RichText::new(value).font(font).color(color)
@@ -58,9 +58,9 @@ pub fn title(ui: &mut Ui, value: impl Into<String>) {
 }
 
 pub fn section(ui: &mut Ui, value: &str) {
-    ui.add_space(24.0);
-    ui.label(text(value, theme::semibold(18.0), TEXT).extra_letter_spacing(-0.4));
-    ui.add_space(4.0);
+    ui.add_space(40.0);
+    ui.label(display(value, 28.0));
+    ui.add_space(6.0);
 }
 
 /// Shows keyboard focus on custom-painted controls.
@@ -69,6 +69,8 @@ pub fn focus_ring(ui: &Ui, response: &Response) {
         ui.painter().rect_stroke(response.rect, theme::RADIUS, Stroke::new(2.0, TEXT), StrokeKind::Outside);
     }
 }
+
+const BUTTON: Vec2 = vec2(0.0, 38.0);
 
 pub fn primary(ui: &mut Ui, label: &str) -> Response {
     ui.scope(|ui| {
@@ -79,7 +81,8 @@ pub fn primary(ui: &mut Ui, label: &str) -> Response {
             state.weak_bg_fill = fill;
             state.bg_stroke = Stroke::NONE;
         }
-        let response = ui.add(Button::new(text(label, theme::semibold(14.0), BG)).corner_radius(theme::PILL));
+        let words = text(label, theme::semibold(14.0), BG);
+        let response = ui.add(Button::new(words).corner_radius(theme::PILL).min_size(BUTTON));
         focus_ring(ui, &response);
         response
     })
@@ -87,7 +90,15 @@ pub fn primary(ui: &mut Ui, label: &str) -> Response {
 }
 
 pub fn secondary(ui: &mut Ui, label: &str) -> Response {
-    let response = ui.add(Button::new(label).corner_radius(theme::PILL));
+    let button = Button::new(label)
+        .fill(Color32::from_white_alpha(20))
+        .stroke(Stroke::new(1.0, Color32::from_white_alpha(46)))
+        .corner_radius(theme::PILL)
+        .min_size(BUTTON);
+    let response = ui.add(button);
+    if response.hovered() {
+        ui.painter().rect_filled(response.rect, theme::PILL, Color32::from_white_alpha(16));
+    }
     focus_ring(ui, &response);
     response
 }
@@ -138,25 +149,31 @@ pub fn switch(ui: &mut Ui, value: &mut bool, label: &str, detail: &str) -> bool 
     changed
 }
 
-/// A row of mutually exclusive choices.
+/// A row of mutually exclusive choices, held together by one capsule.
 pub fn segmented<T: Copy + PartialEq>(ui: &mut Ui, current: T, options: &[(T, &str)]) -> Option<T> {
     let mut picked = None;
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 4.0;
-        for (value, label) in options {
-            let on = *value == current;
-            let button = Button::new(text(*label, theme::medium(13.0), if on { BG } else { SOFT }))
-                .fill(if on { TEXT } else { Color32::TRANSPARENT })
-                .stroke(Stroke::NONE)
-                .corner_radius(theme::PILL);
-            let response = ui.add(button);
-            response.widget_info(|| WidgetInfo::selected(Role::RadioButton, true, on, *label));
-            focus_ring(ui, &response);
-            if response.clicked() && !on {
-                picked = Some(*value);
-            }
-        }
-    });
+    Frame::new()
+        .fill(Color32::from_rgba_unmultiplied(255, 255, 255, 18))
+        .corner_radius(theme::PILL)
+        .inner_margin(3)
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 2.0;
+                for (value, label) in options {
+                    let on = *value == current;
+                    let button = Button::new(text(*label, theme::medium(13.0), if on { BG } else { SOFT }))
+                        .fill(if on { TEXT } else { Color32::TRANSPARENT })
+                        .stroke(Stroke::NONE)
+                        .corner_radius(theme::PILL);
+                    let response = ui.add(button);
+                    response.widget_info(|| WidgetInfo::selected(Role::RadioButton, true, on, *label));
+                    focus_ring(ui, &response);
+                    if response.clicked() && !on {
+                        picked = Some(*value);
+                    }
+                }
+            });
+        });
     picked
 }
 
@@ -174,7 +191,7 @@ pub struct Scene<'a> {
 }
 
 /// Where a page's first line starts, below the window buttons.
-pub const PAGE_TOP: f32 = 68.0;
+pub const PAGE_TOP: f32 = 96.0;
 
 /// Paints `scene` from the top of the window, under everything that follows.
 /// Call it before anything else on the page.
@@ -187,6 +204,9 @@ pub fn backdrop(ui: &mut Ui, scene: Scene, height: f32) {
     let area = Rect::from_min_size(pos2(window.left(), top), vec2(window.width(), height));
     let sway = stage::sway(ui);
     let light = scene.agent.map(|agent| art::agent_light(ui, agent));
+    if let Some(light) = light {
+        stage::set_light(ui, light);
+    }
     if let Some(map) = scene.map {
         // The map is furthest away, so it moves least.
         let mut wall = ui.new_child(UiBuilder::new().max_rect(area));
@@ -216,11 +236,102 @@ pub fn backdrop(ui: &mut Ui, scene: Scene, height: f32) {
     art::wash_down(ui, area.with_min_y(top + height * 0.42), Color32::TRANSPARENT, BG);
 }
 
-/// Opens every page but the ones with a [`hero`].
-pub fn header(ui: &mut Ui, name: &str, scene: Scene) {
-    backdrop(ui, scene, 244.0);
-    title(ui, name);
-    ui.add_space(14.0);
+const FIRST: Scene<'static> = Scene { map: Some("Ascent"), agent: Some("Jett") };
+
+/// A scene that fills the window and stays put while the page scrolls over its
+/// left side: the agent, lit, before the map's name. Call it first, then put
+/// the page in a [`lane`].
+pub fn set(ui: &mut Ui, scene: Scene) {
+    set_in(ui, scene, ui.clip_rect());
+}
+
+/// The same `height` tall at the top of a page, scrolling away with it.
+pub fn opening_set(ui: &mut Ui, scene: Scene, height: f32) {
+    let window = ui.clip_rect();
+    let top = ui.cursor().top() - PAGE_TOP;
+    let area = Rect::from_min_size(pos2(window.left(), top), vec2(window.width(), height));
+    set_in(ui, scene, area);
+    art::wash_down(ui, area.with_min_y(area.bottom() - height * 0.34), Color32::TRANSPARENT, BG);
+}
+
+fn set_in(ui: &mut Ui, scene: Scene, window: Rect) {
+    let clip = window.intersect(ui.clip_rect());
+    let ui = &mut ui.new_child(UiBuilder::new().max_rect(window));
+    ui.set_clip_rect(clip);
+    let sway = stage::sway(ui);
+    let shown = arrive(ui, ("set", scene.map, scene.agent), 0.45);
+    // Someone is always there, even before the first match.
+    let scene = if scene.agent.is_none() && scene.map.is_none() { FIRST } else { scene };
+    let light = scene.agent.map_or(theme::accent(ui.ctx()), |agent| art::agent_light(ui, agent));
+    stage::set_light(ui, light);
+    let middle = egui::lerp(window.x_range(), 0.82);
+    if let Some(map) = scene.map {
+        art::map_splash(ui, window.expand(14.0).translate(sway * -6.0), map, CornerRadius::ZERO);
+        ui.painter().rect_filled(window, 0, BG.gamma_multiply(0.8));
+        art::wash(ui, window.with_max_x(window.left() + window.width() * 0.7), BG, Color32::TRANSPARENT);
+    }
+    let source = pos2(middle, window.top() + window.height() * 0.42) + sway * -10.0;
+    let reach = vec2(window.width() * 0.44, window.height() * 0.68);
+    stage::glow(ui, source, reach, light, 0.5 * shown);
+    if let Some(map) = scene.map {
+        let word = map.to_uppercase();
+        let at = pos2(window.right() - 34.0, window.top() + window.height() * 0.3) + sway * -14.0;
+        let ink = light.gamma_multiply(0.3 * shown);
+        paint_fitted(ui, at, Align2::RIGHT_CENTER, &word, 260.0, window.width() * 0.36, ink);
+    }
+    stage::motes(ui, window.with_min_x(window.center().x), light);
+    if let Some(agent) = scene.agent {
+        let at = middle + sway.x * 10.0 + (1.0 - shown) * 46.0;
+        art::agent_figure(
+            ui,
+            window,
+            agent,
+            at,
+            window.top() + 84.0,
+            (window.height() * 1.3).clamp(860.0, 1500.0),
+            shown,
+        );
+    }
+    // Cloaks and blades that reach over the lane fall into shadow there.
+    let across = |t: f32| egui::lerp(window.x_range(), t);
+    let shade = BG.gamma_multiply(0.82);
+    art::wash(ui, window.with_min_x(across(0.3)).with_max_x(across(0.57)), Color32::TRANSPARENT, shade);
+    art::wash(ui, window.with_min_x(across(0.57)).with_max_x(across(0.73)), shade, Color32::TRANSPARENT);
+    let foot = window.with_min_y(window.bottom() - window.height() * 0.3);
+    art::wash_down(ui, foot, Color32::TRANSPARENT, BG.gamma_multiply(0.85));
+}
+
+/// The left of the window, clear of whoever stands at its right.
+pub fn lane(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+    let width = (ui.available_width() * 0.63).clamp(580.0, 880.0).min(ui.available_width());
+    ui.allocate_ui_with_layout(vec2(width, 0.0), Layout::top_down(Align::Min), |ui| {
+        ui.set_width(width);
+        add(ui);
+    });
+}
+
+/// An agent in their own colour, for tiles that carry words at the bottom.
+/// `near` runs from 0 to 1 as someone points at it.
+pub fn agent_poster(ui: &mut Ui, rect: Rect, name: &str, near: f32) {
+    let light = art::agent_light(ui, name);
+    ui.painter().rect_filled(rect, theme::CARD, BG.lerp_to_gamma(light, 0.24 + 0.3 * near));
+    let frame = rect.shrink2(vec2(1.0, 0.0)).with_max_y(rect.bottom() - 14.0);
+    let mut lit = ui.new_child(UiBuilder::new().max_rect(rect));
+    lit.set_clip_rect(frame.with_min_y(rect.top() + 6.0).intersect(ui.clip_rect()));
+    let head = pos2(rect.center().x, rect.top() + rect.height() * 0.38);
+    stage::glow(&lit, head, vec2(rect.width() * 0.7, rect.height() * 0.5), light, 0.45);
+    let height = (rect.height() * 1.6).max(rect.width() * 1.5) * (1.0 + 0.06 * near);
+    art::agent_figure(ui, frame, name, rect.center().x, rect.top() + rect.height() * 0.06 - 6.0 * near, height, 1.0);
+    poster_foot(ui, rect);
+}
+
+/// The dark a poster's words stand on.
+pub fn poster_foot(ui: &Ui, rect: Rect) {
+    let ground = BG.gamma_multiply(0.93);
+    let base = rect.with_min_y(rect.bottom() - 14.0);
+    let fade = Rect::from_min_max(pos2(rect.left(), rect.top() + rect.height() * 0.42), base.right_top());
+    art::wash_down(ui, fade, Color32::TRANSPARENT, ground);
+    ui.painter().rect_filled(base, CornerRadius { nw: 0, ne: 0, ..theme::CARD }, ground);
 }
 
 pub struct Figure {
@@ -241,30 +352,22 @@ impl Figure {
     }
 }
 
-/// Headline numbers in one strip.
+/// Headline numbers side by side, each over its own name.
 pub fn figures(ui: &mut Ui, items: &[Figure]) {
-    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 72.0), Sense::hover());
-    let width = rect.width() / items.len() as f32;
-    let painter = ui.painter();
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 74.0), Sense::hover());
+    let width = (rect.width() / items.len() as f32).min(210.0);
     for (index, item) in items.iter().enumerate() {
         let left = rect.left() + width * index as f32;
-        let x = if index == 0 { left } else { left + 20.0 };
-        if index > 0 {
-            painter.vline(left, rect.y_range().shrink(14.0), Stroke::new(1.0, LINE));
-        }
-        painter.text(pos2(x, rect.top() + 14.0), Align2::LEFT_TOP, item.label, theme::body(13.0), SOFT);
-        let value =
-            painter.text(pos2(x, rect.bottom() - 11.0), Align2::LEFT_BOTTOM, &item.value, theme::poster(20.0), TEXT);
+        let change = item.change.as_ref().map_or(0.0, |_| 44.0);
+        let base = pos2(left, rect.top() + 46.0);
+        let room = width - 14.0 - change;
+        let value = paint_fitted(ui, base, Align2::LEFT_BOTTOM, &item.value, 38.0, room, TEXT);
         if let Some((change, better)) = &item.change {
+            let at = value.right_bottom() + vec2(8.0, -7.0);
             let color = if *better { WIN } else { LOSS };
-            painter.text(
-                pos2(value.right() + 8.0, value.bottom() - 4.0),
-                Align2::LEFT_BOTTOM,
-                change,
-                theme::number(13.0),
-                color,
-            );
+            ui.painter().text(at, Align2::LEFT_BOTTOM, change, theme::number(13.0), color);
         }
+        ui.painter().text(base + vec2(0.0, 2.0), Align2::LEFT_TOP, item.label, theme::body(14.0), SOFT);
         let cell = Rect::from_min_size(pos2(left, rect.top()), vec2(width, rect.height()));
         let spoken = format!("{}: {}", item.label, item.value);
         ui.interact(cell, ui.scope_id().with(("figure", index, item.label)), Sense::hover())
@@ -316,7 +419,7 @@ pub struct Hero<'a> {
 /// width of the window. `controls` go under the name, `invite` under the rank.
 pub fn hero(ui: &mut Ui, hero: &Hero, controls: impl FnOnce(&mut Ui), invite: Option<impl FnOnce(&mut Ui, Rect)>) {
     let more = if invite.is_some() { INVITED } else { 0.0 };
-    backdrop(ui, hero.scene, 620.0 + more);
+    backdrop(ui, hero.scene, 648.0 + more);
     let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), HERO + more), Sense::hover());
     let who = &mut ui.new_child(UiBuilder::new().max_rect(area));
     who.spacing_mut().item_spacing.y = 8.0;
@@ -530,28 +633,11 @@ pub fn rr(game: &Match) -> (String, Color32) {
     }
 }
 
-/// A titled part of a side panel, with a rule above all but the first.
-pub fn panel_part(ui: &mut Ui, first: bool, name: &str, note: &str, add: impl FnOnce(&mut Ui)) {
-    if !first {
-        ui.add_space(14.0);
-        let line = ui.max_rect().expand2(vec2(18.0, 0.0)).x_range();
-        ui.painter().hline(line, ui.cursor().top(), Stroke::new(1.0, LINE));
-        ui.add_space(14.0);
-    }
-    ui.horizontal(|ui| {
-        ui.label(text(name, theme::medium(14.0), TEXT));
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ui.label(text(note, theme::number(13.0), MUTED));
-        });
-    });
-    add(ui);
-}
-
 /// A share of the available width, from 0 to 100.
 pub fn meter(ui: &mut Ui, width: f32, percent: f64, color: Color32) {
     let (rect, _) = ui.allocate_exact_size(vec2(width, 6.0), Sense::hover());
     let filled = rect.width() * (percent as f32 / 100.0).clamp(0.0, 1.0);
-    ui.painter().rect_filled(rect, CornerRadius::same(3), LINE);
+    ui.painter().rect_filled(rect, CornerRadius::same(3), Color32::from_white_alpha(34));
     ui.painter().rect_filled(rect.with_max_x(rect.left() + filled), CornerRadius::same(3), color);
 }
 
@@ -566,10 +652,10 @@ pub fn result_color(result: MatchResult) -> Color32 {
 /// A centred message with room for one or two next steps.
 pub fn message(ui: &mut Ui, heading: &str, detail: &str, add: impl FnOnce(&mut Ui)) {
     ui.add_space((ui.available_height() * 0.22).clamp(24.0, 160.0));
-    ui.vertical_centered(|ui| {
-        ui.set_max_width(ui.available_width().min(440.0));
-        ui.label(text(heading, theme::semibold(20.0), TEXT));
-        muted(ui, detail);
+    ui.vertical(|ui| {
+        ui.set_max_width(ui.available_width().min(600.0));
+        ui.label(display(heading, 64.0));
+        ui.label(text(detail, theme::body(16.0), SOFT));
         ui.add_space(12.0);
         add(ui);
     });

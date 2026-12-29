@@ -1,14 +1,14 @@
 use aventas_core::model::{Breakdown, RankRef, Statistics};
 use aventas_core::rank;
-use eframe::egui::{Align2, Color32, CornerRadius, Rect, Role, Sense, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2};
+use eframe::egui::{Align2, Color32, Rect, Role, Sense, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2};
 
-use super::overview::top;
+use super::breakdown::{Kind, posters};
 use crate::state::{Action, Data, Page};
-use crate::theme::{self, BG, EDGE, MUTED, TEXT};
-use crate::widgets::{message, muted, quiet, remote, section};
-use crate::{art, format};
+use crate::theme::{self, BG, MUTED, SOFT, TEXT};
+use crate::widgets::{PAGE_TOP, arrive, message, paint_fitted, remote, secondary, section, text};
+use crate::{art, format, stage};
 
-const STAGE: f32 = 240.0;
+const STAGE: f32 = 560.0;
 
 struct Side<'a> {
     name: String,
@@ -18,12 +18,7 @@ struct Side<'a> {
 }
 
 pub fn compare(ui: &mut Ui, data: &Data, actions: &mut Vec<Action>) {
-    if let Page::Player(handle) = back_to(data)
-        && quiet(ui, "Back to profile").clicked()
-    {
-        actions.push(Action::Go(Page::Player(handle)));
-    }
-    ui.add_space(4.0);
+    let corner = Rect::from_min_size(ui.cursor().min, vec2(220.0, 38.0));
     remote(ui, &data.player, actions, |ui, found, actions| {
         remote(ui, &data.dashboard, actions, |ui, me, _| {
             let them = &found.player;
@@ -56,84 +51,102 @@ pub fn compare(ui: &mut Ui, data: &Data, actions: &mut Vec<Action>) {
                     agent: their_agent.as_deref(),
                 },
             ];
-            stage(ui, &sides);
-            ui.add_space(8.0);
-            figures(ui, &me.statistics, theirs, &sides[1].name);
-            muted(
-                ui,
+            face_off(ui, &sides, &me.statistics, theirs);
+            ui.label(text(
                 format!("Across {} of your competitive matches and {} of theirs.", me.statistics.games, theirs.games),
-            );
-            ui.spacing_mut().item_spacing.x = 48.0;
-            ui.columns(2, |columns| {
-                let theirs = format!("{}'s most played", sides[1].name);
-                let picks =
-                    [("Your most played", &me.agents, &me.maps), (theirs.as_str(), &them.top_agents, &them.top_maps)];
-                for (ui, (heading, agents, maps)) in columns.iter_mut().zip(picks) {
-                    ui.spacing_mut().item_spacing.x = 8.0;
-                    section(ui, heading);
-                    top(ui, &agents[..agents.len().min(3)], art::agent_icon, Vec2::splat(28.0));
-                    ui.add_space(8.0);
-                    let strip = |ui: &Ui, rect: Rect, name: &str| _ = art::map_strip(ui, rect, name, 4.into());
-                    top(ui, &maps[..maps.len().min(3)], strip, vec2(48.0, 28.0));
-                }
-            });
-            muted(ui, "Bars show win rate.");
+                theme::body(14.0),
+                SOFT,
+            ));
+            let whose = format!("{}'s most played", sides[1].name);
+            for (heading, agents, maps) in
+                [("Your most played", &me.agents, &me.maps), (whose.as_str(), &them.top_agents, &them.top_maps)]
+            {
+                section(ui, heading);
+                posters(ui, Kind::Agent, agents, false);
+                ui.add_space(4.0);
+                posters(ui, Kind::Map, maps, false);
+            }
         });
     });
+    // Last, so it lies on top of the scene.
+    let ui = &mut ui.new_child(UiBuilder::new().max_rect(corner));
+    ui.painter().rect_filled(corner.with_max_x(corner.left() + 122.0), theme::PILL, BG.gamma_multiply(0.8));
+    if let Page::Player(handle) = back_to(data)
+        && secondary(ui, "Back to profile").clicked()
+    {
+        actions.push(Action::Go(Page::Player(handle)));
+    }
 }
 
 fn back_to(data: &Data) -> Page {
     data.player.data.as_ref().map_or(Page::Players, |p| Page::Player(p.player.summary.handle.clone()))
 }
 
-/// Both players facing the middle, each in front of their own map.
-fn stage(ui: &mut Ui, sides: &[Side; 2]) {
-    let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), STAGE), Sense::hover());
-    let r = theme::CARD;
-    for (index, side) in sides.iter().enumerate() {
-        let mine = index == 0;
-        let half = if mine { area.with_max_x(area.center().x - 2.0) } else { area.with_min_x(area.center().x + 2.0) };
-        let corners = if mine { CornerRadius { ne: 0, se: 0, ..r } } else { CornerRadius { nw: 0, sw: 0, ..r } };
-        art::map_splash(ui, half, side.map.unwrap_or_default(), corners);
-        ui.painter().rect_filled(half, corners, BG.gamma_multiply(0.45));
-        let (dark, clear) = (BG.gamma_multiply(0.9), Color32::TRANSPARENT);
-        let (from, to) = if mine { (dark, clear) } else { (clear, dark) };
-        art::wash(ui, half, from, to);
-        let figure = if mine {
-            Rect::from_min_max(pos2(half.right() - 250.0, half.top() + 10.0), half.max)
-        } else {
-            Rect::from_min_max(half.min + vec2(0.0, 10.0), pos2(half.left() + 250.0, half.bottom()))
-        };
-        if let Some(agent) = side.agent {
-            art::agent_portrait(ui, figure, agent, 1.6, CornerRadius::ZERO);
-        }
-        let (x, align) =
-            if mine { (half.left() + 24.0, Align2::LEFT_CENTER) } else { (half.right() - 24.0, Align2::RIGHT_CENTER) };
-        let painter = ui.painter().with_clip_rect(half);
-        let y = half.top() + 78.0;
-        painter.text(pos2(x, y), align, &side.name, theme::poster(30.0), TEXT);
-        painter.text(pos2(x, y - 32.0), align, if mine { "You" } else { "Them" }, theme::body(14.0), TEXT);
-        let label = format!("{}, {} RR", rank::label(side.rank), side.rank.rr);
-        let emblem = if mine { x + 18.0 } else { x - 18.0 };
-        let drawn = art::rank_emblem(ui, Rect::from_center_size(pos2(emblem, y + 42.0), Vec2::splat(36.0)), side.rank);
-        let shift = if !drawn {
-            0.0
-        } else if mine {
-            46.0
-        } else {
-            -46.0
-        };
-        painter.text(pos2(x + shift, y + 42.0), align, &label, theme::medium(16.0), TEXT);
-        ui.interact(half, ui.scope_id().with(("side", index)), Sense::hover())
-            .widget_info(|| WidgetInfo::labeled(Role::Label, true, format!("{}: {label}", side.name)));
-    }
-}
-
 type Metric = (&'static str, fn(&Statistics) -> f64, fn(f64) -> String);
 
-/// One line per measure, with bars growing out from the middle. Bars start at
-/// zero, so their lengths compare fairly.
-fn figures(ui: &mut Ui, mine: &Statistics, theirs: &Statistics, name: &str) {
+/// Both players from edge to edge, each in their own agent's light, with every
+/// measure between them and the better side of it lit.
+fn face_off(ui: &mut Ui, sides: &[Side; 2], mine: &Statistics, theirs: &Statistics) {
+    let window = ui.clip_rect();
+    let (page, _) = ui.allocate_exact_size(vec2(ui.available_width(), STAGE), Sense::hover());
+    let area = Rect::from_x_y_ranges(window.x_range(), (page.top() - PAGE_TOP)..=page.bottom());
+    let sway = stage::sway(ui);
+    let shown = arrive(ui, ("face-off", &sides[1].name), 0.6);
+    let lights = [0, 1].map(|side| sides[side].agent.map_or(SOFT, |agent| art::agent_light(ui, agent)));
+    let middle = page.center().x;
+    for (index, side) in sides.iter().enumerate() {
+        let way = if index == 0 { -1.0 } else { 1.0 };
+        let half = if index == 0 { area.with_max_x(middle) } else { area.with_min_x(middle) };
+        let mut lit = ui.new_child(UiBuilder::new().max_rect(half));
+        lit.set_clip_rect(half.intersect(window));
+        art::map_splash(&lit, half.expand(14.0).translate(sway * -6.0), side.map.unwrap_or_default(), 0.into());
+        ui.painter().rect_filled(half, 0, BG.gamma_multiply(0.78));
+        let x = middle + way * (page.width() * 0.33 + (1.0 - shown) * 70.0) + sway.x * 9.0;
+        let source = pos2(x, area.top() + 270.0);
+        stage::glow(&lit, source, vec2(half.width() * 0.72, 400.0), lights[index], 0.6 * shown);
+        if let Some(agent) = side.agent {
+            art::agent_figure(&lit, half, agent, x, area.top() + 84.0, 860.0, shown);
+        }
+    }
+    art::wash_down(ui, area.with_min_y(area.bottom() - 330.0), Color32::TRANSPARENT, BG);
+    // Dark behind the figures, so both sides read.
+    let column = 250.0;
+    let clear = Color32::TRANSPARENT;
+    let shade = BG.gamma_multiply(0.86);
+    art::wash(ui, Rect::from_x_y_ranges((middle - column)..=middle, area.y_range()), clear, shade);
+    art::wash(ui, Rect::from_x_y_ranges(middle..=(middle + column), area.y_range()), shade, clear);
+
+    for (index, side) in sides.iter().enumerate() {
+        let left = index == 0;
+        let x = if left { page.left() } else { page.right() };
+        let align = |bottom: bool| match (left, bottom) {
+            (true, true) => Align2::LEFT_BOTTOM,
+            (true, false) => Align2::LEFT_CENTER,
+            (false, true) => Align2::RIGHT_BOTTOM,
+            (false, false) => Align2::RIGHT_CENTER,
+        };
+        let y = page.bottom() - 26.0;
+        let emblem = pos2(if left { x + 24.0 } else { x - 24.0 }, y);
+        let drawn = art::rank_emblem(ui, Rect::from_center_size(emblem, Vec2::splat(48.0)), side.rank);
+        let shift = if !drawn {
+            0.0
+        } else if left {
+            58.0
+        } else {
+            -58.0
+        };
+        let label = format!("{}, {} RR", rank::label(side.rank), side.rank.rr);
+        ui.painter().text(pos2(x + shift, y), align(false), &label, theme::semibold(16.0), TEXT);
+        let base = pos2(x, y - 28.0);
+        let name = paint_fitted(ui, base, align(true), &side.name, 76.0, page.width() * 0.34, TEXT);
+        let you = if left { "You" } else { "Them" };
+        let above = pos2(x, name.top() + 4.0);
+        ui.painter().text(above, align(true), you, theme::semibold(16.0), lights[index]);
+        let place = Rect::from_two_pos(pos2(x, y + 24.0), pos2(x + if left { 300.0 } else { -300.0 }, name.top()));
+        ui.interact(place, ui.scope_id().with(("side", index)), Sense::hover())
+            .widget_info(|| WidgetInfo::labeled(Role::Label, true, format!("{}: {label}", side.name)));
+    }
+
     let metrics: [Metric; 5] = [
         ("Win rate", |s| s.win_rate, format::percent),
         ("K/D", |s| s.kd, format::ratio),
@@ -141,27 +154,29 @@ fn figures(ui: &mut Ui, mine: &Statistics, theirs: &Statistics, name: &str) {
         ("Damage per round", |s| s.adr, format::int),
         ("Headshots", |s| s.headshot_percent, format::percent),
     ];
-    for (label, value, show) in metrics {
+    let top = page.top() + 44.0;
+    let step = (page.bottom() - top) / metrics.len() as f32;
+    for (index, (label, value, show)) in metrics.into_iter().enumerate() {
         let (a, b) = (value(mine), value(theirs));
-        let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::hover());
-        response.widget_info(|| {
-            WidgetInfo::labeled(Role::Label, true, format!("{label}: you {}, {name} {}", show(a), show(b)))
-        });
-        let ui = &ui.new_child(UiBuilder::new().max_rect(row));
-        let (painter, y) = (ui.painter(), row.center().y);
-        painter.text(row.center(), Align2::CENTER_CENTER, label, theme::body(14.0), MUTED);
-        let longest = a.max(b).max(f64::EPSILON);
         // Equal once rounded means neither is ahead.
         let level = show(a) == show(b);
-        let reach = row.width() / 2.0 - 80.0 - 70.0;
-        for (value, side, ahead) in [(a, -1.0, a > b), (b, 1.0, b > a)] {
-            let start = row.center().x + side * 80.0;
-            let end = start + side * reach * (value / longest) as f32;
-            let bar = Rect::from_two_pos(pos2(start, y - 4.0), pos2(end, y + 4.0));
-            painter.rect_filled(bar, CornerRadius::same(3), if side < 0.0 { TEXT } else { EDGE });
-            let align = if side < 0.0 { Align2::RIGHT_CENTER } else { Align2::LEFT_CENTER };
-            let color = if ahead || level { TEXT } else { MUTED };
-            painter.text(pos2(end + side * 12.0, y), align, show(value), theme::poster(16.0), color);
+        let row = Rect::from_min_size(pos2(middle - 210.0, top + step * index as f32), vec2(420.0, step));
+        let y = row.center().y;
+        ui.painter().text(pos2(middle, y), Align2::CENTER_CENTER, label, theme::body(14.0), SOFT);
+        for (value, way, ahead, light) in [(a, -1.0, a > b, lights[0]), (b, 1.0, b > a, lights[1])] {
+            let align = if way < 0.0 { Align2::RIGHT_CENTER } else { Align2::LEFT_CENTER };
+            let won = ahead && !level;
+            let ink = if won || level { TEXT } else { MUTED };
+            let size = if won { 48.0 } else { 34.0 };
+            let place = paint_fitted(ui, pos2(middle + way * 84.0, y), align, &show(value), size, 130.0, ink);
+            if won {
+                let line =
+                    Rect::from_center_size(pos2(place.center().x, place.bottom() + 1.0), vec2(place.width(), 3.0));
+                ui.painter().rect_filled(line, 2, light);
+            }
         }
+        let spoken = format!("{label}: you {}, {} {}", show(a), sides[1].name, show(b));
+        ui.interact(row, ui.scope_id().with(("measure", index)), Sense::hover())
+            .widget_info(|| WidgetInfo::labeled(Role::Label, true, &spoken));
     }
 }

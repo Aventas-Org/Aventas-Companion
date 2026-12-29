@@ -18,6 +18,19 @@ pub fn set_playing(ctx: &Context, playing: bool) {
     ctx.data_mut(|data| data.insert_temp(Id::NULL, Playing(playing)));
 }
 
+#[derive(Clone, Copy)]
+struct Light(Color32);
+
+/// Remembers the colour a page is lit in, for the frame around it.
+pub fn set_light(ui: &Ui, color: Color32) {
+    ui.data_mut(|data| data.insert_temp(Id::NULL, Light(color)));
+}
+
+/// The colour the open page is lit in.
+pub fn light(ui: &Ui) -> Color32 {
+    ui.data(|data| data.get_temp::<Light>(Id::NULL)).map_or(Color32::WHITE, |light| light.0)
+}
+
 /// Whether things may move at all.
 pub fn moving(ui: &Ui) -> bool {
     let playing = ui.data(|data| data.get_temp::<Playing>(Id::NULL)).is_some_and(|p| p.0);

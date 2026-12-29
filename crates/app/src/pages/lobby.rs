@@ -4,8 +4,8 @@ use aventas_core::art::Slot;
 use aventas_core::model::Match;
 use aventas_core::rounds::{HalfStats, Hits, Kill, Lobby, LobbyPlayer, Mine, Outcome, Round, Side, Tally};
 use eframe::egui::{
-    Align, Align2, CornerRadius, CursorIcon, Layout, Pos2, Rect, Role, Sense, Shape, Stroke, Ui, Vec2, WidgetInfo,
-    pos2,
+    Align, Align2, Color32, CornerRadius, CursorIcon, Layout, Pos2, Rect, Role, Sense, Shape, Stroke, Ui, Vec2,
+    WidgetInfo, pos2,
     text::{LayoutJob, TextFormat},
     vec2,
 };
@@ -15,7 +15,7 @@ use crate::art;
 use crate::format;
 use crate::state::Action;
 use crate::table::{self, Cell, Column, left, right};
-use crate::theme::{self, EDGE, HOVER, LOSS, MUTED, PANEL, SOFT, TEXT, WIN};
+use crate::theme::{self, EDGE, LOSS, MUTED, PANEL, SOFT, TEXT, WIN};
 use crate::widgets::{Figure, display, figures, focus_ring, meter, muted, section, text};
 
 const PLAYERS: [Column; 10] = [
@@ -58,7 +58,7 @@ pub fn scoreboard(ui: &mut Ui, lobby: &Lobby, game: &Match) {
                 player_row(player, tally, &best, mark)
             })
             .collect();
-        table::show(ui, team(side), &PLAYERS, None, &rows, false);
+        table::show(ui, team(side), &PLAYERS, None, &rows);
     }
     versus(ui, lobby, &tallies);
     ui.add_space(12.0);
@@ -175,10 +175,10 @@ pub fn timeline(ui: &mut Ui, lobby: &Lobby, picked: Option<usize>, actions: &mut
     let count = lobby.rounds.len();
     let breaks = (count.saturating_sub(1) / HALF).min(2);
     let gap = 18.0;
-    let step = ((ui.available_width() - gap * breaks as f32) / count.max(1) as f32).min(56.0);
-    let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), 118.0), Sense::hover());
-    let tiles = area.with_max_y(area.top() + 92.0);
-    let middle = area.top() + 36.0;
+    let step = ((ui.available_width() - gap * breaks as f32) / count.max(1) as f32).min(64.0);
+    let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), 150.0), Sense::hover());
+    let tiles = area.with_max_y(area.top() + 122.0);
+    let middle = area.top() + 51.0;
     for (index, round) in lobby.rounds.iter().enumerate() {
         let x = area.left() + step * index as f32 + gap * (index / HALF).min(2) as f32;
         let slot = Rect::from_min_size(pos2(x, area.top()), vec2(step, tiles.height()));
@@ -188,18 +188,22 @@ pub fn timeline(ui: &mut Ui, lobby: &Lobby, picked: Option<usize>, actions: &mut
         let on = picked == Some(index);
         response.widget_info(|| WidgetInfo::selected(Role::Button, true, on, &words));
         if on || response.hovered() {
-            ui.painter().rect_filled(slot.shrink2(vec2(1.0, 0.0)), 6, if on { HOVER } else { PANEL });
+            ui.painter().rect_filled(
+                slot.shrink2(vec2(1.0, 0.0)),
+                6,
+                Color32::from_white_alpha(if on { 44 } else { 22 }),
+            );
         }
         let color = if round.won { WIN } else { LOSS };
-        let (top, bottom) = if round.won { (middle - 30.0, middle - 2.0) } else { (middle + 2.0, middle + 30.0) };
-        let bar = Rect::from_min_max(pos2(slot.left() + 4.0, top), pos2(slot.right() - 4.0, bottom));
+        let (top, bottom) = if round.won { (middle - 45.0, middle - 2.0) } else { (middle + 2.0, middle + 45.0) };
+        let bar = Rect::from_min_max(pos2(slot.left() + 2.0, top), pos2(slot.right() - 2.0, bottom));
         ui.painter().rect_filled(bar, CornerRadius::same(4), color);
         if mine.kills > 0 {
             let at = bar.center();
-            ui.painter().text(at, Align2::CENTER_CENTER, mine.kills, theme::semibold(14.0), theme::BG);
+            ui.painter().text(at, Align2::CENTER_CENTER, mine.kills, theme::poster(18.0), theme::BG);
         }
         // How it ended goes in the half the tile leaves empty.
-        let empty = pos2(slot.center().x, if round.won { middle + 16.0 } else { middle - 16.0 });
+        let empty = pos2(slot.center().x, if round.won { middle + 20.0 } else { middle - 20.0 });
         ending(ui, empty, round.outcome);
         let number = pos2(slot.center().x, tiles.bottom() - 10.0);
         let ink = if on { TEXT } else { MUTED };
@@ -529,5 +533,5 @@ fn duels(ui: &mut Ui, lobby: &Lobby) {
             ]
         })
         .collect();
-    table::show(ui, "duels", &DUELS, None, &rows, false);
+    table::show(ui, "duels", &DUELS, None, &rows);
 }

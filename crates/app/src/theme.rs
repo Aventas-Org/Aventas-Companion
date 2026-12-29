@@ -64,8 +64,8 @@ pub fn logo(ctx: &egui::Context) -> egui::TextureHandle {
 pub const RADIUS: CornerRadius = CornerRadius::same(10);
 /// Pictures and panels.
 pub const CARD: CornerRadius = CornerRadius::same(14);
-/// Buttons, which are always 32 high.
-pub const PILL: CornerRadius = CornerRadius::same(16);
+/// Buttons, which are always 38 high.
+pub const PILL: CornerRadius = CornerRadius::same(19);
 
 fn family(name: &str) -> FontFamily {
     FontFamily::Name(name.into())
@@ -127,7 +127,7 @@ pub fn install(ctx: &egui::Context) {
         ]
         .into();
         style.spacing.item_spacing = Vec2::new(8.0, 8.0);
-        style.spacing.button_padding = Vec2::new(14.0, 7.0);
+        style.spacing.button_padding = Vec2::new(16.0, 7.0);
         style.spacing.interact_size.y = 32.0;
         style.interaction.selectable_labels = false;
 

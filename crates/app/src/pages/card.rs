@@ -1,5 +1,6 @@
 //! The player's own card, to tilt, turn over and share.
 
+use aventas_core::model::RankRef;
 use aventas_core::rank;
 use eframe::egui::{CursorIcon, Key, Rect, Role, Sense, Ui, UiBuilder, WidgetInfo, pos2, vec2};
 
@@ -8,11 +9,14 @@ use crate::share::{Face, Subject};
 use crate::stage;
 use crate::state::{Action, Data, Page, View};
 use crate::theme::{self, SOFT, TEXT};
-use crate::widgets::{PAGE_TOP, display, focus_ring, message, muted, primary, quiet, remote, secondary, text};
+use crate::widgets::{
+    PAGE_TOP, Scene, display, focus_ring, message, muted, primary, quiet, remote, secondary, set, text,
+};
 
 pub fn card(ui: &mut Ui, data: &Data, view: &View, actions: &mut Vec<Action>) {
     remote(ui, &data.dashboard, actions, |ui, dashboard, actions| {
         let Some(face) = Face::of(dashboard) else {
+            set(ui, Scene::default());
             message(ui, "No card yet", "Play a match and your card will be made from it.", |ui| {
                 if quiet(ui, "Back to Overview").clicked() {
                     actions.push(Action::Go(Page::Overview));
@@ -71,6 +75,19 @@ pub fn card(ui: &mut Ui, data: &Data, view: &View, actions: &mut Vec<Action>) {
             actions.push(Action::Go(Page::Story));
         }
     });
+}
+
+/// The card at rest in `place`, a way into its own page. Says whether it was
+/// picked, or nothing when it isn't drawn yet.
+pub(super) fn resting(ui: &mut Ui, data: &Data, rank: &RankRef, place: Rect) -> Option<bool> {
+    data.card.front.as_ref()?;
+    let response = ui.interact(place, ui.scope_id().with("card"), Sense::click());
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, true, "Your card"));
+    let near = ui.ctx().animate_bool_responsive(response.id, response.hovered() || response.has_focus());
+    let held = foil::held(ui, place);
+    let hold = Hold { turn: held.turn - 0.28 * (1.0 - near), roll: 0.12 * (1.0 - near), ..held };
+    foil::draw(ui, place.scale_from_center(1.0 + 0.06 * near), &data.card, Finish::of(rank), hold);
+    Some(response.on_hover_cursor(CursorIcon::PointingHand).clicked())
 }
 
 /// The card in `place`, or what is keeping it.

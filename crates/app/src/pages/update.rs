@@ -29,7 +29,7 @@ pub fn new_version(ui: &Ui, release: &Release, update: &Update, actions: &mut Ve
                 .inner_margin(20)
                 .show(ui, |ui| {
                     ui.set_width(320.0);
-                    ui.label(display("New update", 22.0));
+                    ui.label(display("New update", 30.0));
                     muted(ui, format!("Version {} is ready. You have {}.", release.version, aventas_core::VERSION));
                     if !release.notes.trim().is_empty() {
                         ui.add_space(6.0);

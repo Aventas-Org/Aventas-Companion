@@ -19,10 +19,13 @@ You don't need a tester account for parts 1 to 5: they use sample data.
 
 ## 3. Every page
 
-- [ ] 3.1 Click each entry on the left. Nothing is cut off, overlapping or empty.
+- [ ] 3.1 Click each page along the top, and Settings at its right. Nothing is cut off, overlapping or empty.
 - [ ] 3.2 On **Matches**, open a match. It opens on a full page with its stats, a score and a grade. Press Esc to go back to the list.
 - [ ] 3.3 On **Grind**, you see a level, four missions, badges and agents.
 - [ ] 3.4 On **Overview**, choose **All insights** further down.
+
+- [ ] 3.5 On **Matches**, move the mouse down the list. The agent and map at the right change to the match you point at.
+- [ ] 3.6 On **Progress**, point along the climb. It shows your rank and RR on that date.
 
 ## 4. Share cards
 

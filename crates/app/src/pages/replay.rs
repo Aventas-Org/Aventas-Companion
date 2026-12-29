@@ -13,10 +13,10 @@ use eframe::egui::{
 
 use super::lobby::who;
 use crate::art::{self, Found, Plan};
-use crate::format;
 use crate::state::{Action, Replay};
 use crate::theme::{self, BG, CARD, EDGE, HOVER, LINE, LOSS, MUTED, PANEL, SOFT, TEXT, WIN};
 use crate::widgets::{PAGE_TOP, display, focus_ring, muted, primary, quiet, secondary, segmented, text};
+use crate::{chrome, format};
 
 /// How long the last moment stays before the replay stops, in milliseconds.
 const AFTER: f32 = 1_500.0;
@@ -102,7 +102,7 @@ pub fn replay(ui: &mut Ui, lobby: &Lobby, game: &Match, index: usize, view: Repl
     ui.add_space(20.0);
     let gap = 36.0;
     // Small enough that the map and its controls are on screen together.
-    let room = ui.ctx().content_rect().height() - PAGE_TOP - CONTROLS;
+    let room = ui.ctx().content_rect().height() - PAGE_TOP - chrome::FOOTER - CONTROLS;
     let map = ((ui.available_width() - gap) * 0.54).min(room).clamp(380.0, 760.0).floor();
     let side = (ui.available_width() - gap - map).min(640.0);
     ui.horizontal_top(|ui| {

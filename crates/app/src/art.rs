@@ -21,7 +21,7 @@ use eframe::egui::{
 use image::imageops::{self, FilterType};
 use image::{ImageFormat, ImageReader, Limits, RgbaImage};
 
-use crate::theme::{self, BG, HOVER, MUTED, PANEL};
+use crate::theme::{self, BG, MUTED, PANEL};
 
 const WORKERS: usize = 4;
 const RETRY: Duration = Duration::from_secs(60);
@@ -523,8 +523,8 @@ fn gradient(ui: &Ui, rect: Rect, from: Color32, to: Color32, down: bool) {
 }
 
 /// Darkens a strip under the words at its left and fades its right into the page.
-pub fn blend_strip(ui: &Ui, rect: Rect, hovered: bool) {
-    let ground = if hovered { HOVER } else { BG };
+pub fn blend_strip(ui: &Ui, rect: Rect) {
+    let ground = BG;
     let split = lerp(rect.x_range(), 0.55);
     wash(ui, rect.with_max_x(split), ground.gamma_multiply(0.85), ground.gamma_multiply(0.15));
     wash(ui, rect.with_min_x(split), ground.gamma_multiply(0.15), ground);

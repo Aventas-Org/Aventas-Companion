@@ -94,7 +94,7 @@ fn shoot<T>(window: &mut Harness<'static, T>, name: &str) {
 }
 
 #[test]
-fn the_rail_reaches_every_page() {
+fn the_menu_reaches_every_page() {
     let mut window = sample();
     window.get_by_label("Most played agents");
     for (page, label) in Page::NAV {
@@ -107,8 +107,8 @@ fn the_rail_reaches_every_page() {
 
 /// Everything on the overview, including what usually needs scrolling.
 #[test]
-fn the_overview_shows_its_side_panel() {
-    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1300.0]);
+fn the_overview_leads_to_progress() {
+    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 2500.0]);
     window.get_by_label("Rank over time");
     window.get_by_label("What stands out");
     shoot(&mut window, "overview-tall");
@@ -119,7 +119,7 @@ fn the_overview_shows_its_side_panel() {
 
 #[test]
 fn a_match_opens_on_a_page_of_its_own() {
-    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1500.0]);
+    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 2200.0]);
     go(&mut window, Page::Matches);
     window.get_all_by_label_contains("Match Win on Bind as Jett").next().unwrap().click();
     window.run_steps(4);
@@ -387,7 +387,7 @@ fn the_level_waits_for_every_match() {
 
 #[test]
 fn every_insight_is_listed() {
-    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1600.0]);
+    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 2500.0]);
     window.get_by_label("All insights").click();
     window.run_steps(4);
     assert_eq!(app(&mut window).page(), &Page::Insights);
@@ -729,6 +729,11 @@ fn the_update_window_offers_to_install() {
         let mut window =
             Harness::builder().with_pixels_per_point(scale()).with_size(update_window::SIZE).build_ui_state(
                 move |ui, choice: &mut Option<update_window::Choice>| {
+                    if let Some(dir) = std::env::var_os("AVENTAS_ART")
+                        && ui.ctx().data(|d| d.get_temp::<Art>(eframe::egui::Id::NULL)).is_none()
+                    {
+                        Art::install(ui.ctx(), dir.into());
+                    }
                     theme::install(ui.ctx());
                     *choice = update_window::draw(ui, "9.0.0", &notes).or(*choice);
                 },
@@ -997,6 +1002,10 @@ fn picking_a_round_brings_the_map_into_view() {
     {
         let mut window = open(Demo::default(), Mode::Sample, size);
         go(&mut window, latest_match());
+        // The rounds start below the smallest window.
+        if size[1] < 700.0 {
+            scroll_match(&mut window, 300.0);
+        }
         window.get_by_label("Rounds").click();
         window.run_steps(4);
         window.get_by_label_contains("Round 5, ").click();

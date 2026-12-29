@@ -16,7 +16,8 @@ use aventas_core::settings::Settings;
 use aventas_core::update::{self, Release, UpdateError};
 use aventas_core::{SITE, token};
 use eframe::egui::{
-    self, CentralPanel, Frame, Key, ScrollArea, TextureHandle, TextureOptions, Ui, UiBuilder, ViewportCommand, vec2,
+    self, Align, CentralPanel, Frame, Key, Layout, ScrollArea, TextureHandle, TextureOptions, Ui, UiBuilder,
+    ViewportCommand, vec2,
 };
 use eframe::egui_wgpu::RenderState;
 
@@ -35,7 +36,7 @@ use crate::widgets::{PAGE_TOP, arrive, quiet, text};
 
 const MATCH_PAGE: usize = 200;
 /// Lines get hard to follow past this; wider windows centre the page.
-const PAGE_WIDTH: f32 = 1240.0;
+const PAGE_WIDTH: f32 = 1360.0;
 const GAME_POLL: Duration = Duration::from_secs(10);
 /// Scores settle on Riot's side shortly after a match; don't refresh too early.
 const REFRESH_AFTER_GAME: Duration = Duration::from_secs(90);
@@ -1048,18 +1049,23 @@ impl App {
             CentralPanel::default().frame(Frame::new().fill(theme::BG)).show(ui, |ui| {
                 pages::sign_in(ui, &self.logo, self.sign_in, self.notice.as_deref(), &mut actions);
             });
-            chrome::strip(ui, 0.0, 0.0, false, |_| {});
+            chrome::strip(ui, 0.0, |_, _| {});
         } else if self.view.page == Page::Welcome {
             CentralPanel::default().frame(Frame::new().fill(theme::BG)).show(ui, |ui| {
                 let notice = self.notice.as_deref();
                 pages::welcome(ui, &self.data, &mut self.settings, &mut self.view, notice, now_ms(), &mut actions);
             });
-            chrome::strip(ui, 0.0, 0.0, false, |_| {});
+            chrome::strip(ui, 0.0, |_, _| {});
         } else if self.view.page == Page::Story {
             CentralPanel::default().frame(Frame::new().fill(theme::BG)).show(ui, |ui| {
                 pages::story(ui, &self.data, &self.view, &mut actions);
             });
-            chrome::strip(ui, 0.0, 0.0, false, |ui| pages::story_controls(ui, self.view.telling, &mut actions));
+            chrome::strip(ui, 0.0, |ui, bar| {
+                let row = Layout::left_to_right(Align::Center);
+                let bar = bar.with_min_x(bar.left() + chrome::MARGIN);
+                let ui = &mut ui.new_child(UiBuilder::new().max_rect(bar).layout(row));
+                pages::story_controls(ui, self.view.telling, &mut actions);
+            });
         } else {
             CentralPanel::default().frame(Frame::new().fill(theme::BG)).show(ui, |ui| self.pages(ui, &mut actions));
         }
@@ -1074,30 +1080,43 @@ impl App {
         }
     }
 
-    /// The page, under the rail and the strip.
+    /// The page, under the strip and above the footer.
     fn pages(&mut self, ui: &mut Ui, actions: &mut Vec<Action>) {
-        let full = ui.max_rect();
-        chrome::rail(ui, &self.logo, &self.view.page.section(), self.game_running, actions);
-
+        let news = self.news();
+        let mut full = ui.max_rect();
+        if news.is_some() {
+            full.max.y -= chrome::FOOTER;
+        }
         let body = &mut ui.new_child(UiBuilder::new().max_rect(full).id_salt("page"));
         body.set_clip_rect(full);
+        stage::set_light(ui, theme::accent(ui.ctx()));
         // A salt per page so each one opens at the top, and the list of matches
         // is where it was left on the way back from one.
         let place = self.view.page.clone();
         let scrolled = ScrollArea::vertical().id_salt(format!("{place:?}")).auto_shrink(false).show(body, |ui| {
-            let left = chrome::RAIL + 40.0;
-            let spare = ((full.width() - left - 32.0 - PAGE_WIDTH) / 2.0).max(0.0);
+            let spare = ((full.width() - 2.0 * chrome::MARGIN - PAGE_WIDTH) / 2.0).max(0.0);
             let mut page = ui.available_rect_before_wrap();
-            page.min += vec2(left + spare, PAGE_TOP);
-            page.max.x -= 32.0 + spare;
+            page.min += vec2(chrome::MARGIN + spare, PAGE_TOP);
+            page.max.x -= chrome::MARGIN + spare;
             ui.scope_builder(UiBuilder::new().max_rect(page), |ui| {
                 ui.multiply_opacity(arrive(ui, &place, 0.16));
                 self.content(ui, actions);
             });
-            ui.add_space(40.0);
+            ui.add_space(56.0);
         });
         let cover = (scrolled.state.clamped_offset().y / 48.0).clamp(0.0, 1.0);
-        chrome::strip(ui, chrome::RAIL, cover, self.game_running, |ui| self.banner(ui, actions));
+        let section = self.view.page.section();
+        chrome::strip(ui, cover, |ui, bar| {
+            chrome::pages(ui, bar, &self.logo, &section, self.game_running, actions);
+        });
+        if let Some((label, button, action)) = news {
+            chrome::footer(ui, |ui| {
+                ui.label(text(label, theme::body(13.0), TEXT));
+                if quiet(ui, button).clicked() {
+                    actions.push(action);
+                }
+            });
+        }
     }
 
     fn play(&self) -> Play {
@@ -1130,7 +1149,7 @@ impl App {
             Page::Players => pages::players(ui, data, view, actions),
             Page::Player(_) => pages::player(ui, data, actions),
             Page::Card => pages::card(ui, data, view, actions),
-            // Drawn on their own, without the rail.
+            // Drawn on their own, without the menu.
             Page::Welcome | Page::Story => {}
             Page::Settings => {
                 let discord = self.discord_status();
@@ -1148,28 +1167,21 @@ impl App {
         }
     }
 
-    /// One line in the strip: sample data first, then a waiting update.
-    fn banner(&self, ui: &mut Ui, actions: &mut Vec<Action>) {
+    /// The footer's one line and what to do about it: sample data first, then a
+    /// waiting update.
+    fn news(&self) -> Option<(String, &'static str, Action)> {
         let sample = self.mode == Mode::Sample || self.data.profile.data.as_ref().is_some_and(|p| p.meta.is_demo);
-        let update = match &self.update {
-            Update::Available(release) if self.announced().is_none() => Some(release),
-            _ => None,
-        };
-        if !sample && update.is_none() {
-            return;
+        if sample {
+            let (button, action) = leave_sample(self.member.is_some());
+            return Some(("You're viewing sample data.".into(), button, action));
         }
-        let (label, button, action) = match update {
-            Some(release) if !sample => {
-                (format!("Version {} is ready to install.", release.version), "Install now", Action::InstallUpdate)
-            }
-            _ => {
-                let (button, action) = leave_sample(self.member.is_some());
-                ("You're viewing sample data.".to_owned(), button, action)
-            }
-        };
-        ui.label(text(label, theme::body(13.0), TEXT));
-        if quiet(ui, button).clicked() {
-            actions.push(action);
+        match &self.update {
+            Update::Available(release) if self.announced().is_none() => Some((
+                format!("Version {} is ready to install.", release.version),
+                "Install now",
+                Action::InstallUpdate,
+            )),
+            _ => None,
         }
     }
 }

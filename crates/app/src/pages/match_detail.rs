@@ -4,21 +4,21 @@ use aventas_core::replay::mapped;
 use aventas_core::rounds::Lobby;
 use eframe::egui::{Align, Align2, CornerRadius, Layout, Rect, Role, Sense, Ui, Vec2, WidgetInfo, pos2, vec2};
 
+use super::matches::rows;
 use super::review::match_review;
-use super::{MATCH_COLUMNS, lobby, match_row, replay};
+use super::{lobby, replay};
 use crate::art;
 use crate::format;
 use crate::share::Subject;
 use crate::state::{Action, Data, MatchTab, Page, Replay, View};
-use crate::table;
 use crate::theme::{self, BG, LINE, LOSS, MUTED, SOFT, TEXT, WIN};
 use crate::widgets::{
-    Figure, Scene, arrive, backdrop, display, figures, muted, primary, quiet, remote, result_color, rr, secondary,
-    section, segmented, text,
+    Figure, Scene, arrive, backdrop, display, figures, muted, paint_fitted, primary, quiet, remote, result_color, rr,
+    secondary, section, segmented, text,
 };
 
 /// How far down the picture behind the result reaches.
-const SCENE: f32 = 460.0;
+const SCENE: f32 = 640.0;
 
 /// Everything known about one match, on a page of its own.
 pub fn match_detail(ui: &mut Ui, data: &Data, view: &View, now: i64, actions: &mut Vec<Action>) {
@@ -143,16 +143,23 @@ fn opening(ui: &mut Ui, game: &Match, lobby: Option<&Lobby>, view: &View, action
     let color = result_color(game.result);
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing.y = 4.0;
-        ui.label(display(format::result(game.result), 28.0));
-        ui.horizontal(|ui| {
-            ui.label(display(format::score(game), 84.0).color(color));
-            if game.competitive() && game.rr_change.is_some() {
-                let (change, color) = rr(game);
-                ui.add_space(12.0);
-                ui.label(display(change, 28.0).color(color));
-            }
-        });
-        ui.label(text(format!("{} on {}", game.agent, game.map), theme::semibold(20.0), TEXT));
+        let (area, response) = ui.allocate_exact_size(vec2(ui.available_width(), 168.0), Sense::hover());
+        let at = pos2(area.left() - 4.0, area.center().y);
+        let score = format::score(game);
+        let number = paint_fitted(ui, at, Align2::LEFT_CENTER, &score, 196.0, area.width() * 0.56, color);
+        let beside = number.right_center() + vec2(20.0, 0.0);
+        let result = format::result(game.result);
+        let mut spoken = format!("{result}, {score}");
+        if game.competitive() && game.rr_change.is_some() {
+            let (change, color) = rr(game);
+            paint_fitted(ui, beside + vec2(0.0, 4.0), Align2::LEFT_BOTTOM, result, 34.0, 180.0, TEXT);
+            paint_fitted(ui, beside + vec2(0.0, 4.0), Align2::LEFT_TOP, &change, 34.0, 180.0, color);
+            spoken = format!("{spoken}, {change}");
+        } else {
+            paint_fitted(ui, beside, Align2::LEFT_CENTER, result, 34.0, 180.0, TEXT);
+        }
+        response.widget_info(|| WidgetInfo::labeled(Role::Label, true, &spoken));
+        ui.label(display(format!("{} on {}", game.agent, game.map), 28.0));
         let overtime = if game.rounds_won + game.rounds_lost > 24 { ", overtime" } else { "" };
         let mode = format::title_case(&game.mode);
         let when = format!("{mode}{overtime}, {}", format::full_date(game.played_at));
@@ -211,9 +218,8 @@ fn same_map(ui: &mut Ui, listed: &[Match], game: &Match, now: i64, actions: &mut
         return;
     }
     section(ui, &format!("Your other matches on {}", game.map));
-    let rows: Vec<_> = others.iter().map(|m| match_row(m, now)).collect();
-    if let Some(index) = table::show(ui, "same-map", &MATCH_COLUMNS, None, &rows, true) {
-        actions.push(Action::Go(Page::Match(others[index].id.clone())));
+    if let Some(id) = rows(ui, &others, now) {
+        actions.push(Action::Go(Page::Match(id)));
     }
 }
 

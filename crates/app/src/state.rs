@@ -122,7 +122,7 @@ impl Page {
         (Self::Settings, "Settings"),
     ];
 
-    /// The rail entry a page belongs to.
+    /// The menu entry a page belongs to.
     pub fn section(&self) -> Self {
         match self {
             Self::Match(_) => Self::Matches,

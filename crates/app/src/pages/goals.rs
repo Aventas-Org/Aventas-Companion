@@ -2,15 +2,17 @@ use aventas_core::goals::{Goal, Kind, WINDOW, day_streak, result_streak};
 use aventas_core::model::{Match, MatchResult, RankRef};
 use aventas_core::rank;
 use eframe::egui::{
-    Align, ComboBox, CornerRadius, DragValue, Frame, Layout, Margin, Rect, Role, Sense, Stroke, StrokeKind, Ui, Vec2,
-    WidgetInfo, vec2,
+    Align, Align2, Color32, ComboBox, DragValue, Layout, Rect, Role, Sense, Stroke, Ui, Vec2, WidgetInfo, pos2, vec2,
 };
 
 use super::last_played;
+use crate::foil::Finish;
 use crate::state::{Action, Data, Draft, View};
-use crate::theme::{self, EDGE, HOVER, MUTED, NOTICE, PANEL, TEXT, WIN};
-use crate::widgets::{Figure, figures, header, message, meter, muted, primary, quiet, remote, section, text};
-use crate::{art, format};
+use crate::theme::{self, BG, MUTED, NOTICE, SOFT, TEXT, WIN};
+use crate::widgets::{
+    Figure, arrive, display, figures, lane, message, muted, primary, quiet, remote, result_color, section, set, text,
+};
+use crate::{art, format, stage};
 
 const DAYS: i64 = 28;
 
@@ -23,7 +25,19 @@ pub fn goals(
     now: i64,
     actions: &mut Vec<Action>,
 ) {
-    header(ui, "Goals", last_played(data, 3));
+    set(ui, last_played(data, 3));
+    lane(ui, |ui| page(ui, data, goals, view, notice, now, actions));
+}
+
+fn page(
+    ui: &mut Ui,
+    data: &Data,
+    goals: &[Goal],
+    view: &mut View,
+    notice: Option<&str>,
+    now: i64,
+    actions: &mut Vec<Action>,
+) {
     if let Some(notice) = notice {
         ui.label(text(notice, theme::body(14.0), NOTICE));
     }
@@ -66,45 +80,57 @@ fn remaining(goal: &Goal, value: f64) -> String {
     }
 }
 
+/// The target in large type, and the road to it from where the player started.
 fn card(ui: &mut Ui, goal: &Goal, value: f64, now: i64, actions: &mut Vec<Action>) {
     let reached = goal.reached(value);
-    Frame::new().fill(PANEL).corner_radius(theme::CARD).inner_margin(Margin::symmetric(20, 16)).show(ui, |ui| {
-        ui.spacing_mut().item_spacing.y = 8.0;
-        ui.horizontal(|ui| {
-            if goal.kind == Kind::Rank {
-                let (rect, _) = ui.allocate_exact_size(Vec2::splat(40.0), Sense::hover());
-                art::rank_emblem(ui, rect, &rank::at(goal.target));
-            }
-            let target = show(goal.kind, goal.target);
-            let name = match goal.kind {
-                Kind::Rank => format!("Reach {target}"),
-                kind => format!("{target} {}", kind.label().to_lowercase().replace("k/d", "K/D")),
-            };
-            ui.label(text(name, theme::semibold(20.0), TEXT));
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let label = format!("Remove {} goal", goal.kind.label().to_lowercase().replace("k/d", "K/D"));
-                if quiet(ui, "Remove").on_hover_text(label).clicked() {
-                    actions.push(Action::RemoveGoal(goal.kind));
-                }
-                let (words, color) = if reached { ("Reached".into(), WIN) } else { (remaining(goal, value), TEXT) };
-                ui.label(text(words, theme::medium(14.0), color));
-            });
-        });
-        meter(ui, ui.available_width(), goal.progress(value) * 100.0, if reached { WIN } else { TEXT });
-        let basis = match goal.kind {
-            Kind::Rank => String::new(),
-            _ => format!(" over your last {WINDOW} competitive matches"),
+    let light = if reached { WIN } else { stage::light(ui) };
+    ui.horizontal(|ui| {
+        if goal.kind == Kind::Rank {
+            let (rect, _) = ui.allocate_exact_size(Vec2::splat(76.0), Sense::hover());
+            stage::glow(ui, rect.center(), Vec2::splat(74.0), Finish::of(&rank::at(goal.target)).color, 0.5);
+            art::rank_emblem(ui, rect, &rank::at(goal.target));
+            ui.add_space(4.0);
+        }
+        let target = show(goal.kind, goal.target);
+        let name = match goal.kind {
+            Kind::Rank => format!("Reach {target}"),
+            kind => format!("{target} {}", kind.label().to_lowercase().replace("k/d", "K/D")),
         };
-        muted(
-            ui,
-            format!(
-                "Now {}{basis}. Started at {} on {}.",
-                standing(goal.kind, value),
-                standing(goal.kind, goal.start),
-                format::date(goal.set_at, now)
-            ),
-        );
+        ui.label(display(name, (ui.available_width() * 0.068).min(48.0)));
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            let label = format!("Remove {} goal", goal.kind.label().to_lowercase().replace("k/d", "K/D"));
+            if quiet(ui, "Remove").on_hover_text(label).clicked() {
+                actions.push(Action::RemoveGoal(goal.kind));
+            }
+        });
     });
+    let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), 84.0), Sense::hover());
+    let road = Rect::from_min_size(area.min + vec2(0.0, 32.0), vec2(area.width(), 10.0));
+    let along = goal.progress(value).clamp(0.0, 1.0) as f32 * arrive(ui, ("goal", goal.kind.label()), 0.8);
+    let here = pos2(road.left() + 9.0 + (road.width() - 18.0) * along, road.center().y);
+    ui.painter().rect_filled(road, 5, Color32::from_white_alpha(30));
+    ui.painter().rect_filled(road.with_max_x(here.x), 5, light);
+    stage::glow(ui, here, Vec2::splat(44.0), light, 0.7);
+    ui.painter().circle(here, 9.0, TEXT, Stroke::new(3.0, BG));
+    // The figure rides with the marker, but never off either end.
+    let words = standing(goal.kind, value);
+    let half = ui.painter().layout_no_wrap(words.clone(), theme::semibold(15.0), TEXT).size().x / 2.0;
+    let x = here.x.clamp(road.left() + half, road.right() - half);
+    let above = pos2(x, road.top() - 8.0);
+    ui.painter().text(above, Align2::CENTER_BOTTOM, words, theme::semibold(15.0), TEXT);
+    let basis = match goal.kind {
+        Kind::Rank => String::new(),
+        _ => format!(", over your last {WINDOW} competitive matches"),
+    };
+    let from = format!("Started at {} on {}{basis}", standing(goal.kind, goal.start), format::date(goal.set_at, now));
+    let below = road.bottom() + 10.0;
+    ui.painter().text(pos2(road.left(), below), Align2::LEFT_TOP, &from, theme::body(13.0), SOFT);
+    let (left, color) = if reached { ("Reached".into(), WIN) } else { (remaining(goal, value), TEXT) };
+    ui.painter().text(pos2(road.right(), below), Align2::RIGHT_TOP, &left, theme::semibold(14.0), color);
+    let spoken = format!("Now {}. {from}. {left}", standing(goal.kind, value));
+    ui.interact(area, ui.scope_id().with(goal.kind.label()), Sense::hover())
+        .widget_info(|| WidgetInfo::labeled(Role::Label, true, &spoken));
+    ui.add_space(14.0);
 }
 
 /// Like [`show`], with the RR a rank holds.
@@ -148,6 +174,7 @@ pub(super) fn add(
     }
     section(ui, if goals.is_empty() { "Set your first goal" } else { "Set another goal" });
     ui.horizontal(|ui| {
+        ui.spacing_mut().interact_size.y = 38.0;
         let before = draft.kind;
         ComboBox::from_id_salt("goal-kind").width(150.0).selected_text(draft.kind.label()).show_ui(ui, |ui| {
             for kind in open {
@@ -212,46 +239,56 @@ fn streaks(ui: &mut Ui, matches: &[Match], now: i64) {
             Figure::new("Longest playing streak", count(longest, "day", "days")),
         ],
     );
-    ui.add_space(8.0);
-    let played = |day: i64| days.iter().filter(|d| **d == day).count();
-    let active = (0..DAYS).filter(|back| played(today - back) > 0).count();
-    ui.label(text(
-        format!("You played on {active} of the last {DAYS} days. Brighter means more matches."),
-        theme::body(14.0),
-        TEXT,
-    ));
-    calendar(ui, now, today, played);
+    ui.add_space(12.0);
+    let on = |day: i64| {
+        let games = matches.iter().filter(move |m| format::day_number(m.played_at) == day);
+        games.map(|m| m.result).collect::<Vec<_>>()
+    };
+    let active = (0..DAYS).filter(|back| !on(today - back).is_empty()).count();
+    let words =
+        format!("You played on {active} of the last {DAYS} days. Every dot is a match: green for won, red for lost.");
+    ui.label(text(words, theme::body(14.0), SOFT));
+    calendar(ui, now, today, on);
 }
 
-/// The last four weeks, oldest first, one square per day.
-fn calendar(ui: &mut Ui, now: i64, today: i64, played: impl Fn(i64) -> usize) {
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 6.0;
-        let size = ((ui.available_width() + 6.0) / DAYS as f32 - 6.0).min(34.0);
-        for back in (0..DAYS).rev() {
-            let (rect, response) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
-            let games = played(today - back);
-            let fill = match games {
-                0 => PANEL,
-                1 => HOVER.lerp_to_gamma(TEXT, 0.45),
-                2 => HOVER.lerp_to_gamma(TEXT, 0.7),
-                _ => TEXT,
-            };
-            let corners = CornerRadius::same(5);
-            ui.painter().rect_filled(rect, corners, fill);
-            if back == 0 {
-                ui.painter().rect_stroke(rect, corners, Stroke::new(1.0, EDGE), StrokeKind::Inside);
-            }
-            let day = format::date(now - back * 86_400_000, now);
-            let words = format!("{day}: {games} {}", if games == 1 { "match" } else { "matches" });
-            response.widget_info(|| WidgetInfo::labeled(Role::Label, true, &words));
-            response.on_hover_text(words);
+/// The last four weeks, oldest first: a column a day, a dot a match.
+fn calendar(ui: &mut Ui, now: i64, today: i64, on: impl Fn(i64) -> Vec<MatchResult>) {
+    const DOT: f32 = 7.0;
+    let days: Vec<_> = (0..DAYS).rev().map(|back| (back, on(today - back))).collect();
+    let tallest = days.iter().map(|d| d.1.len()).max().unwrap_or(0).clamp(3, 8);
+    let step = (ui.available_width() / DAYS as f32).min(34.0);
+    let rise = 2.0 * DOT + 4.0;
+    let height = rise * tallest as f32 + 34.0;
+    let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
+    let ground = area.bottom() - 24.0;
+    for (index, (back, games)) in days.into_iter().enumerate() {
+        let column = Rect::from_min_max(
+            pos2(area.left() + step * index as f32, area.top()),
+            pos2(area.left() + step * (index + 1) as f32, ground),
+        );
+        let response = ui.interact(column, ui.scope_id().with(("day", back)), Sense::hover());
+        if response.hovered() {
+            ui.painter().rect_filled(column, 6, Color32::from_white_alpha(20));
         }
-    });
-    let (labels, _) = ui.allocate_exact_size(vec2(ui.available_width(), 16.0), Sense::hover());
-    let end = labels.left() + (((labels.width() + 6.0) / DAYS as f32 - 6.0).min(34.0) + 6.0) * DAYS as f32 - 6.0;
-    let labels = Rect::from_min_max(labels.min, eframe::egui::pos2(end, labels.bottom()));
+        // Days without a match keep their place.
+        let rest = pos2(column.center().x, ground - 3.0);
+        ui.painter().circle_filled(rest, 1.5, MUTED);
+        for (level, result) in games.iter().take(tallest).enumerate() {
+            let at = pos2(column.center().x, ground - DOT - 2.0 - rise * level as f32);
+            ui.painter().circle_filled(at, DOT, result_color(*result));
+        }
+        let count = |wanted| games.iter().filter(|r| **r == wanted).count();
+        let day = format::date(now - back * 86_400_000, now);
+        let words = match games.len() {
+            0 => format!("{day}: no matches"),
+            _ => format!("{day}: {} won, {} lost", count(MatchResult::Victory), count(MatchResult::Defeat)),
+        };
+        response.widget_info(|| WidgetInfo::labeled(Role::Label, true, &words));
+        response.on_hover_text(words);
+    }
     let font = theme::body(13.0);
-    ui.painter().text(labels.left_center(), eframe::egui::Align2::LEFT_CENTER, "4 weeks ago", font.clone(), MUTED);
-    ui.painter().text(labels.right_center(), eframe::egui::Align2::RIGHT_CENTER, "Today", font, MUTED);
+    let end = area.left() + step * DAYS as f32;
+    let (left, right) = (pos2(area.left(), area.bottom()), pos2(end, area.bottom()));
+    ui.painter().text(left, Align2::LEFT_BOTTOM, "4 weeks ago", font.clone(), MUTED);
+    ui.painter().text(right, Align2::RIGHT_BOTTOM, "Today", font, MUTED);
 }

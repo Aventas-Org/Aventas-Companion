@@ -11,18 +11,19 @@ use crate::state::{Action, Data, Sort, View};
 use crate::table::{self, Cell, left, right};
 use crate::theme::{self, BG, SOFT, TEXT};
 use crate::widgets::{
-    PAGE_TOP, arrive, display, focus_ring, message, muted, paint_display, paint_fitted, period_picker, remote, section,
+    PAGE_TOP, Scene, agent_poster, arrive, focus_ring, message, muted, paint_display, paint_fitted, period_picker,
+    poster_foot, remote, section, set,
 };
 use crate::{art, format};
 
 /// How far down the page the stage reaches, and where the line-up stands.
-const STAGE: f32 = 648.0;
+const STAGE: f32 = 676.0;
 const LINE_UP: f32 = 216.0;
 const TILE: Vec2 = vec2(146.0, 206.0);
 
 /// Whether a page is about agents or maps.
 #[derive(Clone, Copy, PartialEq)]
-enum Kind {
+pub(super) enum Kind {
     Agent,
     Map,
 }
@@ -50,8 +51,6 @@ fn on_stage(
     }
     let row = Rect::from_min_size(page.min, vec2(page.width(), 40.0));
     let bar = &mut ui.new_child(UiBuilder::new().max_rect(row).layout(Layout::left_to_right(Align::Center)));
-    bar.label(display(if kind == Kind::Agent { "Agents" } else { "Maps" }, 34.0));
-    bar.add_space(14.0);
     controls(bar);
     let star = found?;
 
@@ -93,13 +92,14 @@ fn scenery(ui: &mut Ui, kind: Kind, area: Rect, page: Rect, star: &Breakdown) {
     // Whoever comes on is lit from nothing.
     let shown = arrive(ui, ("star", &star.name), 0.5);
     let word = star.name.to_uppercase();
-    let at = pos2(page.left() - 4.0, area.top() + 226.0) + sway * -8.0 - vec2((1.0 - shown) * 40.0, 0.0);
+    let at = pos2(page.left() - 4.0, area.top() + 246.0) + sway * -8.0 - vec2((1.0 - shown) * 40.0, 0.0);
     let wash = area.with_max_x(lerp(area.x_range(), 0.62));
     let mut wall = ui.new_child(UiBuilder::new().max_rect(area));
     wall.set_clip_rect(area.intersect(ui.clip_rect()));
     match kind {
         Kind::Agent => {
             let light = art::agent_light(ui, &star.name);
+            stage::set_light(ui, light);
             let middle = lerp(area.x_range(), 0.79);
             stage::glow(
                 &wall,
@@ -111,7 +111,7 @@ fn scenery(ui: &mut Ui, kind: Kind, area: Rect, page: Rect, star: &Breakdown) {
             stage::motes(&wall, area.with_min_x(area.center().x), light);
             paint_fitted(ui, at, Align2::LEFT_CENTER, &word, 250.0, page.width() * 0.68, light.gamma_multiply(shown));
             let figure = middle + sway.x * 10.0 + (1.0 - shown) * 40.0;
-            art::agent_figure(&wall, area, &star.name, figure, area.top() + 34.0, 960.0, shown);
+            art::agent_figure(&wall, area, &star.name, figure, area.top() + 74.0, 960.0, shown);
         }
         Kind::Map => {
             art::map_splash(&wall, area.expand(14.0).translate(sway * -8.0), &star.name, CornerRadius::ZERO);
@@ -130,27 +130,13 @@ fn tile(ui: &mut Ui, kind: Kind, row: &Breakdown, on: bool) -> bool {
     if ui.is_rect_visible(rect) {
         let hot = response.hovered() || response.has_focus();
         let near = ui.ctx().animate_bool_responsive(response.id.with("near"), hot || on);
-        let art_frame = rect.with_max_y(rect.bottom() - 14.0);
         if kind == Kind::Agent {
-            let light = art::agent_light(ui, &row.name);
-            ui.painter().rect_filled(rect, theme::CARD, BG.lerp_to_gamma(light, 0.3 + 0.4 * near));
-            let top = rect.top() + 14.0 - 8.0 * near;
-            art::agent_figure(
-                ui,
-                art_frame.shrink2(vec2(1.0, 0.0)),
-                &row.name,
-                rect.center().x,
-                top,
-                330.0 + 24.0 * near,
-                1.0,
-            );
+            agent_poster(ui, rect, &row.name, near);
         } else {
             art::map_splash(ui, rect, &row.name, theme::CARD);
             ui.painter().rect_filled(rect, theme::CARD, BG.gamma_multiply(0.45 * (1.0 - near)));
+            poster_foot(ui, rect);
         }
-        art::wash_down(ui, art_frame.with_min_y(rect.center().y - 10.0), Color32::TRANSPARENT, BG.gamma_multiply(0.93));
-        let foot = CornerRadius { nw: 0, ne: 0, ..theme::CARD };
-        ui.painter().rect_filled(rect.with_min_y(art_frame.bottom()), foot, BG.gamma_multiply(0.93));
         let corner = rect.left_bottom() + vec2(14.0, -13.0);
         let words = format!("{} ranked", row.games);
         let words = ui.painter().text(corner, Align2::LEFT_BOTTOM, words, theme::body(13.0), SOFT);
@@ -167,6 +153,73 @@ fn tile(ui: &mut Ui, kind: Kind, row: &Breakdown, on: bool) -> bool {
     }
     focus_ring(ui, &response);
     response.on_hover_cursor(CursorIcon::PointingHand).clicked()
+}
+
+/// The most played, each on a poster of its own. Returns the one picked, where
+/// they lead somewhere.
+pub(super) fn posters(ui: &mut Ui, kind: Kind, rows: &[Breakdown], leads: bool) -> Option<String> {
+    const GAP: f32 = 12.0;
+    let rows = &rows[..rows.len().min(3)];
+    let height = if kind == Kind::Agent { 268.0 } else { 172.0 };
+    let width = ui.available_width();
+    let (area, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
+    // Two or fewer still take a third each, so the row keeps its rhythm.
+    let across = (width + GAP) / 3.0 - GAP;
+    let mut picked = None;
+    for (index, row) in rows.iter().enumerate() {
+        let rect = Rect::from_min_size(area.min + vec2((across + GAP) * index as f32, 0.0), vec2(across, height));
+        let sense = if leads { Sense::click() } else { Sense::hover() };
+        let response = ui.interact(rect, ui.scope_id().with(("poster", &row.name)), sense);
+        let games = if row.games == 1 { "1 match".into() } else { format!("{} matches", row.games) };
+        let words = format!("{games}, {} K/D", format::ratio(row.kd));
+        let won = format::percent(row.win_rate);
+        response.widget_info(|| {
+            let kind = if leads { Role::Button } else { Role::Label };
+            WidgetInfo::labeled(kind, true, format!("{}: {won} won, {words}", row.name))
+        });
+        let hot = response.hovered() || response.has_focus();
+        let near = ui.ctx().animate_bool_responsive(response.id.with("near"), hot);
+        match kind {
+            Kind::Agent => wide_agent(ui, rect, &row.name, near),
+            Kind::Map => {
+                art::map_splash(ui, rect, &row.name, theme::CARD);
+                ui.painter().rect_filled(rect, theme::CARD, BG.gamma_multiply(0.34 - 0.2 * near));
+                poster_foot(ui, rect);
+            }
+        }
+        let foot = pos2(rect.left() + 20.0, rect.bottom() - 18.0);
+        let line = ui.painter().text(foot, Align2::LEFT_BOTTOM, words, theme::body(14.0), SOFT);
+        let room = if kind == Kind::Agent { across * 0.54 } else { across - 130.0 };
+        let name = line.left_top() - vec2(0.0, 2.0);
+        paint_fitted(ui, name, Align2::LEFT_BOTTOM, &row.name, 34.0, room, TEXT);
+        let (at, align, size) = match kind {
+            Kind::Agent => (rect.min + vec2(18.0, 16.0), Align2::LEFT_TOP, 66.0),
+            Kind::Map => (rect.right_bottom() - vec2(18.0, 14.0), Align2::RIGHT_BOTTOM, 44.0),
+        };
+        let share = paint_fitted(ui, at, align, &won, size, across * 0.5, TEXT);
+        if kind == Kind::Agent {
+            let under = share.left_bottom() + vec2(2.0, -4.0);
+            ui.painter().text(under, Align2::LEFT_TOP, "won", theme::body(14.0), SOFT);
+        }
+        focus_ring(ui, &response);
+        if leads && response.on_hover_cursor(CursorIcon::PointingHand).clicked() {
+            picked = Some(row.name.clone());
+        }
+    }
+    picked
+}
+
+/// An agent at the right of a wide poster, in their own light.
+fn wide_agent(ui: &mut Ui, rect: Rect, name: &str, near: f32) {
+    let light = art::agent_light(ui, name);
+    ui.painter().rect_filled(rect, theme::CARD, BG.lerp_to_gamma(light, 0.2 + 0.18 * near));
+    let middle = rect.left() + rect.width() * 0.72;
+    let mut lit = ui.new_child(UiBuilder::new().max_rect(rect));
+    lit.set_clip_rect(rect.shrink(4.0).intersect(ui.clip_rect()));
+    stage::glow(&lit, pos2(middle, rect.top() + 110.0), vec2(190.0, 170.0), light, 0.6);
+    let frame = rect.shrink2(vec2(1.0, 0.0)).with_max_y(rect.bottom() - 14.0);
+    art::agent_figure(ui, frame, name, middle, rect.top() + 14.0 - 8.0 * near, 470.0 + 26.0 * near, 1.0);
+    poster_foot(ui, rect);
 }
 
 fn order(a: &Breakdown, b: &Breakdown, sort: Sort) -> Ordering {
@@ -186,6 +239,7 @@ fn order(a: &Breakdown, b: &Breakdown, sort: Sort) -> Ordering {
 
 fn breakdown(ui: &mut Ui, name: &'static str, picture: fn(String) -> Cell, rows: &[Breakdown], sort: &mut Sort) {
     if rows.is_empty() {
+        set(ui, Scene::default());
         message(ui, "No matches yet", "Play a competitive match to start building this table.", |_| {});
         return;
     }
@@ -216,7 +270,7 @@ fn breakdown(ui: &mut Ui, name: &'static str, picture: fn(String) -> Cell, rows:
             ]
         })
         .collect();
-    table::show(ui, name, &columns, Some(sort), &cells, false);
+    table::show(ui, name, &columns, Some(sort), &cells);
     if rows.iter().any(|row| row.games < 5) {
         ui.add_space(4.0);
         muted(ui, "Win rates from fewer than 5 matches can swing a lot.");

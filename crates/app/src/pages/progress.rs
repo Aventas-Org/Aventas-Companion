@@ -1,36 +1,51 @@
-use aventas_core::model::{Analytics, Progress, RankSnapshot, WindowSummary};
-use eframe::egui::Ui;
+use aventas_core::model::{Analytics, PersonalRecord, Progress, RankSnapshot, WindowSummary};
+use eframe::egui::{
+    Align2, Color32, CursorIcon, Rect, Role, Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
+};
 
 use super::last_played;
 use super::overview::insights;
 use crate::state::{Action, Data, Page, View};
-use crate::table::{self, Cell, left, right};
-use crate::theme::{self, LOSS, TEXT, WIN};
-use crate::widgets::{header, message, period_picker, quiet, remote, section, segmented, text};
-use crate::{charts, format};
+use crate::theme::{self, BG, LOSS, MUTED, SOFT, TEXT, WIN};
+use crate::widgets::{
+    PAGE_TOP, focus_ring, message, paint_fitted, period_picker, quiet, remote, section, segmented, set, text,
+};
+use crate::{art, charts, format};
 
 pub fn progress(ui: &mut Ui, data: &Data, view: &View, now: i64, actions: &mut Vec<Action>) {
-    header(ui, "Progress", last_played(data, 2));
     remote(ui, &data.progress, actions, |ui, progress, actions| {
         if progress.series.is_empty() && progress.rank_history.is_empty() {
+            set(ui, last_played(data, 0));
             message(ui, "No matches yet", "Play a competitive match and your progress will start here.", |_| {});
             return;
         }
         if !progress.rank_history.is_empty() {
-            climb(ui, &progress.rank_history, view.whole_climb, 300.0, now, actions);
+            let height = (ui.clip_rect().height() - PAGE_TOP - 24.0).clamp(420.0, 720.0);
+            if let Some(map) = last_played(data, 0).map {
+                // Far behind the ridge, like weather.
+                let window = ui.clip_rect();
+                let top = ui.cursor().top() - PAGE_TOP;
+                let sky = Rect::from_min_size(pos2(window.left(), top), vec2(window.width(), height));
+                art::map_splash(ui, sky, map, 0.into());
+                ui.painter().rect_filled(sky, 0, BG.gamma_multiply(0.86));
+                art::wash_down(ui, sky.with_min_y(sky.center().y), Color32::TRANSPARENT, BG);
+            }
+            climb(ui, &progress.rank_history, view.whole_climb, height, now, actions);
         }
         comparison(ui, progress);
         section(ui, "RR match by match");
         period_picker(ui, view.period, actions);
-        if let Some(id) = charts::rr_by_match(ui, &progress.series, 190.0, now) {
+        if let Some(id) = charts::rr_by_match(ui, &progress.series, 260.0, now) {
             actions.push(Action::Go(Page::Match(id)));
         }
         if let Some(analytics) = &data.analytics.data {
             records(ui, analytics, now, actions);
+            hours(ui, analytics);
         }
         if let Some(found) = data.insights.data.as_ref().filter(|i| !i.insights.is_empty()) {
             section(ui, "What stands out");
             insights(ui, &found.insights[..found.insights.len().min(3)]);
+            ui.add_space(8.0);
             if quiet(ui, "All insights").clicked() {
                 actions.push(Action::Go(Page::Insights));
             }
@@ -38,7 +53,8 @@ pub fn progress(ui: &mut Ui, data: &Data, view: &View, now: i64, actions: &mut V
     });
 }
 
-/// Rank over time, with a choice between lately and the whole climb.
+/// Rank over time from edge to edge of the window, with a choice between
+/// lately and the whole climb.
 pub(super) fn climb(
     ui: &mut Ui,
     history: &[RankSnapshot],
@@ -48,8 +64,11 @@ pub(super) fn climb(
     actions: &mut Vec<Action>,
 ) {
     let recent = charts::lately(history, now);
-    ui.horizontal(|ui| {
-        ui.label(text("Rank over time", theme::semibold(18.0), TEXT).extra_letter_spacing(-0.4));
+    let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
+    charts::ridge(ui, area, if whole { history } else { recent });
+    let head = &mut ui.new_child(UiBuilder::new().max_rect(area.with_max_y(area.top() + 44.0)));
+    head.horizontal(|ui| {
+        ui.label(crate::widgets::display("Rank over time", 28.0));
         if recent.len() < history.len() {
             ui.add_space(8.0);
             if let Some(whole) = segmented(ui, whole, &[(false, "3 months"), (true, "Everything")]) {
@@ -57,12 +76,11 @@ pub(super) fn climb(
             }
         }
     });
-    ui.add_space(6.0);
-    charts::rank_history(ui, if whole { history } else { recent }, height);
 }
 
 type Metric = (&'static str, fn(&WindowSummary) -> f64, fn(f64) -> String, usize, &'static str);
 
+/// Now in large type, with what it was above it.
 fn comparison(ui: &mut Ui, progress: &Progress) {
     let (now, before) = (&progress.comparison.current, &progress.comparison.previous);
     if now.games == 0 || before.games == 0 {
@@ -76,72 +94,123 @@ fn comparison(ui: &mut Ui, progress: &Progress) {
         ("Damage per round", |w| w.adr, format::int, 0, ""),
         ("Headshots", |w| w.headshot_percent, format::percent, 0, " pts"),
     ];
-    let rows: Vec<_> = metrics
-        .iter()
-        .map(|(name, value, show, decimals, unit)| {
-            let (a, b) = (value(now), value(before));
-            vec![
-                Cell::Name((*name).into()),
-                Cell::Number(show(b)),
-                Cell::Number(show(a)),
-                match format::signed(a - b, *decimals, unit) {
-                    Some(change) => Cell::Tinted(change, if a > b { WIN } else { LOSS }),
-                    None => Cell::Muted("No change".into()),
-                },
-            ]
-        })
-        .collect();
-    let columns = [left("", 1.6), right("Previous 10", 1.0), right("Last 10", 1.0), right("Change", 1.0)];
-    table::show(ui, "comparison", &columns, None, &rows, false);
+    let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), 122.0), Sense::hover());
+    let width = area.width() / metrics.len() as f32;
+    for (index, (name, value, show, decimals, unit)) in metrics.into_iter().enumerate() {
+        let (a, b) = (value(now), value(before));
+        let cell = Rect::from_min_size(area.min + vec2(width * index as f32, 0.0), vec2(width, area.height()));
+        let change = format::signed(a - b, decimals, unit);
+        let color = match &change {
+            None => MUTED,
+            Some(_) if a > b => WIN,
+            Some(_) => LOSS,
+        };
+        let change = change.unwrap_or_else(|| "No change".into());
+        let base = pos2(cell.left(), cell.top() + 60.0);
+        paint_fitted(ui, base, Align2::LEFT_BOTTOM, &show(a), 60.0, width - 20.0, TEXT);
+        let painter = ui.painter();
+        painter.text(base + vec2(0.0, 4.0), Align2::LEFT_TOP, name, theme::body(14.0), SOFT);
+        let word = painter.text(base + vec2(0.0, 28.0), Align2::LEFT_TOP, &change, theme::semibold(14.0), color);
+        let was = format!("from {}", show(b));
+        painter.text(word.right_top() + vec2(7.0, 0.0), Align2::LEFT_TOP, was, theme::body(14.0), MUTED);
+        let spoken = format!("{name}: {}, {change} from {}", show(a), show(b));
+        ui.interact(cell, ui.scope_id().with(("change", index)), Sense::hover())
+            .widget_info(|| WidgetInfo::labeled(Role::Label, true, &spoken));
+    }
 }
 
+/// The best of everything, each before the map it happened on.
 fn records(ui: &mut Ui, analytics: &Analytics, now: i64, actions: &mut Vec<Action>) {
-    if !analytics.records.is_empty() {
-        section(ui, "Personal bests");
-        let rows: Vec<_> = analytics
-            .records
-            .iter()
-            .map(|record| {
-                let value = match record.format.as_str() {
-                    "percent" => format::percent(record.value),
-                    "decimal" => format::ratio(record.value),
-                    _ => format::int(record.value),
-                };
-                vec![
-                    Cell::Name(record.metric.clone()),
-                    Cell::Number(value),
-                    Cell::Text(format!("{} on {}", record.agent, record.map)),
-                    Cell::Muted(format::day(record.played_at, now)),
-                ]
-            })
-            .collect();
-        let columns = [left("Record", 1.6), right("Best", 0.8), left("Match", 1.6), right("Played", 1.2)];
-        if let Some(index) = table::show(ui, "records", &columns, None, &rows, true) {
-            actions.push(Action::Go(Page::Match(analytics.records[index].match_id.clone())));
+    if analytics.records.is_empty() {
+        return;
+    }
+    section(ui, "Personal bests");
+    const GAP: f32 = 12.0;
+    let width = ui.available_width();
+    let across = (((width + GAP) / (250.0 + GAP)) as usize).max(1);
+    let size = vec2((width + GAP) / across as f32 - GAP, 148.0);
+    let rows = analytics.records.len().div_ceil(across) as f32;
+    let (area, _) = ui.allocate_exact_size(vec2(width, rows * (size.y + GAP) - GAP), Sense::hover());
+    for (index, record) in analytics.records.iter().enumerate() {
+        let place = vec2((index % across) as f32, (index / across) as f32);
+        let rect = Rect::from_min_size(area.min + place * (size + Vec2::splat(GAP)), size);
+        if best(ui, rect, record, now) {
+            actions.push(Action::Go(Page::Match(record.match_id.clone())));
         }
     }
-    let sessions: Vec<_> = analytics.sessions.iter().filter(|s| s.games > 0).collect();
-    if !sessions.is_empty() {
-        section(ui, "By time of day");
-        let rows: Vec<_> = sessions
-            .iter()
-            .map(|slot| {
-                vec![
-                    Cell::Name(format::title_case(&slot.slot)),
-                    Cell::Number(slot.games.to_string()),
-                    Cell::Number(format::percent(slot.win_rate)),
-                    Cell::Number(format::ratio(slot.kd)),
-                    Cell::Number(format::int(slot.acs)),
-                ]
-            })
-            .collect();
-        let columns = [
-            left("Time", 1.4),
-            right("Played", 0.8),
-            right("Win rate", 0.8),
-            right("K/D", 0.8),
-            right("Combat score", 1.0),
-        ];
-        table::show(ui, "sessions", &columns, None, &rows, false);
+}
+
+fn best(ui: &mut Ui, rect: Rect, record: &PersonalRecord, now: i64) -> bool {
+    let value = match record.format.as_str() {
+        "percent" => format::percent(record.value),
+        "decimal" => format::ratio(record.value),
+        _ => format::int(record.value),
+    };
+    let response = ui.interact(rect, ui.scope_id().with(("record", &record.metric)), Sense::click());
+    let where_ = format!("{} on {}", record.agent, record.map);
+    let when = format::date(record.played_at, now);
+    response.widget_info(|| {
+        let words = format!("{}: {value}, {where_}, {when}", record.metric);
+        WidgetInfo::labeled(Role::Button, true, words)
+    });
+    if ui.is_rect_visible(rect) {
+        let hot = response.hovered() || response.has_focus();
+        let near = ui.ctx().animate_bool_responsive(response.id.with("near"), hot);
+        art::map_splash(ui, rect, &record.map, theme::CARD);
+        ui.painter().rect_filled(rect, theme::CARD, BG.gamma_multiply(0.72 - 0.12 * near));
+        let light = art::agent_light(ui, &record.agent);
+        let mut lit = ui.new_child(UiBuilder::new().max_rect(rect));
+        lit.set_clip_rect(rect.shrink(1.0).intersect(ui.clip_rect()));
+        let middle = rect.right() - 58.0;
+        crate::stage::glow(&lit, pos2(middle, rect.top() + 50.0), vec2(120.0, 110.0), light, 0.35 + 0.2 * near);
+        let frame = rect.shrink(1.0).with_min_x(rect.center().x);
+        let height = 300.0 + 18.0 * near;
+        art::agent_figure(ui, frame, &record.agent, middle, rect.top() + 12.0 - 5.0 * near, height, 1.0);
+        let left = rect.left() + 18.0;
+        let painter = ui.painter().clone();
+        painter.text(pos2(left, rect.top() + 15.0), Align2::LEFT_TOP, &record.metric, theme::medium(14.0), TEXT);
+        let base = pos2(left, rect.top() + 94.0);
+        paint_fitted(ui, base, Align2::LEFT_BOTTOM, &value, 54.0, rect.width() - 130.0, TEXT);
+        let foot = pos2(left, rect.bottom() - 14.0);
+        let foot = painter.text(foot, Align2::LEFT_BOTTOM, when, theme::body(13.0), SOFT);
+        painter.text(foot.left_top() - vec2(0.0, 1.0), Align2::LEFT_BOTTOM, where_, theme::body(13.0), SOFT);
+        if hot {
+            painter.rect_stroke(rect, theme::CARD, Stroke::new(1.0, TEXT), StrokeKind::Inside);
+        }
+    }
+    focus_ring(ui, &response);
+    response.on_hover_cursor(CursorIcon::PointingHand).clicked()
+}
+
+/// How the player does through the day, as columns under one sky.
+fn hours(ui: &mut Ui, analytics: &Analytics) {
+    let slots: Vec<_> = analytics.sessions.iter().filter(|s| s.games > 0).collect();
+    if slots.is_empty() {
+        return;
+    }
+    section(ui, "By time of day");
+    ui.label(text("The taller the column, the higher your win rate.", theme::body(14.0), SOFT));
+    let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), 250.0), Sense::hover());
+    let step = (area.width() / slots.len() as f32).min(300.0);
+    for (index, slot) in slots.into_iter().enumerate() {
+        let cell = Rect::from_min_size(area.min + vec2(step * index as f32, 0.0), vec2(step - 12.0, area.height()));
+        let full = cell.with_max_y(cell.bottom() - 48.0);
+        let top = full.bottom() - (full.height() - 44.0) * (slot.win_rate as f32 / 100.0);
+        let light = crate::stage::light(ui);
+        let bar = full.with_min_y(top);
+        art::wash_down(ui, bar, light.gamma_multiply(0.5), light.gamma_multiply(0.06));
+        ui.painter().hline(bar.x_range(), bar.top(), Stroke::new(3.0, light));
+        let share = format::percent(slot.win_rate);
+        let at = pos2(bar.left() + 2.0, bar.top() - 5.0);
+        paint_fitted(ui, at, Align2::LEFT_BOTTOM, &share, 38.0, step, TEXT);
+        let name = format::title_case(&slot.slot);
+        let at = pos2(cell.left() + 2.0, full.bottom() + 6.0);
+        let word = ui.painter().text(at, Align2::LEFT_TOP, &name, theme::semibold(15.0), TEXT);
+        let games = if slot.games == 1 { "1 match".into() } else { format!("{} matches", slot.games) };
+        let words = format!("{games}, {} K/D", format::ratio(slot.kd));
+        ui.painter().text(word.left_bottom() + vec2(0.0, 2.0), Align2::LEFT_TOP, &words, theme::body(13.0), SOFT);
+        let spoken = format!("{name}: {share} won, {words}, combat score {}", format::int(slot.acs));
+        ui.interact(cell, ui.scope_id().with(("slot", index)), Sense::hover())
+            .widget_info(|| WidgetInfo::labeled(Role::Label, true, &spoken));
     }
 }

@@ -1,10 +1,10 @@
-use eframe::egui::{Align, Color32, CornerRadius, Layout, Rect, Ui, pos2, vec2};
+use eframe::egui::{self, Align, Color32, CornerRadius, Layout, Ui, pos2, vec2};
 
-use crate::art;
 use crate::stage::{glow, motes, sway};
 use crate::state::Action;
 use crate::theme::{self, NOTICE, SOFT, TEXT};
-use crate::widgets::{display, primary, quiet, secondary, text};
+use crate::widgets::{arrive, display, primary, quiet, secondary, text};
+use crate::{art, chrome};
 
 /// Where browser sign-in has got to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -25,22 +25,34 @@ pub fn sign_in(
     let room = ui.max_rect();
     art::map_splash(ui, room, "Ascent", CornerRadius::ZERO);
     ui.painter().rect_filled(room, 0, theme::BG.gamma_multiply(0.36));
-    let words = room.with_max_x(room.left() + room.width() * 0.7);
-    art::wash(ui, words, theme::BG.gamma_multiply(0.95), Color32::TRANSPARENT);
-    let stage_area = Rect::from_min_max(pos2(room.left() + room.width() * 0.55, room.top()), room.max);
-    let figure = Rect::from_min_max(stage_area.min + vec2(0.0, room.height() * 0.07), stage_area.max);
-    let light = art::agent_light(ui, "Jett");
-    let behind = pos2(figure.center().x, room.top() + room.height() * 0.42) + sway(ui) * -10.0;
-    glow(ui, behind, vec2(room.width() * 0.42, room.height() * 0.62), light, 0.6);
-    motes(ui, stage_area, light);
-    art::agent_portrait(ui, figure, "Jett", 1.45, CornerRadius::ZERO);
-    ui.add_space((ui.available_height() * 0.24).max(24.0));
+    // Three to pick from, the nearest last so it stands in front.
+    let away = sway(ui);
+    let height = (room.height() * 1.34).max(860.0);
+    let cast = [("Omen", 0.6, 0.12, 0.5), ("Raze", 0.93, 0.15, 0.55), ("Jett", 0.76, 0.07, 1.0)];
+    let place = |across: f32, near: f32| egui::lerp(room.x_range(), across) + away.x * 14.0 * near;
+    for (agent, across, _, near) in cast {
+        let source = pos2(place(across, near), room.top() + room.height() * 0.42) - away * 10.0;
+        glow(ui, source, vec2(room.width() * 0.26, room.height() * 0.6), art::agent_light(ui, agent), 0.55);
+    }
+    for (agent, across, drop, near) in cast {
+        let shown = arrive(ui, ("sign-in", agent), 0.9);
+        let top = room.top() + room.height() * drop + (1.0 - shown) * 60.0;
+        art::agent_figure(ui, room, agent, place(across, near), top, height * (0.82 + 0.18 * near), shown);
+    }
+    motes(ui, room.with_min_x(room.center().x), art::agent_light(ui, "Jett"));
+    // Dark enough to read on, whoever stands behind the words.
+    let across = |t: f32| egui::lerp(room.x_range(), t);
+    let (dark, clear) = (theme::BG.gamma_multiply(0.95), Color32::TRANSPARENT);
+    ui.painter().rect_filled(room.with_max_x(across(0.36)), 0, dark);
+    art::wash(ui, room.with_min_x(across(0.36)).with_max_x(across(0.72)), dark, clear);
+    art::wash_down(ui, room.with_min_y(room.bottom() - room.height() * 0.3), clear, theme::BG.gamma_multiply(0.8));
+    ui.add_space((ui.available_height() * 0.17).max(16.0));
     ui.horizontal(|ui| {
-        ui.add_space((ui.available_width() * 0.08).min(140.0));
-        ui.allocate_ui_with_layout(vec2(560.0, 460.0), Layout::top_down(Align::Min), |ui| {
+        ui.add_space(chrome::MARGIN);
+        ui.allocate_ui_with_layout(vec2(640.0, 500.0), Layout::top_down(Align::Min), |ui| {
             ui.add(eframe::egui::Image::new(logo).fit_to_exact_size(vec2(66.0, 44.0)));
             ui.add_space(20.0);
-            ui.label(display("Know how you're really playing", 72.0));
+            ui.label(display("Know how you're really playing", 84.0));
             ui.add_space(6.0);
             ui.set_max_width(460.0);
             ui.label(text(
