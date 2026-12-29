@@ -10,8 +10,9 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use aventas_core::art::{Index, Store};
+use aventas_core::art::{self as art_index, Index, Store};
 use aventas_core::model::RankRef;
+use aventas_core::plan::{self, Floor, MapPlan, Spot};
 use aventas_core::rank;
 use eframe::egui::{
     self, Align2, Color32, ColorImage, CornerRadius, Id, Image, Mesh, Pos2, Rect, Shape, TextureHandle, TextureOptions,
@@ -55,6 +56,28 @@ enum Slot<T> {
 enum Job {
     Index,
     Picture(Wanted),
+    Plan(MapPlan),
+}
+
+/// A map from above, ready to draw on.
+pub struct Plan {
+    picture: TextureHandle,
+    pub map: MapPlan,
+    pub floor: Floor,
+    /// Each bomb site's letter and middle.
+    pub sites: Vec<(String, Spot)>,
+}
+
+impl Plan {
+    pub fn paint(&self, ui: &Ui, rect: Rect) {
+        Image::new(&self.picture).paint_at(ui, rect);
+    }
+}
+
+pub enum Found<T> {
+    Yes(T),
+    Soon,
+    No,
 }
 
 struct Shared {
@@ -62,6 +85,7 @@ struct Shared {
     ctx: egui::Context,
     index: Mutex<Option<Slot<Arc<Index>>>>,
     pictures: Mutex<HashMap<Wanted, Slot<TextureHandle>>>,
+    plans: Mutex<HashMap<String, Slot<Arc<Plan>>>>,
     jobs: Mutex<Receiver<Job>>,
     unfinished: AtomicUsize,
 }
@@ -114,6 +138,40 @@ fn prepare(bytes: Vec<u8>, wanted: &Wanted) -> Option<Vec<u8>> {
     Some(png)
 }
 
+/// Riot's plan is mid grey. Bring it to the app's black, warm the bomb sites
+/// and give the floor an edge, so the map stands off the page.
+fn relight(picture: &mut RgbaImage) {
+    const EDGE: u32 = 10;
+    for pixel in picture.pixels_mut() {
+        let [r, g, b, a] = pixel.0;
+        let grey = f32::from(r);
+        let ink = if g > r.saturating_add(40) {
+            [38.0, 74.0, 66.0]
+        } else if r.saturating_sub(b) > 20 {
+            [grey * 0.52, grey * 0.47, grey * 0.33]
+        } else if grey > 225.0 {
+            [142.0, 142.0, 137.0]
+        } else {
+            [((grey - 118.0) * 0.5 + 45.0).max(24.0); 3]
+        };
+        let alpha = f32::from(a) / 255.0;
+        pixel.0 = [(ink[0] * alpha) as u8, (ink[1] * alpha) as u8, (ink[2] * alpha) as u8, a];
+    }
+    for x in 0..picture.width() {
+        // Up from the bottom, so an edge is never taken for floor.
+        for y in (1..picture.height()).rev() {
+            if picture.get_pixel(x, y)[3] > 0 {
+                continue;
+            }
+            let floor = (1..=EDGE.min(y)).find(|up| picture.get_pixel(x, y - up)[3] > 200);
+            if let Some(up) = floor {
+                let shade = 34 - 2 * up as u8;
+                picture.put_pixel(x, y, image::Rgba([shade, shade, shade, 255]));
+            }
+        }
+    }
+}
+
 fn trim(picture: &RgbaImage) -> Option<RgbaImage> {
     let solid = picture.enumerate_pixels().filter(|(_, _, p)| p[3] > 12);
     let (left, top, right, bottom) =
@@ -132,6 +190,24 @@ impl Shared {
         Some(self.ctx.load_texture(&wanted.url, pixels, TextureOptions::LINEAR))
     }
 
+    fn load_plan(&self, map: MapPlan) -> Option<Plan> {
+        let bytes = self.store.picture(&map.picture, "original", Some)?;
+        let mut reader = ImageReader::with_format(Cursor::new(bytes), ImageFormat::Png);
+        let mut limits = Limits::default();
+        limits.max_image_width = Some(MAX_SIDE);
+        limits.max_image_height = Some(MAX_SIDE);
+        reader.limits(limits);
+        let mut picture = reader.decode().ok()?.to_rgba8();
+        let width = picture.width() as usize;
+        let floor = Floor::read(&picture, width);
+        let sites = plan::sites(&picture, width, &map);
+        relight(&mut picture);
+        let pixels = ColorImage::from_rgba_premultiplied([width, picture.height() as usize], &picture);
+        let options = TextureOptions { mipmap_mode: Some(egui::TextureFilter::Linear), ..TextureOptions::LINEAR };
+        let picture = self.ctx.load_texture(&map.picture, pixels, options);
+        Some(Plan { picture, map, floor, sites })
+    }
+
     fn work(&self) {
         loop {
             let Ok(job) = lock(&self.jobs).recv() else { return };
@@ -141,6 +217,12 @@ impl Shared {
                     let index = self.store.index();
                     *lock(&self.index) =
                         Some(index.map_or_else(|| Slot::Failed(now()), |i| Slot::Ready(Arc::new(i), now())));
+                }
+                Job::Plan(map) => {
+                    let url = map.picture.clone();
+                    let plan = self.load_plan(map).map(Arc::new);
+                    let slot = plan.map_or_else(|| Slot::Failed(now()), |p| Slot::Ready(p, now()));
+                    lock(&self.plans).insert(url, slot);
                 }
                 Job::Picture(wanted) => {
                     let texture = self.load(&wanted);
@@ -163,6 +245,7 @@ impl Art {
             ctx: ctx.clone(),
             index: Mutex::default(),
             pictures: Mutex::default(),
+            plans: Mutex::default(),
             jobs: Mutex::new(jobs),
             unfinished: AtomicUsize::new(0),
         });
@@ -197,6 +280,20 @@ impl Art {
         drop(slot);
         self.enqueue(Job::Index);
         None
+    }
+
+    fn plan(&self, map: &MapPlan) -> Found<Arc<Plan>> {
+        let mut plans = lock(&self.shared.plans);
+        match plans.get(&map.picture) {
+            Some(Slot::Ready(plan, _)) => return Found::Yes(plan.clone()),
+            Some(Slot::Loading) => return Found::Soon,
+            Some(Slot::Failed(at)) if at.elapsed() < RETRY => return Found::No,
+            _ => {}
+        }
+        plans.insert(map.picture.clone(), Slot::Loading);
+        drop(plans);
+        self.enqueue(Job::Plan(map.clone()));
+        Found::Soon
     }
 
     fn picture(&self, wanted: Wanted) -> Option<Picture> {
@@ -277,10 +374,14 @@ pub fn agent_tint(ui: &Ui, name: &str) -> Color32 {
 
 /// Round head shot, or the agent's initial until it loads.
 pub fn agent_icon(ui: &Ui, rect: Rect, name: &str) {
-    let corners = CornerRadius::same((rect.height() / 2.0) as u8);
+    agent_face(ui, rect, name, CornerRadius::same((rect.height() / 2.0) as u8), 1.0);
+}
+
+/// The same with corners of its own, and faded for someone who isn't there.
+pub fn agent_face(ui: &Ui, rect: Rect, name: &str, corners: CornerRadius, opacity: f32) {
     ui.painter().rect_filled(rect, corners, if name.is_empty() { PANEL } else { agent_tint(ui, name) });
     if let Some(picture) = find(ui, Fit::Whole, rect.height(), |i| Some(i.agent(name)?.icon.clone())) {
-        picture.cover(ui, rect, 0.0, corners, 1.0);
+        picture.cover(ui, rect, 0.0, corners, opacity);
     } else if let Some(initial) = name.chars().next() {
         ui.painter().text(rect.center(), Align2::CENTER_CENTER, initial, theme::semibold(rect.height() * 0.45), MUTED);
     }
@@ -298,6 +399,38 @@ pub fn agent_portrait(ui: &Ui, rect: Rect, name: &str, scale: f32, corners: Corn
     let seen = full.intersect(rect);
     let uv = |p: Pos2| pos2((p.x - full.left()) / width, (p.y - full.top()) / height);
     picture.paint(ui, seen, Rect::from_min_max(uv(seen.min), uv(seen.max)), corners, 1.0);
+}
+
+/// A map seen from above.
+pub fn map_plan(ui: &Ui, name: &str) -> Found<Arc<Plan>> {
+    let Some(art) = ui.ctx().data(|data| data.get_temp::<Art>(Id::NULL)) else { return Found::No };
+    let Some(index) = art.index() else {
+        let failed = matches!(&*lock(&art.shared.index), Some(Slot::Failed(_)));
+        return if failed { Found::No } else { Found::Soon };
+    };
+    index.map(name).and_then(|m| m.plan.as_ref()).map_or(Found::No, |plan| art.plan(plan))
+}
+
+/// The weapon, or the agent's ability, as the kill feed draws it. Says whether
+/// it could.
+pub fn kill_icon(ui: &Ui, rect: Rect, agent: &str, name: &str) -> bool {
+    let found = find(ui, Fit::Whole, rect.height(), |i| {
+        let ability =
+            || Some(i.agent(agent)?.abilities.iter().find(|a| a.name.eq_ignore_ascii_case(name))?.icon.as_str());
+        i.weapon(name).or_else(ability).map(str::to_owned)
+    });
+    if let Some(picture) = &found {
+        let size = vec2(rect.width().min(rect.height() * picture.aspect()), rect.height());
+        let size = vec2(size.x, size.x / picture.aspect());
+        picture.cover(ui, Rect::from_center_size(rect.center(), size), 0.5, CornerRadius::ZERO, 1.0);
+    }
+    found.is_some()
+}
+
+/// The names of an agent's abilities, in the order Riot counts their use.
+pub fn abilities(ui: &Ui, agent_name: &str) -> Vec<(art_index::Slot, String)> {
+    let found = agent(ui, agent_name).map(|a| a.abilities).unwrap_or_default();
+    found.into_iter().map(|a| (a.slot, a.name)).collect()
 }
 
 pub fn map_strip(ui: &Ui, rect: Rect, name: &str, corners: CornerRadius) -> bool {

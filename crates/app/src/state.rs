@@ -189,8 +189,39 @@ pub struct View {
     pub match_tab: MatchTab,
     /// Which round of the open match is shown, from 0.
     pub round: usize,
+    pub replay: Replay,
     /// The welcome has moved on to setting a goal.
     pub welcome_goal: bool,
+}
+
+/// Where the replay of the picked round stands.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Replay {
+    /// Milliseconds into the round, or nothing to open at the first moment.
+    pub at: Option<f32>,
+    pub playing: bool,
+    pub speed: f32,
+    /// Whose way is drawn, by position in the lobby. The member's otherwise.
+    pub follow: Option<usize>,
+    /// Draw everyone's way since the moment before.
+    pub ways: bool,
+    /// Write the parts of the map on it.
+    pub places: bool,
+    /// Look closer at whatever is going on.
+    pub close: bool,
+}
+
+impl Default for Replay {
+    fn default() -> Self {
+        Self { at: None, playing: false, speed: 2.0, follow: None, ways: true, places: false, close: false }
+    }
+}
+
+impl Replay {
+    /// Another round opens at its own first moment.
+    pub fn rewound(self) -> Self {
+        Self { at: None, playing: false, ..self }
+    }
 }
 
 /// The parts of an open match.
@@ -212,6 +243,7 @@ pub enum Action {
     ShowWholeClimb(bool),
     ShowMatchTab(MatchTab),
     ShowRound(usize),
+    SetReplay(Replay),
     LoadOlderMatches,
     Search,
     SignIn,

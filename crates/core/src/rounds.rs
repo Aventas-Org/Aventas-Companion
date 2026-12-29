@@ -28,27 +28,74 @@ pub struct LobbyPlayer {
     pub acs: f64,
     pub adr: f64,
     pub headshot_percent: f64,
+    /// How often each ability was used, where known.
+    #[serde(default)]
+    pub casts: Option<Casts>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Casts {
+    pub grenade: u32,
+    pub ability1: u32,
+    pub ability2: u32,
+    pub ultimate: u32,
+}
+
+/// A point on the map in the game's own units, which are centimetres.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Point {
+    pub x: f64,
+    pub y: f64,
+}
+
+/// Where someone stood at a kill, a plant or a defuse.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Stand {
+    pub player: usize,
+    pub x: f64,
+    pub y: f64,
+    /// Which way they looked, in radians.
+    pub facing: f64,
 }
 
 /// Players are positions in [`Lobby::players`].
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Kill {
     /// Milliseconds into the round.
     pub at: u32,
     pub killer: usize,
     pub victim: usize,
+    /// A weapon, or the ability that did it.
     pub weapon: String,
     #[serde(default)]
     pub assists: Vec<usize>,
+    /// Everyone still alive just after it.
+    #[serde(default)]
+    pub stands: Vec<Stand>,
+    /// Where the victim fell.
+    #[serde(default)]
+    pub fell: Option<Point>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// The spike being planted or defused.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Spike {
+    pub at: u32,
+    pub player: usize,
+    #[serde(default)]
+    pub place: Option<Point>,
+    #[serde(default)]
+    pub stands: Vec<Stand>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Default, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Outcome {
     Elimination,
     SpikeDetonated,
     SpikeDefused,
     TimeExpired,
+    #[default]
     #[serde(other)]
     Unknown,
 }
@@ -65,7 +112,7 @@ impl Outcome {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Round {
     pub won: bool,
@@ -76,6 +123,14 @@ pub struct Round {
     /// Credits the member spent.
     #[serde(default)]
     pub spent: Option<u32>,
+    #[serde(default)]
+    pub plant: Option<Spike>,
+    #[serde(default)]
+    pub defuse: Option<Spike>,
+    /// What each player's weapon and shield were worth, by position in
+    /// [`Lobby::players`], or empty.
+    #[serde(default)]
+    pub loadouts: Vec<u32>,
 }
 
 /// Where the member's shots landed.
@@ -144,13 +199,20 @@ impl Lobby {
                 .iter()
                 .flat_map(|r| &r.kills)
                 .all(|k| known(&k.killer) && known(&k.victim) && k.assists.iter().all(known))
+            && self.rounds.iter().all(|r| {
+                let spikes = || r.plant.iter().chain(&r.defuse);
+                let mut stands = r.kills.iter().flat_map(|k| &k.stands).chain(spikes().flat_map(|s| &s.stands));
+                stands.all(|s| known(&s.player) && s.x.is_finite() && s.y.is_finite() && s.facing.is_finite())
+                    && spikes().all(|s| known(&s.player))
+                    && r.kills.is_sorted_by_key(|k| k.at)
+            })
     }
 
-    fn me(&self) -> usize {
+    pub fn me(&self) -> usize {
         self.players.iter().position(|p| p.you).unwrap_or_default()
     }
 
-    fn side(&self, player: usize) -> Option<Side> {
+    pub fn side(&self, player: usize) -> Option<Side> {
         self.players.get(player).map(|p| p.side)
     }
 
@@ -255,6 +317,7 @@ mod tests {
             acs: 0.0,
             adr: 0.0,
             headshot_percent: 0.0,
+            casts: None,
         }
     }
 
@@ -262,9 +325,9 @@ mod tests {
     fn lobby(kills: &[(u32, usize, usize)], won: bool) -> Lobby {
         let kills = kills
             .iter()
-            .map(|&(at, killer, victim)| Kill { at, killer, victim, weapon: "Vandal".into(), assists: vec![] })
+            .map(|&(at, killer, victim)| Kill { at, killer, victim, weapon: "Vandal".into(), ..Kill::default() })
             .collect();
-        let round = Round { won, outcome: Outcome::Elimination, attacking: true, kills, spent: None };
+        let round = Round { won, outcome: Outcome::Elimination, attacking: true, kills, ..Round::default() };
         let players = vec![
             player(Side::Ally, true),
             player(Side::Ally, false),

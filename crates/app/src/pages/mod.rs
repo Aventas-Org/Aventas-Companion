@@ -12,6 +12,7 @@ mod matches;
 mod overview;
 mod players;
 mod progress;
+mod replay;
 mod review;
 mod settings;
 mod share;

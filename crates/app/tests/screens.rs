@@ -16,6 +16,7 @@ use aventas_core::model::MatchResult;
 use aventas_core::recap::{Recap, Span};
 use aventas_core::update::{Release, UpdateError};
 use eframe::egui::UiBuilder;
+use eframe::egui::accesskit::Toggled;
 use egui_kittest::{
     Harness,
     kittest::{NodeT, Queryable},
@@ -796,7 +797,7 @@ fn a_match_opens_into_its_scoreboard_rounds_and_stats() {
         go(&mut window, latest_match());
         assert_eq!(window.query_all_by_label_contains("Round ").count(), 21);
         for (tab, expected) in
-            [("Scoreboard", "Your team, 13 rounds"), ("Rounds", "Kills in order"), ("Your stats", "Your duels")]
+            [("Scoreboard", "Your team, 13 rounds"), ("Rounds", "Play"), ("Your stats", "Your duels")]
         {
             window.get_by_label(tab).click();
             window.run_steps(4);
@@ -816,7 +817,38 @@ fn a_round_can_be_picked_from_the_overview() {
     window.get_by_label_contains("Round 5, ").click();
     window.run_steps(4);
     window.get_by_label("Round 5");
+    window.get_by_label("Play");
+}
+
+/// Rounds as they come when nobody's position was recorded.
+struct Unplaced(Demo);
+impl Transport for Unplaced {
+    fn send(&self, path: &str, body: Option<&serde_json::Value>) -> Result<Reply, ApiError> {
+        let mut reply = self.0.send(path, body)?;
+        let mut value: serde_json::Value = serde_json::from_str(&reply.body).expect("sample data is JSON");
+        for round in value.pointer_mut("/lobby/rounds").and_then(|r| r.as_array_mut()).into_iter().flatten() {
+            let round = round.as_object_mut().expect("a round");
+            round.remove("plant");
+            round.remove("defuse");
+            for kill in round["kills"].as_array_mut().expect("its kills") {
+                let kill = kill.as_object_mut().expect("a kill");
+                kill.remove("stands");
+                kill.remove("fell");
+            }
+        }
+        reply.body = value.to_string();
+        Ok(reply)
+    }
+}
+
+#[test]
+fn a_round_without_positions_still_lists_its_kills() {
+    let mut window = open(Unplaced(Demo::default()), Mode::Sample, [1240.0, 1300.0]);
+    go(&mut window, latest_match());
+    window.get_by_label("Rounds").click();
+    window.run_steps(4);
     window.get_by_label("Kills in order");
+    assert!(window.query_by_label("Play").is_none());
 }
 
 /// Matches as the website sends them today, without rounds.
@@ -852,4 +884,102 @@ fn offline_sign_out_warns_that_the_website_session_was_not_ended() {
         window.query_all_by_label_contains("couldn't end the session on the website").next().is_some(),
         "offline sign-out should explain that the website session may still be active"
     );
+}
+
+/// Every map the sample was played on, at the size most people have.
+#[test]
+fn a_round_can_be_played_back_on_its_map() {
+    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1400.0]);
+    go(&mut window, latest_match());
+    window.get_by_label("Rounds").click();
+    window.run_steps(4);
+    window.get_by_label_contains("Round 5, ").click();
+    window.run_steps(4);
+    let selected = |window: &Window| {
+        let mut rows = window.query_all_by_label_contains(" v ");
+        rows.position(|row| row.accesskit_node().toggled() == Some(Toggled::True))
+    };
+    assert_eq!(selected(&window), Some(0), "opens at the first moment");
+    shoot(&mut window, "replay");
+    window.get_by_label("Next").click();
+    window.run_steps(4);
+    assert_eq!(selected(&window), Some(1));
+    window.key_press(eframe::egui::Key::ArrowRight);
+    window.run_steps(4);
+    assert_eq!(selected(&window), Some(2));
+    // Follow a teammate, then go back to the member.
+    let follow = |window: &Window| window.query_by_label_contains("Pick them again to go back to you").is_some();
+    window
+        .get_all_by_label_contains("on the other team")
+        .find(|n| n.accesskit_node().role() == eframe::egui::accesskit::Role::Button)
+        .unwrap()
+        .click();
+    window.run_steps(4);
+    assert!(follow(&window));
+    window.get_by_label("Play").click();
+    window.run_steps(30);
+    window.get_by_label("Pause").click();
+    window.run_steps(4);
+    shoot(&mut window, "replay-playing");
+    window.get_by_label("Zoom in").click();
+    window.run_steps(60);
+    shoot(&mut window, "replay-close");
+    window.get_by_label("Show the whole map").click();
+    window.get_by_label("Next round").click();
+    window.run_steps(4);
+    window.get_by_label("Round 6");
+    assert_eq!(selected(&window), Some(0), "another round starts over");
+}
+
+#[test]
+fn your_stats_count_the_utility_used() {
+    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1900.0]);
+    go(&mut window, latest_match());
+    window.get_by_label("Your stats").click();
+    window.run_steps(4);
+    window.get_by_label("Utility you used");
+    shoot(&mut window, "utility");
+}
+
+/// At the size the app opens in, picking a round shows its map and controls.
+#[test]
+fn picking_a_round_brings_the_map_into_view() {
+    for (size, name) in
+        [([1240.0, 800.0], "replay-window"), ([1000.0, 640.0], "small-replay"), ([1920.0, 1080.0], "wide-replay")]
+    {
+        let mut window = open(Demo::default(), Mode::Sample, size);
+        go(&mut window, latest_match());
+        window.get_by_label("Rounds").click();
+        window.run_steps(4);
+        window.get_by_label_contains("Round 5, ").click();
+        window.run_steps(40);
+        let play = window.get_by_label("Play").rect();
+        assert!(play.top() > 300.0 && play.bottom() < size[1], "{name}: {play:?}");
+        shoot(&mut window, name);
+    }
+}
+
+#[test]
+fn every_map_has_a_replay() {
+    let mut seen: Vec<String> = Vec::new();
+    for game in Api::new(Demo::default()).matches(0, 200).unwrap().matches {
+        if seen.contains(&game.map) {
+            continue;
+        }
+        let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1400.0]);
+        go(&mut window, Page::Match(game.id));
+        window.get_by_label("Rounds").click();
+        window.run_steps(4);
+        window.get_by_label_contains("Round 8, ").click();
+        window.run_steps(4);
+        for _ in 0..4 {
+            window.get_by_label("Next").click();
+            window.run_steps(3);
+        }
+        window.get_by_label("Show place names").click();
+        window.run_steps(3);
+        shoot(&mut window, &format!("replay-{}", game.map.to_lowercase()));
+        seen.push(game.map);
+    }
+    assert!(seen.len() >= 8, "{seen:?}");
 }

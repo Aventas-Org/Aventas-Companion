@@ -37,6 +37,12 @@ You don't need a tester account for parts 1 to 5: they use sample data.
 - [ ] 5.2 Turn on **Start with Windows** and restart the PC. The app starts quietly near the clock.
 - [ ] 5.3 Turn it off again.
 
+### Round replay
+
+- [ ] Open a match, choose **Rounds** and pick a round. The map comes into view with its **Play** button.
+- [ ] Press **Play**, then drag along the round. Portraits move and kills show an arrow.
+- [ ] Try **Zoom in**, **Show place names**, and picking a portrait to follow that player.
+
 ## 6. With VALORANT
 
 - [ ] 6.1 Start VALORANT with the app running. Within about 10 seconds, a green dot appears on **Live**.

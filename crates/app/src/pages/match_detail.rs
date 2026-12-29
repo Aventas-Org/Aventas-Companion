@@ -1,9 +1,10 @@
 use aventas_core::model::{Match, MatchDetail, Statistics};
 use aventas_core::rank;
+use aventas_core::replay::mapped;
 use eframe::egui::{Align, Align2, CornerRadius, Layout, Rect, Role, Sense, Ui, Vec2, WidgetInfo, pos2, vec2};
 
 use super::review::match_review;
-use super::{MATCH_COLUMNS, lobby, match_row};
+use super::{MATCH_COLUMNS, lobby, match_row, replay};
 use crate::art;
 use crate::format;
 use crate::share::Subject;
@@ -87,9 +88,16 @@ pub fn match_detail(ui: &mut Ui, data: &Data, view: &View, now: i64, actions: &m
                 // The round may come from a longer match.
                 let round = view.round.min(lobby.rounds.len() - 1);
                 lobby::timeline(ui, lobby, Some(round), actions);
-                lobby::round(ui, lobby, round);
+                if mapped(&lobby.rounds[round]) {
+                    replay::replay(ui, lobby, &game, round, view.replay, actions);
+                } else {
+                    lobby::round(ui, lobby, round);
+                }
             }
-            MatchTab::YourStats => lobby::your_stats(ui, lobby),
+            MatchTab::YourStats => {
+                lobby::your_stats(ui, lobby);
+                lobby::utility(ui, lobby);
+            }
         }
     });
 }

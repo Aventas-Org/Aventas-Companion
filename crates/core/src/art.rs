@@ -12,6 +12,7 @@ use serde::de::DeserializeOwned;
 use sha2::{Digest, Sha256};
 
 use crate::http::api_agent;
+use crate::plan::{ATTACKER_SPAWN, DEFENDER_SPAWN, MapPlan, Place};
 
 const INDEX: &str = "https://valorant-api.com/v1/";
 /// Pictures are only ever fetched from here, whatever the index says.
@@ -27,22 +28,44 @@ pub struct AgentArt {
     pub portrait: String,
     /// The agent's two signature colours, as RGB.
     pub colors: [[u8; 3]; 2],
+    pub abilities: Vec<AbilityArt>,
+}
+
+/// Which key an ability is on, by the names Riot's match data uses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub enum Slot {
+    Grenade,
+    Ability1,
+    Ability2,
+    Ultimate,
+    #[serde(other)]
+    Passive,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AbilityArt {
+    pub slot: Slot,
+    pub name: String,
+    pub icon: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct MapArt {
     /// Wide strip, 456 by 100.
     pub strip: String,
     pub splash: String,
+    /// Seen from above, for maps that rounds are played on.
+    pub plan: Option<MapPlan>,
 }
 
 /// Where each picture lives, by name. Lookups ignore case and punctuation, so
 /// "KAY/O" and "KAYO" are the same agent.
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, Default, PartialEq)]
 pub struct Index {
     agents: BTreeMap<String, AgentArt>,
     maps: BTreeMap<String, MapArt>,
     ranks: BTreeMap<String, String>,
+    weapons: BTreeMap<String, String>,
 }
 
 fn key(name: &str) -> String {
@@ -63,6 +86,23 @@ struct RawAgent {
     #[serde(default)]
     background_gradient_colors: Vec<String>,
     role: Option<RawRole>,
+    #[serde(default)]
+    abilities: Vec<RawAbility>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawAbility {
+    slot: Slot,
+    display_name: String,
+    display_icon: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawWeapon {
+    display_name: String,
+    kill_stream_icon: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -77,6 +117,53 @@ struct RawMap {
     display_name: String,
     list_view_icon: Option<String>,
     splash: Option<String>,
+    display_icon: Option<String>,
+    #[serde(default)]
+    x_multiplier: f64,
+    #[serde(default)]
+    y_multiplier: f64,
+    #[serde(default)]
+    x_scalar_to_add: f64,
+    #[serde(default)]
+    y_scalar_to_add: f64,
+    callouts: Option<Vec<RawCallout>>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawCallout {
+    region_name: String,
+    super_region_name: String,
+    location: RawPoint,
+}
+
+#[derive(Deserialize)]
+struct RawPoint {
+    x: f64,
+    y: f64,
+}
+
+impl RawMap {
+    /// Maps for other modes have a picture but no scale.
+    fn plan(&mut self) -> Option<MapPlan> {
+        let picture = self.display_icon.take().filter(|_| self.x_multiplier != 0.0 && self.y_multiplier != 0.0)?;
+        let scale = [self.x_multiplier, self.y_multiplier];
+        let shift = [self.x_scalar_to_add, self.y_scalar_to_add];
+        let mut plan = MapPlan { picture, scale, shift, places: vec![] };
+        let callouts = self.callouts.take().unwrap_or_default();
+        let place = |c: RawCallout| {
+            let name = match c.super_region_name.as_str() {
+                "Attacker Side" if c.region_name == "Spawn" => ATTACKER_SPAWN.to_owned(),
+                "Defender Side" if c.region_name == "Spawn" => DEFENDER_SPAWN.to_owned(),
+                area => format!("{area} {}", c.region_name),
+            };
+            // The index puts this one far outside the map.
+            let wrong = self.display_name == "Sunset" && name == ATTACKER_SPAWN;
+            Place { at: if wrong { [0.49, 0.93] } else { plan.locate(c.location.x, c.location.y) }, name }
+        };
+        plan.places = callouts.into_iter().map(place).collect();
+        Some(plan)
+    }
 }
 
 #[derive(Deserialize)]
@@ -111,22 +198,34 @@ impl Index {
         self.ranks.get(&key(label)).map(String::as_str)
     }
 
-    fn parse(agents: &[u8], maps: &[u8], ranks: &[u8]) -> serde_json::Result<Self> {
+    /// How the kill feed draws a weapon.
+    pub fn weapon(&self, name: &str) -> Option<&str> {
+        self.weapons.get(&key(name)).map(String::as_str)
+    }
+
+    pub fn parse(agents: &[u8], maps: &[u8], ranks: &[u8], weapons: &[u8]) -> serde_json::Result<Self> {
         fn rows<T: DeserializeOwned>(body: &[u8]) -> serde_json::Result<Vec<T>> {
             Ok(serde_json::from_slice::<Envelope<T>>(body)?.data)
         }
         let agents = rows::<RawAgent>(agents)?.into_iter().filter_map(|a| {
             let colors = [color(a.background_gradient_colors.first()), color(a.background_gradient_colors.get(2))];
             let role = a.role.map(|r| r.display_name).unwrap_or_default();
-            Some((key(&a.display_name), AgentArt { role, icon: a.display_icon?, portrait: a.full_portrait?, colors }))
+            let ability =
+                |a: RawAbility| Some(AbilityArt { slot: a.slot, name: a.display_name, icon: a.display_icon? });
+            let abilities = a.abilities.into_iter().filter_map(ability).collect();
+            let (icon, portrait) = (a.display_icon?, a.full_portrait?);
+            Some((key(&a.display_name), AgentArt { role, icon, portrait, colors, abilities }))
         });
-        let maps = rows::<RawMap>(maps)?
-            .into_iter()
-            .filter_map(|m| Some((key(&m.display_name), MapArt { strip: m.list_view_icon?, splash: m.splash? })));
+        let maps = rows::<RawMap>(maps)?.into_iter().filter_map(|mut m| {
+            let plan = m.plan();
+            Some((key(&m.display_name), MapArt { strip: m.list_view_icon?, splash: m.splash?, plan }))
+        });
+        let weapons = rows::<RawWeapon>(weapons)?.into_iter();
+        let weapons = weapons.filter_map(|w| Some((key(&w.display_name), w.kill_stream_icon?))).collect();
         // Seasons are oldest first; only the current emblems are wanted.
         let ranks = rows::<RawSeason>(ranks)?.pop().map(|s| s.tiers).unwrap_or_default();
         let ranks = ranks.into_iter().filter_map(|t| Some((key(&t.tier_name), t.large_icon?)));
-        Ok(Self { agents: agents.collect(), maps: maps.collect(), ranks: ranks.collect() })
+        Ok(Self { agents: agents.collect(), maps: maps.collect(), ranks: ranks.collect(), weapons })
     }
 }
 
@@ -171,7 +270,8 @@ impl Store {
 
     fn saved_index(&self) -> Option<Index> {
         let read = |name: &str| fs::read(self.dir.join(name)).ok();
-        Index::parse(&read("agents.json")?, &read("maps.json")?, &read("ranks.json")?).ok()
+        let weapons = read("weapons.json")?;
+        Index::parse(&read("agents.json")?, &read("maps.json")?, &read("ranks.json")?, &weapons).ok()
     }
 
     /// The index, from disk while it is fresh. An old copy beats none.
@@ -191,10 +291,13 @@ impl Store {
     fn download_index(&self) -> Option<Index> {
         let get = |path: &str| self.get(&format!("{INDEX}{path}"), MAX_INDEX_BYTES);
         let (agents, maps, ranks) = (get("agents?isPlayableCharacter=true")?, get("maps")?, get("competitivetiers")?);
-        let index = Index::parse(&agents, &maps, &ranks).ok()?;
+        let weapons = get("weapons")?;
+        let index = Index::parse(&agents, &maps, &ranks, &weapons).ok()?;
         // A full disk only costs the cache. "ranks" goes last: its age is the
         // age of the set.
-        for (name, body) in [("agents.json", &agents), ("maps.json", &maps), ("ranks.json", &ranks)] {
+        for (name, body) in
+            [("agents.json", &agents), ("maps.json", &maps), ("weapons.json", &weapons), ("ranks.json", &ranks)]
+        {
             if write(&self.dir.join(name), body).is_err() {
                 break;
             }
@@ -229,22 +332,31 @@ mod tests {
     use super::*;
 
     const AGENTS: &[u8] = br#"{"data":[
-        {"displayName":"KAY/O","displayIcon":"i","fullPortrait":"p","backgroundGradientColors":["371c5cff","0f1923ff","3a2656ff"],"role":{"displayName":"Initiator"}},
+        {"displayName":"KAY/O","displayIcon":"i","fullPortrait":"p","backgroundGradientColors":["371c5cff","0f1923ff","3a2656ff"],"role":{"displayName":"Initiator"},
+         "abilities":[{"slot":"Grenade","displayName":"FRAG/ment","displayIcon":"f"},{"slot":"Passive","displayName":"None","displayIcon":null}]},
         {"displayName":"Unfinished","displayIcon":null,"fullPortrait":null,"role":null}]}"#;
-    const MAPS: &[u8] = br#"{"data":[{"displayName":"Bind","listViewIcon":"s","splash":"w"}]}"#;
+    const MAPS: &[u8] = br#"{"data":[
+        {"displayName":"Bind","listViewIcon":"s","splash":"w","displayIcon":"d","xMultiplier":0.5,"yMultiplier":-0.5,"xScalarToAdd":0,"yScalarToAdd":1,
+         "callouts":[{"superRegionName":"Attacker Side","regionName":"Spawn","location":{"x":1,"y":0.5}}]},
+        {"displayName":"Glitch","listViewIcon":"s","splash":"w","displayIcon":"d","xMultiplier":0,"yMultiplier":0,"callouts":null}]}"#;
+    const WEAPONS: &[u8] = br#"{"data":[{"displayName":"Vandal","killStreamIcon":"v"}]}"#;
     const RANKS: &[u8] = br#"{"data":[
         {"tiers":[{"tierName":"DIAMOND 2","largeIcon":"old"}]},
         {"tiers":[{"tierName":"Unused1","largeIcon":null},{"tierName":"DIAMOND 2","largeIcon":"new"},{"tierName":"RADIANT","largeIcon":"r"}]}]}"#;
 
     #[test]
     fn finds_art_by_loose_name() {
-        let index = Index::parse(AGENTS, MAPS, RANKS).unwrap();
+        let index = Index::parse(AGENTS, MAPS, RANKS, WEAPONS).unwrap();
         let agent = index.agent("Kayo").unwrap();
         assert_eq!((agent.role.as_str(), agent.colors), ("Initiator", [[0x37, 0x1c, 0x5c], [0x3a, 0x26, 0x56]]));
+        assert_eq!((agent.abilities.len(), agent.abilities[0].slot), (1, Slot::Grenade));
         assert_eq!(index.map("bind").unwrap().splash, "w");
+        assert_eq!(index.map("Bind").unwrap().plan.as_ref().unwrap().place(ATTACKER_SPAWN), Some([0.25, 0.5]));
+        assert!(index.map("Glitch").unwrap().plan.is_none(), "no rounds are played there");
+        assert_eq!(index.weapon("vandal"), Some("v"));
         assert_eq!((index.rank("Diamond 2"), index.rank("Radiant")), (Some("new"), Some("r")));
         assert!(index.agent("Unfinished").is_none() && index.rank("Unused 1").is_none());
-        assert!(Index::parse(b"{}", MAPS, RANKS).is_err());
+        assert!(Index::parse(b"{}", MAPS, RANKS, WEAPONS).is_err());
     }
 
     #[test]
@@ -261,7 +373,9 @@ mod tests {
         ] {
             assert_eq!(store.picture(url, "v", Some), None);
         }
-        for (name, body) in [("agents.json", AGENTS), ("maps.json", MAPS), ("ranks.json", RANKS)] {
+        for (name, body) in
+            [("agents.json", AGENTS), ("maps.json", MAPS), ("weapons.json", WEAPONS), ("ranks.json", RANKS)]
+        {
             write(&dir.join(name), body).unwrap();
         }
         assert!(store.index().unwrap().map("Bind").is_some());

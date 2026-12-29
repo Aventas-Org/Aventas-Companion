@@ -1,11 +1,13 @@
 //! The inside of one match: the scoreboard, its rounds and the member's part.
 
+use aventas_core::art::Slot;
 use aventas_core::model::Match;
 use aventas_core::rounds::{HalfStats, Hits, Kill, Lobby, LobbyPlayer, Mine, Round, Side};
 use eframe::egui::{
     Align, Align2, CornerRadius, CursorIcon, Layout, Rect, Role, Sense, Stroke, Ui, Vec2, WidgetInfo, pos2, vec2,
 };
 
+use super::replay;
 use crate::art;
 use crate::format;
 use crate::state::Action;
@@ -93,6 +95,7 @@ pub fn timeline(ui: &mut Ui, lobby: &Lobby, picked: Option<usize>, actions: &mut
         focus_ring(ui, &response);
         if response.clicked() {
             actions.push(Action::ShowRound(index));
+            replay::reveal(ui);
         }
         response.on_hover_cursor(CursorIcon::PointingHand).on_hover_text(words);
     }
@@ -142,7 +145,7 @@ pub fn round(ui: &mut Ui, lobby: &Lobby, index: usize) {
     }
 }
 
-fn who(player: &LobbyPlayer) -> String {
+pub fn who(player: &LobbyPlayer) -> String {
     let name = if player.you { Some("You") } else { player.name.as_deref() };
     name.map_or_else(|| player.agent.clone(), |name| format!("{name} ({})", player.agent))
 }
@@ -278,6 +281,41 @@ fn landed(ui: &mut Ui, hits: Hits) {
         let percent = f64::from(count) * 100.0 / all;
         share(ui, name, &format!("{} ({count} hits)", format::percent(percent)), percent);
     }
+}
+
+/// How often the member used each ability. Riot counts them for the match, but
+/// doesn't say when or where.
+pub fn utility(ui: &mut Ui, lobby: &Lobby) {
+    let you = &lobby.players[lobby.me()];
+    let Some(casts) = you.casts else { return };
+    section(ui, "Utility you used");
+    let names = art::abilities(ui, &you.agent);
+    let rounds = lobby.rounds.len().max(1) as f64;
+    let all = [
+        (Slot::Grenade, "Ability on C", casts.grenade),
+        (Slot::Ability1, "Ability on Q", casts.ability1),
+        (Slot::Ability2, "Ability on E", casts.ability2),
+        (Slot::Ultimate, "Ultimate", casts.ultimate),
+    ];
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing.x = 40.0;
+        for (slot, plain, count) in all {
+            let name = names.iter().find(|(s, _)| *s == slot).map_or(plain, |(_, name)| name.as_str());
+            ui.horizontal_top(|ui| {
+                ui.spacing_mut().item_spacing.x = 12.0;
+                let (icon, _) = ui.allocate_exact_size(Vec2::splat(36.0), Sense::hover());
+                art::kill_icon(ui, icon, &you.agent, name);
+                ui.vertical(|ui| {
+                    ui.spacing_mut().item_spacing.y = 2.0;
+                    ui.label(text(name, theme::body(13.0), MUTED));
+                    ui.label(display(count.to_string(), 24.0));
+                    ui.label(text(format!("{:.1} a round", f64::from(count) / rounds), theme::body(13.0), SOFT));
+                });
+            });
+        }
+    });
+    ui.add_space(8.0);
+    muted(ui, "Riot counts each ability for the whole match. It doesn't record when or where it was used.");
 }
 
 const DUELS: [Column; 4] =

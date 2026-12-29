@@ -26,7 +26,7 @@ use crate::format::{now_ms, week_start};
 use crate::pages::{self, Note, Picture, Sharing, SignIn};
 use crate::platform::{self, Tray};
 use crate::share::{self, Card, Studio};
-use crate::state::{Action, Data, MatchTab, Page, Play, View};
+use crate::state::{Action, Data, MatchTab, Page, Play, Replay, View};
 use crate::tasks::{Event, Poster, Tasks};
 use crate::theme::{self, TEXT};
 use crate::widgets::{PAGE_TOP, arrive, quiet, text};
@@ -511,7 +511,10 @@ impl App {
                 };
                 match &page {
                     Page::Player(handle) | Page::Compare(handle) if shown.as_ref() == Some(handle) => {}
-                    Page::Match(_) => self.data.detail = Default::default(),
+                    Page::Match(_) => {
+                        self.data.detail = Default::default();
+                        self.view.replay = Replay { follow: None, ..self.view.replay.rewound() };
+                    }
                     Page::Player(_) | Page::Compare(_) => self.data.player = Default::default(),
                     _ => {}
                 }
@@ -529,8 +532,10 @@ impl App {
             Action::ShowMatchTab(tab) => self.view.match_tab = tab,
             Action::ShowRound(round) => {
                 self.view.round = round;
+                self.view.replay = self.view.replay.rewound();
                 self.view.match_tab = MatchTab::Rounds;
             }
+            Action::SetReplay(replay) => self.view.replay = replay,
             Action::LoadOlderMatches => {
                 let offset = self.data.matches.data.as_ref().map_or(0, |list| list.items.len());
                 self.data.matches.begin();

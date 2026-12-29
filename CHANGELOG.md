@@ -2,6 +2,12 @@
 
 Players see the list for a new version before they update, so write it for them.
 
+## 0.3.0
+
+- Replay any round on its map: open a match, choose Rounds and pick one. See where everyone stood and looked at each kill, plant and defuse, how they got there, who killed whom, with what and from how far.
+- Play it at 1, 2 or 4 times the speed, drag along the round, zoom in, follow any player and show the names of places.
+- Your stats now count how often you used each ability.
+
 ## 0.2.4
 
 - Installing over an open Companion no longer makes you wait half a minute.

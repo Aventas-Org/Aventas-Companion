@@ -1,8 +1,9 @@
 //! Plays out the sample matches round by round, so that every kill adds up to
 //! the totals the sample player already has.
 
+use crate::demo_moves;
 use crate::model::{Match, MatchResult};
-use crate::rounds::{Hits, Kill, Lobby, LobbyPlayer, Outcome, Round, Side};
+use crate::rounds::{Casts, Hits, Kill, Lobby, LobbyPlayer, Outcome, Round, Side};
 
 const AGENTS: [&str; 14] = [
     "Jett", "Omen", "Sova", "Killjoy", "Raze", "Sage", "Cypher", "Reyna", "Viper", "Clove", "Skye", "Breach", "Gekko",
@@ -10,10 +11,12 @@ const AGENTS: [&str; 14] = [
 ];
 const RIFLES: [&str; 8] = ["Vandal", "Phantom", "Vandal", "Phantom", "Vandal", "Operator", "Spectre", "Sheriff"];
 const PISTOLS: [&str; 4] = ["Ghost", "Classic", "Sheriff", "Ghost"];
+/// Nobody meets before crossing the map.
+const APPROACH: u32 = 10_000;
 /// The first round of each half, where everyone has a pistol.
 const HALF: usize = 12;
 
-fn price(weapon: &str) -> u32 {
+pub(crate) fn price(weapon: &str) -> u32 {
     match weapon {
         "Ghost" => 500,
         "Sheriff" => 800,
@@ -24,21 +27,21 @@ fn price(weapon: &str) -> u32 {
     }
 }
 
-struct Dice(u64);
+pub(crate) struct Dice(u64);
 
 impl Dice {
-    fn new(seed: &str) -> Self {
+    pub(crate) fn new(seed: &str) -> Self {
         Self(seed.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)) | 1)
     }
 
-    fn below(&mut self, limit: usize) -> usize {
+    pub(crate) fn below(&mut self, limit: usize) -> usize {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
         ((self.0 >> 16) % limit.max(1) as u64) as usize
     }
 
-    fn between(&mut self, low: usize, high: usize) -> usize {
+    pub(crate) fn between(&mut self, low: usize, high: usize) -> usize {
         low + self.below(high - low + 1)
     }
 
@@ -48,7 +51,7 @@ impl Dice {
         }
     }
 
-    fn pick<T: Copy>(&mut self, items: &[T]) -> Option<T> {
+    pub(crate) fn pick<T: Copy>(&mut self, items: &[T]) -> Option<T> {
         items.get(self.below(items.len())).copied()
     }
 }
@@ -171,19 +174,22 @@ pub fn play(game: &Match) -> Lobby {
             .find_map(|_| exchange(plan, dice, true))
             .or_else(|| (0..400).find_map(|_| exchange(plan, dice, false)))
             .unwrap_or_default();
-        let mut at = dice.between(9_000, 28_000) as u32;
+        let mut at = dice.between(9_000, 28_000) as u32 + APPROACH;
         let kills = kills
             .into_iter()
             .map(|(killer, victim)| {
                 at += dice.between(700, 9_000) as u32;
-                Kill { at, killer, victim, weapon: guns[killer].into(), assists: vec![] }
+                Kill { at, killer, victim, weapon: guns[killer].into(), ..Kill::default() }
             })
             .collect();
         let spent = price(guns[0]) + if pistols { 0 } else { 1_000 };
         let Plan { won, attacking, outcome, .. } = *plan;
-        rounds.push(Round { won, outcome, attacking, kills, spent: Some(spent) });
+        rounds.push(Round { won, outcome, attacking, kills, spent: Some(spent), ..Round::default() });
     }
     assists(game, &mut rounds, dice);
+    // Dice of its own, so movement never changes who killed whom.
+    let moves = &mut Dice::new(&format!("{} on {}", game.id, game.map));
+    demo_moves::stage(&game.map, &agents, &mut rounds, moves);
     let players = agents.iter().enumerate().map(|(at, agent)| row(game, &rounds, at, agent, dice)).collect();
 
     let shots = (game.adr * rounds.len() as f64 / 48.0).round().max(1.0);
@@ -231,6 +237,11 @@ fn row(game: &Match, rounds: &[Round], at: usize, agent: &str, dice: &mut Dice) 
         acs: if you { game.acs } else { (adr * 1.12 + f64::from(kills) * 68.0 / rounds.len() as f64).round() },
         adr: if you { game.adr } else { adr },
         headshot_percent: if you { game.headshot_percent } else { dice.between(14, 33) as f64 },
+        casts: Some({
+            let played = rounds.len();
+            let mut some = |low, high| (played * dice.between(low, high) / 100) as u32;
+            Casts { grenade: some(35, 90), ability1: some(40, 110), ability2: some(45, 120), ultimate: some(12, 24) }
+        }),
     }
 }
 
