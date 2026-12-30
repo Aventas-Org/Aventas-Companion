@@ -3,6 +3,7 @@
 mod breakdown;
 mod card;
 mod compare;
+mod fights;
 mod goals;
 mod grind;
 mod insights;
@@ -20,6 +21,7 @@ mod share;
 mod sign_in;
 mod story;
 mod update;
+mod weapons;
 mod welcome;
 
 pub use breakdown::{agents, maps};
@@ -39,6 +41,7 @@ pub use share::{Note, Picture, Sharing, sharing};
 pub use sign_in::{SignIn, sign_in};
 pub use story::{story, story_controls};
 pub use update::{new_version, whats_new};
+pub use weapons::weapons;
 pub use welcome::welcome;
 
 use aventas_core::model::Match;

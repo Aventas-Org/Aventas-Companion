@@ -345,7 +345,7 @@ fn killing(scene: &Scene) -> Option<(usize, usize)> {
 
 /// Words on the map, over their own ground and never past its edge.
 /// One that would cover another moves below it, or stays away unless it `must`.
-fn label(
+pub(super) fn label(
     ui: &Ui,
     area: Rect,
     at: Pos2,
@@ -380,7 +380,7 @@ fn way(ui: &Ui, spots: &[Spot], on: &impl Fn(Spot) -> Pos2, stroke: Stroke) {
     }
 }
 
-fn fallen(ui: &Ui, at: Pos2, arm: f32, color: Color32) {
+pub(super) fn fallen(ui: &Ui, at: Pos2, arm: f32, color: Color32) {
     for (dark, stroke) in [(true, Stroke::new(5.0, BG)), (false, Stroke::new(2.5, color))] {
         let arm = if dark { arm + 1.0 } else { arm };
         ui.painter().line_segment([at - Vec2::splat(arm), at + Vec2::splat(arm)], stroke);

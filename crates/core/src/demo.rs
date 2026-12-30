@@ -9,6 +9,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde_json::Value;
 
 use crate::api::{ApiError, Reply, Transport};
+use crate::combat::{Combat, Duel};
+use crate::model::{Match, Period};
 
 fn bundle() -> &'static BTreeMap<String, Value> {
     static BUNDLE: OnceLock<BTreeMap<String, Value>> = OnceLock::new();
@@ -33,6 +35,22 @@ fn shift(value: &mut Value, offset: i64) {
         }
         _ => {}
     }
+}
+
+/// The sample player's kills and deaths, played out once for each period.
+fn combat(period: &str) -> &'static Combat {
+    static ALL: OnceLock<BTreeMap<&str, Combat>> = OnceLock::new();
+    let all = ALL.get_or_init(|| {
+        let games = serde_json::from_value::<Vec<Match>>(bundle()["matches"]["matches"].clone()).unwrap_or_default();
+        let games: Vec<_> = games.into_iter().filter(Match::competitive).collect();
+        let duels: Vec<_> = games.iter().map(|g| Duel::of(g, &crate::demo_rounds::play(g))).collect();
+        let first = |many: usize| {
+            let many = many.min(games.len());
+            Combat { matches: many as u32, known: many as u32, duels: duels[..many].concat() }
+        };
+        Period::ALL.map(|p| (p.query(), first(p.query().parse().unwrap_or(usize::MAX)))).into()
+    });
+    all.get(period).unwrap_or(&all["all"])
 }
 
 /// Serves the sample player. Never touches the network.
@@ -61,6 +79,9 @@ impl Transport for Demo {
             return Err(ApiError::Rejected("Sign in to change this. You're viewing sample data.".into()));
         }
         let path = path.strip_prefix("/api/companion/").unwrap_or(path);
+        if let Some(period) = path.strip_prefix("combat?period=") {
+            return Ok(Reply { status: 200, body: serde_json::to_string(combat(period)).unwrap_or_default() });
+        }
         let (key, term) = match path.split_once('?') {
             Some(("matches", _)) => ("matches", None),
             Some(("players", query)) => ("players", Some(query.trim_start_matches("q=").to_lowercase())),
@@ -99,7 +120,6 @@ impl Transport for EmptyMember {
 mod tests {
     use super::*;
     use crate::api::Api;
-    use crate::model::Period;
 
     /// The contract test: every endpoint decodes real handler output.
     #[test]

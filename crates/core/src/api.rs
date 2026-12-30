@@ -6,6 +6,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use thiserror::Error;
 
+use crate::combat::Combat;
 use crate::http::{MAX_JSON_BYTES, api_agent};
 use crate::model::{
     Agents, Analytics, Dashboard, Insights, Maps, MatchDetail, MatchPage, Period, PlayerSearch, Pro, Profile, Progress,
@@ -157,6 +158,14 @@ impl Api {
 
     pub fn maps(&self, period: Period) -> Result<Maps, ApiError> {
         self.get_core(&format!("maps?period={}", period.query()))
+    }
+
+    /// Every kill and death. A site that doesn't have them yet has none to show.
+    pub fn combat(&self, period: Period) -> Result<Combat, ApiError> {
+        match self.get(&format!("combat?period={}", period.query())) {
+            Err(ApiError::NotFound) => Ok(Combat::default()),
+            reply => reply,
+        }
     }
 
     pub fn progress(&self, period: Period) -> Result<Progress, ApiError> {

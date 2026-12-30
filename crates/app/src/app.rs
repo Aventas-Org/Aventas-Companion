@@ -459,7 +459,11 @@ impl App {
                 need!(dashboard, |api: Api| Event::Dashboard(api.dashboard()));
             }
             Page::Agents => need!(agents, |api: Api| Event::Agents(period, api.agents(period))),
-            Page::Maps => need!(maps, |api: Api| Event::Maps(period, api.maps(period))),
+            Page::Maps => {
+                need!(maps, |api: Api| Event::Maps(period, api.maps(period)));
+                need!(combat, |api: Api| Event::Combat(period, api.combat(period)));
+            }
+            Page::Weapons => need!(combat, |api: Api| Event::Combat(period, api.combat(period))),
             Page::Progress => {
                 need!(progress, |api: Api| Event::Progress(period, api.progress(period)));
                 need!(analytics, |api: Api| Event::Analytics(period, api.analytics(period)));
@@ -545,7 +549,8 @@ impl App {
             Page::Insights => keep!(insights, matches),
             Page::Match(_) => keep!(detail, matches, dashboard),
             Page::Agents => keep!(agents),
-            Page::Maps => keep!(maps),
+            Page::Maps => keep!(maps, combat),
+            Page::Weapons => keep!(combat),
             Page::Progress => keep!(progress, analytics, insights),
             Page::Goals | Page::Welcome => keep!(matches, dashboard),
             Page::Player(_) => keep!(player),
@@ -581,6 +586,7 @@ impl App {
                 self.view.period = period;
                 self.data.agents = Default::default();
                 self.data.maps = Default::default();
+                self.data.combat = Default::default();
                 self.data.progress = Default::default();
                 self.data.analytics = Default::default();
             }
@@ -596,6 +602,8 @@ impl App {
             Action::TurnCard => self.view.card_over = !self.view.card_over,
             Action::PickAgent(name) => self.view.agent = Some(name),
             Action::PickMap(name) => self.view.map = Some(name),
+            Action::PickWeapon(name) => self.view.weapon = Some(name),
+            Action::ShowFights(fights) => self.view.fights = fights,
             Action::LoadOlderMatches => {
                 let offset = self.data.matches.data.as_ref().map_or(0, |list| list.items.len());
                 self.data.matches.begin();
@@ -752,6 +760,7 @@ impl App {
             Event::Detail(id, reply) if self.view.page == Page::Match(id.clone()) => store!(detail, reply.map(|b| *b)),
             Event::Agents(period, reply) if period == self.view.period => store!(agents, reply),
             Event::Maps(period, reply) if period == self.view.period => store!(maps, reply),
+            Event::Combat(period, reply) if period == self.view.period => store!(combat, reply),
             Event::Progress(period, reply) if period == self.view.period => store!(progress, reply),
             Event::Analytics(period, reply) if period == self.view.period => store!(analytics, reply),
             Event::Insights(reply) => store!(insights, reply),
@@ -766,6 +775,7 @@ impl App {
             Event::Detail(..)
             | Event::Agents(..)
             | Event::Maps(..)
+            | Event::Combat(..)
             | Event::Progress(..)
             | Event::Analytics(..)
             | Event::Player(..) => {}
@@ -1141,6 +1151,7 @@ impl App {
             Page::Match(_) => pages::match_detail(ui, data, view, now, actions),
             Page::Agents => pages::agents(ui, data, view, actions),
             Page::Maps => pages::maps(ui, data, view, actions),
+            Page::Weapons => pages::weapons(ui, data, view, actions),
             Page::Progress => pages::progress(ui, data, view, now, actions),
             Page::Insights => pages::all_insights(ui, data, actions),
             Page::Grind => pages::grind_page(ui, data, now, actions),

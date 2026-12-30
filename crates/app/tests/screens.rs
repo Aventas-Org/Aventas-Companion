@@ -1172,3 +1172,63 @@ fn the_new_screens_fit_the_smallest_window() {
         assert!(seen.right() < 1000.0 && seen.bottom() < 610.0, "{side} is cut off");
     }
 }
+
+#[test]
+fn weapons_can_be_put_on_stage() {
+    let mut window = sample();
+    go(&mut window, Page::Weapons);
+    window.get_by_label_contains("Vandal on stage");
+    shoot(&mut window, "weapons");
+    window.get_by_label("Show Operator").click();
+    window.run_steps(8);
+    window.get_by_label_contains("Operator on stage");
+    shoot(&mut window, "weapons-operator");
+    window.get_by_label_contains("Open your best match").click();
+    window.run_steps(4);
+    assert!(matches!(app(&mut window).page(), Page::Match(_)));
+}
+
+#[test]
+fn fights_are_marked_on_the_map_and_open_their_round() {
+    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1700.0]);
+    go(&mut window, Page::Maps);
+    window.get_by_label("Kills and deaths");
+    shoot(&mut window, "fights");
+    window.get_by_label("Deaths").click();
+    window.run_steps(4);
+    window.get_by_label("Defending").click();
+    window.run_steps(4);
+    shoot(&mut window, "fights-deaths");
+    if std::env::var_os("AVENTAS_SHOTS").is_none() {
+        return;
+    }
+    // With the map drawn, pointing across it finds a mark sooner or later.
+    let map = window.get_by_label_contains("kills and deaths on the map").rect();
+    'found: for y in 1..30 {
+        for x in 1..30 {
+            let at = map.min + map.size() * eframe::egui::vec2(x as f32, y as f32) / 30.0;
+            window.hover_at(at);
+            window.run_steps(1);
+            if window.output().platform_output.cursor_icon == eframe::egui::CursorIcon::PointingHand {
+                shoot(&mut window, "fights-near");
+                window.drag_at(at);
+                window.run_steps(1);
+                window.drop_at(at);
+                window.run_steps(4);
+                break 'found;
+            }
+        }
+    }
+    assert!(matches!(app(&mut window).page(), Page::Match(_)));
+    window.get_by_label("Play");
+}
+
+#[test]
+fn a_member_without_rounds_is_told_what_is_missing() {
+    let mut window = open(EmptyMember, Mode::Member, [1240.0, 800.0]);
+    go(&mut window, Page::Weapons);
+    window.get_by_label("No weapon stats yet");
+    window.get_by_label("See it with a sample player").click();
+    window.run_steps(6);
+    window.get_by_label_contains("Vandal on stage");
+}

@@ -4,6 +4,7 @@
 pub mod api;
 pub mod art;
 pub mod auth;
+pub mod combat;
 pub mod demo;
 mod demo_moves;
 mod demo_rounds;

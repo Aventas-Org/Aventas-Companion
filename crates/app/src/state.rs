@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 
 use aventas_core::api::ApiError;
+use aventas_core::combat::Combat;
 use aventas_core::goals::{Goal, Kind};
 use aventas_core::model::{
     Agents, Analytics, Dashboard, Insights, Maps, Match, MatchDetail, MatchResult, Period, PlayerSearch, Pro, ProPrefs,
@@ -62,6 +63,7 @@ pub struct Data {
     pub detail: Remote<MatchDetail>,
     pub agents: Remote<Agents>,
     pub maps: Remote<Maps>,
+    pub combat: Remote<Combat>,
     pub progress: Remote<Progress>,
     pub analytics: Remote<Analytics>,
     pub insights: Remote<Insights>,
@@ -89,6 +91,7 @@ pub enum Page {
     Match(String),
     Agents,
     Maps,
+    Weapons,
     Progress,
     /// Every generated observation, reached from Overview and Progress.
     Insights,
@@ -109,12 +112,13 @@ pub enum Page {
 }
 
 impl Page {
-    pub const NAV: [(Self, &'static str); 10] = [
+    pub const NAV: [(Self, &'static str); 11] = [
         (Self::Overview, "Overview"),
         (Self::Live, "Live"),
         (Self::Matches, "Matches"),
         (Self::Agents, "Agents"),
         (Self::Maps, "Maps"),
+        (Self::Weapons, "Weapons"),
         (Self::Progress, "Progress"),
         (Self::Grind, "Grind"),
         (Self::Goals, "Goals"),
@@ -205,8 +209,26 @@ pub struct View {
     /// played until the player picks.
     pub agent: Option<String>,
     pub map: Option<String>,
+    pub weapon: Option<String>,
+    pub fights: Fights,
     /// The welcome has moved on to setting a goal.
     pub welcome_goal: bool,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Outcomes {
+    #[default]
+    Both,
+    Kills,
+    Deaths,
+}
+
+/// Which kills and deaths are shown on a map.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Fights {
+    pub outcomes: Outcomes,
+    /// Attacking, defending or both.
+    pub attacking: Option<bool>,
 }
 
 /// How far the player's story has been told.
@@ -272,6 +294,8 @@ pub enum Action {
     TurnCard,
     PickAgent(String),
     PickMap(String),
+    PickWeapon(String),
+    ShowFights(Fights),
     LoadOlderMatches,
     Search,
     SignIn,

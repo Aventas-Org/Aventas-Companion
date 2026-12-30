@@ -4,6 +4,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 
 use aventas_core::api::ApiError;
+use aventas_core::combat::Combat;
 use aventas_core::game::GameEvent;
 use aventas_core::model::{
     Agents, Analytics, Dashboard, Insights, Maps, MatchDetail, MatchPage, Period, PlayerSearch, Pro, Profile, Progress,
@@ -23,6 +24,7 @@ pub enum Event {
     Detail(String, Reply<Box<MatchDetail>>),
     Agents(Period, Reply<Agents>),
     Maps(Period, Reply<Maps>),
+    Combat(Period, Reply<Combat>),
     Progress(Period, Reply<Progress>),
     Analytics(Period, Reply<Analytics>),
     Insights(Reply<Insights>),
