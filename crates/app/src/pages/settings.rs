@@ -39,7 +39,6 @@ pub fn settings(
             let light = Finish::of(rank).color;
             stage::set_light(ui, light);
             stage::glow(ui, place.center(), vec2(window.width() * 0.4, window.height() * 0.8), light, 0.35);
-            stage::motes(ui, window.with_min_x(window.center().x), light);
             if resting(ui, data, rank, place) == Some(true) {
                 actions.push(Action::Go(Page::Card));
             }

@@ -8,7 +8,7 @@ You don't need a tester account for parts 1 to 5: they use sample data.
 
 - [ ] 1.1 Run `AventasCompanionSetup.exe`. Windows may say "Windows protected your PC", because the installer isn't signed yet. Choose **More info**, then **Run anyway**.
 - [ ] 1.2 The app opens on the sign-in screen, with sharp words and pictures.
-- [ ] 1.3 Choose sample data. The Overview shows "Nova" with an agent and a map behind it.
+- [ ] 1.3 Choose sample data. Home shows "Nova" with an agent and a map behind it.
 
 ## 2. The window
 
@@ -21,18 +21,18 @@ You don't need a tester account for parts 1 to 5: they use sample data.
 
 - [ ] 3.1 Click each page along the top, and Settings at its right. Nothing is cut off, overlapping or empty.
 - [ ] 3.2 On **Matches**, open a match. It opens on a full page with its stats, a score and a grade. Press Esc to go back to the list.
-- [ ] 3.3 On **Grind**, you see a level, four missions, badges and agents.
-- [ ] 3.4 On **Overview**, choose **All insights** further down.
+- [ ] 3.3 On **Goals**, then **Level and badges**, you see a level, four missions, badges and agents.
+- [ ] 3.4 On **Stats**, then **Rank**, choose **All insights** further down.
 
 - [ ] 3.5 On **Matches**, move the mouse down the list. The agent and map at the right change to the match you point at.
-- [ ] 3.6 On **Progress**, point along the climb. It shows your rank and RR on that date.
+- [ ] 3.6 On **Stats**, then **Rank**, point along the climb. It shows your rank and RR on that date.
 
 ## 4. Share cards
 
 - [ ] 4.1 Open a match and choose **Share this match**. A picture appears within a few seconds.
 - [ ] 4.2 Choose **Copy picture**, then paste into a Discord chat to yourself. The whole picture arrives.
 - [ ] 4.3 Choose **Save picture**, then **Show it**. The folder opens with the picture selected.
-- [ ] 4.4 Do the same from **Live** and from **Last week** on the Overview, if you see it there.
+- [ ] 4.4 Do the same from **Matches**, then **Playing now**, and from **Last week** at the end of **Rank**, if you see it there.
 
 ## 5. Settings and recap
 
@@ -42,11 +42,11 @@ You don't need a tester account for parts 1 to 5: they use sample data.
 
 ### Your story and your card
 
-- [ ] On **Overview**, choose **Play your story**. It moves on by itself; the arrow keys go back and forward, and the space bar pauses it.
+- [ ] On **Home**, choose **Play your story**. It moves on by itself; the arrow keys go back and forward, and the space bar pauses it.
 - [ ] Let it reach the end. Your card spins in and stops.
 - [ ] Move the mouse over the card. It tilts and its foil shimmers. Click it to turn it over.
 - [ ] Choose **Share your card**, then **Copy picture**, and paste it into Discord.
-- [ ] Open **Agents** and **Maps** and pick another one from the line-up.
+- [ ] Open **Stats**, then **Agents** and **Maps**, and pick another one from the list. Move the mouse around: nothing should move with it.
 
 ### Round replay
 
@@ -64,7 +64,7 @@ You don't need a tester account for parts 1 to 5: they use sample data.
 
 ## 6. With VALORANT
 
-- [ ] 6.1 Start VALORANT with the app running. Within about 10 seconds, a green dot appears on **Live**.
+- [ ] 6.1 Start VALORANT with the app running. Within about 10 seconds, a green dot appears on **Matches**.
 - [ ] 6.2 The game runs as usual, and the app never appears on top of it.
 - [ ] 6.3 Close the game. The dot goes away.
 

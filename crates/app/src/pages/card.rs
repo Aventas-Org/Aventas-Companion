@@ -18,7 +18,7 @@ pub fn card(ui: &mut Ui, data: &Data, view: &View, actions: &mut Vec<Action>) {
         let Some(face) = Face::of(dashboard) else {
             set(ui, Scene::default());
             message(ui, "No card yet", "Play a match and your card will be made from it.", |ui| {
-                if quiet(ui, "Back to Overview").clicked() {
+                if quiet(ui, "Back to Home").clicked() {
                     actions.push(Action::Go(Page::Overview));
                 }
             });
@@ -34,7 +34,6 @@ pub fn card(ui: &mut Ui, data: &Data, view: &View, actions: &mut Vec<Action>) {
         );
         let place = foil::fit(stand);
         stage::glow(ui, place.center(), vec2(place.width() * 1.7, window.height() * 0.8), finish.color, 0.3);
-        stage::motes(ui, stand.expand(30.0), finish.color);
         // Everything fits the window, so there is nothing to scroll.
         ui.allocate_exact_size(vec2(10.0, 10.0), Sense::hover());
         held_card(ui, data, view, place, finish, actions);
@@ -47,7 +46,7 @@ pub fn card(ui: &mut Ui, data: &Data, view: &View, actions: &mut Vec<Action>) {
         ui.label(display("Your card", 48.0));
         ui.add_space(4.0);
         ui.label(text(
-            "Move the mouse to tilt it. Click it to turn it over. The finish follows your rank.",
+            "Move the mouse over it to tilt it. Click it to turn it over. The finish follows your rank.",
             theme::body(16.0),
             SOFT,
         ));
@@ -83,10 +82,9 @@ pub(super) fn resting(ui: &mut Ui, data: &Data, rank: &RankRef, place: Rect) -> 
     data.card.front.as_ref()?;
     let response = ui.interact(place, ui.scope_id().with("card"), Sense::click());
     response.widget_info(|| WidgetInfo::labeled(Role::Button, true, "Your card"));
-    let near = ui.ctx().animate_bool_responsive(response.id, response.hovered() || response.has_focus());
-    let held = foil::held(ui, place);
-    let hold = Hold { turn: held.turn - 0.28 * (1.0 - near), roll: 0.12 * (1.0 - near), ..held };
-    foil::draw(ui, place.scale_from_center(1.0 + 0.06 * near), &data.card, Finish::of(rank), hold);
+    let hold = Hold { turn: -0.28, lean: 0.0, roll: 0.12 };
+    foil::draw(ui, place, &data.card, Finish::of(rank), hold);
+    focus_ring(ui, &response);
     Some(response.on_hover_cursor(CursorIcon::PointingHand).clicked())
 }
 

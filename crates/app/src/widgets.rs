@@ -200,9 +200,8 @@ pub fn backdrop(ui: &mut Ui, scene: Scene, height: f32) {
         return;
     }
     let window = ui.clip_rect();
-    let top = ui.cursor().top() - PAGE_TOP;
+    let top = stage::top(ui);
     let area = Rect::from_min_size(pos2(window.left(), top), vec2(window.width(), height));
-    let sway = stage::sway(ui);
     let light = scene.agent.map(|agent| art::agent_light(ui, agent));
     if let Some(light) = light {
         stage::set_light(ui, light);
@@ -211,7 +210,7 @@ pub fn backdrop(ui: &mut Ui, scene: Scene, height: f32) {
         // The map is furthest away, so it moves least.
         let mut wall = ui.new_child(UiBuilder::new().max_rect(area));
         wall.set_clip_rect(area.intersect(window));
-        art::map_splash(&wall, area.expand(14.0).translate(sway * -6.0), map, CornerRadius::ZERO);
+        art::map_splash(&wall, area, map, CornerRadius::ZERO);
         ui.painter().rect_filled(area, 0, BG.gamma_multiply(if light.is_some() { 0.58 } else { 0.36 }));
     }
     if let Some(agent) = scene.agent {
@@ -224,11 +223,9 @@ pub fn backdrop(ui: &mut Ui, scene: Scene, height: f32) {
         // Room for capes and rifles, which reach past the agent's own middle.
         let figure = figure.expand2(vec2(width * 0.3, 0.0));
         if let Some(light) = light {
-            let source = pos2(figure.center().x, top + height * 0.42) + sway * -10.0;
+            let source = pos2(figure.center().x, top + height * 0.42);
             stage::glow(ui, source, vec2(width * 0.92, height * 0.66), light, 0.42);
-            stage::motes(ui, area.with_min_x(right - width * 1.2), light);
         }
-        let figure = figure.translate(vec2(sway.x * 9.0, sway.y.max(0.0) * 5.0));
         art::agent_portrait(ui, figure, agent, if height > 400.0 { 1.5 } else { 2.1 }, CornerRadius::ZERO);
     }
     let words = area.with_max_x(area.left() + area.width() * 0.62);
@@ -239,7 +236,7 @@ pub fn backdrop(ui: &mut Ui, scene: Scene, height: f32) {
 const FIRST: Scene<'static> = Scene { map: Some("Ascent"), agent: Some("Jett") };
 
 /// A scene that fills the window and stays put while the page scrolls over its
-/// left side: the agent, lit, before the map's name. Call it first, then put
+/// left side: the agent, lit, before the map. Call it first, then put
 /// the page in a [`lane`].
 pub fn set(ui: &mut Ui, scene: Scene) {
     set_in(ui, scene, ui.clip_rect());
@@ -248,7 +245,7 @@ pub fn set(ui: &mut Ui, scene: Scene) {
 /// The same `height` tall at the top of a page, scrolling away with it.
 pub fn opening_set(ui: &mut Ui, scene: Scene, height: f32) {
     let window = ui.clip_rect();
-    let top = ui.cursor().top() - PAGE_TOP;
+    let top = stage::top(ui);
     let area = Rect::from_min_size(pos2(window.left(), top), vec2(window.width(), height));
     set_in(ui, scene, area);
     art::wash_down(ui, area.with_min_y(area.bottom() - height * 0.34), Color32::TRANSPARENT, BG);
@@ -258,7 +255,6 @@ fn set_in(ui: &mut Ui, scene: Scene, window: Rect) {
     let clip = window.intersect(ui.clip_rect());
     let ui = &mut ui.new_child(UiBuilder::new().max_rect(window));
     ui.set_clip_rect(clip);
-    let sway = stage::sway(ui);
     let shown = arrive(ui, ("set", scene.map, scene.agent), 0.45);
     // Someone is always there, even before the first match.
     let scene = if scene.agent.is_none() && scene.map.is_none() { FIRST } else { scene };
@@ -266,27 +262,21 @@ fn set_in(ui: &mut Ui, scene: Scene, window: Rect) {
     stage::set_light(ui, light);
     let middle = egui::lerp(window.x_range(), 0.82);
     if let Some(map) = scene.map {
-        art::map_splash(ui, window.expand(14.0).translate(sway * -6.0), map, CornerRadius::ZERO);
-        ui.painter().rect_filled(window, 0, BG.gamma_multiply(0.8));
+        art::map_splash(ui, window, map, CornerRadius::ZERO);
+        // On its own the map is the picture; behind an agent it is a hint.
+        let dark = if scene.agent.is_some() { 0.8 } else { 0.35 };
+        ui.painter().rect_filled(window, 0, BG.gamma_multiply(dark));
         art::wash(ui, window.with_max_x(window.left() + window.width() * 0.7), BG, Color32::TRANSPARENT);
     }
-    let source = pos2(middle, window.top() + window.height() * 0.42) + sway * -10.0;
+    let source = pos2(middle, window.top() + window.height() * 0.42);
     let reach = vec2(window.width() * 0.44, window.height() * 0.68);
     stage::glow(ui, source, reach, light, 0.5 * shown);
-    if let Some(map) = scene.map {
-        let word = map.to_uppercase();
-        let at = pos2(window.right() - 34.0, window.top() + window.height() * 0.3) + sway * -14.0;
-        let ink = light.gamma_multiply(0.3 * shown);
-        paint_fitted(ui, at, Align2::RIGHT_CENTER, &word, 260.0, window.width() * 0.36, ink);
-    }
-    stage::motes(ui, window.with_min_x(window.center().x), light);
     if let Some(agent) = scene.agent {
-        let at = middle + sway.x * 10.0 + (1.0 - shown) * 46.0;
         art::agent_figure(
             ui,
             window,
             agent,
-            at,
+            middle,
             window.top() + 84.0,
             (window.height() * 1.3).clamp(860.0, 1500.0),
             shown,
@@ -320,8 +310,8 @@ pub fn agent_poster(ui: &mut Ui, rect: Rect, name: &str, near: f32) {
     lit.set_clip_rect(frame.with_min_y(rect.top() + 6.0).intersect(ui.clip_rect()));
     let head = pos2(rect.center().x, rect.top() + rect.height() * 0.38);
     stage::glow(&lit, head, vec2(rect.width() * 0.7, rect.height() * 0.5), light, 0.45);
-    let height = (rect.height() * 1.6).max(rect.width() * 1.5) * (1.0 + 0.06 * near);
-    art::agent_figure(ui, frame, name, rect.center().x, rect.top() + rect.height() * 0.06 - 6.0 * near, height, 1.0);
+    let height = (rect.height() * 1.6).max(rect.width() * 1.5);
+    art::agent_figure(ui, frame, name, rect.center().x, rect.top() + rect.height() * 0.06, height, 1.0);
     poster_foot(ui, rect);
 }
 
@@ -411,8 +401,6 @@ pub struct Hero<'a> {
     /// RR won or lost lately, and over how many ranked games.
     pub lately: Option<(i32, usize)>,
     pub statistics: &'a Statistics,
-    /// Whether to show how the last games compare with the ones before.
-    pub changes: bool,
 }
 
 /// Opens a player's page: who they are and where they stand, over the full
@@ -510,30 +498,21 @@ fn standing(ui: &Ui, area: Rect, hero: &Hero) {
         .widget_info(|| WidgetInfo::labeled(Role::Label, true, &spoken));
 }
 
+/// The three numbers that say most, in words anyone knows.
 fn averages(ui: &Ui, area: Rect, hero: &Hero) {
-    let (s, d) = (hero.statistics, &hero.statistics.deltas);
+    let s = hero.statistics;
     let items = [
-        ("Win rate", format::percent(s.win_rate), d.win_rate_pts, format::signed(d.win_rate_pts, 0, " pts")),
-        ("K/D", format::ratio(s.kd), d.kd, format::signed(d.kd, 2, "")),
-        ("Combat score", format::int(s.acs), d.acs_pct, format::signed(d.acs_pct, 0, "%")),
-        ("Headshots", format::percent(s.headshot_percent), 0.0, None),
+        ("Matches won", format::percent(s.win_rate)),
+        ("Kills per death", format::ratio(s.kd)),
+        ("Headshots", format::percent(s.headshot_percent)),
     ];
-    for (index, (label, value, change, words)) in items.into_iter().enumerate() {
-        let left = area.left() + 138.0 * index as f32;
-        let figure = paint_display(ui, pos2(left, area.top()), Align2::LEFT_TOP, &value, 28.0, TEXT);
-        if let Some(words) = words.filter(|_| hero.changes) {
-            let color = if change > 0.0 { WIN } else { LOSS };
-            let at = figure.right_bottom() + vec2(8.0, -5.0);
-            ui.painter().text(at, Align2::LEFT_BOTTOM, words, theme::number(13.0), color);
-        }
+    for (index, (label, value)) in items.into_iter().enumerate() {
+        let left = area.left() + 156.0 * index as f32;
+        let figure = paint_display(ui, pos2(left, area.top()), Align2::LEFT_TOP, &value, 32.0, TEXT);
         ui.painter().text(pos2(left, figure.bottom() + 2.0), Align2::LEFT_TOP, label, theme::body(14.0), SOFT);
-        let cell = Rect::from_min_size(pos2(left, area.top()), vec2(130.0, 60.0));
+        let cell = Rect::from_min_size(pos2(left, area.top()), vec2(148.0, 60.0));
         ui.interact(cell, ui.scope_id().with(("average", index)), Sense::hover())
             .widget_info(|| WidgetInfo::labeled(Role::Label, true, format!("{label}: {value}")));
-    }
-    if hero.changes {
-        let note = "Changes compare your last 10 ranked games with the 10 before.";
-        ui.painter().text(area.min + vec2(0.0, 62.0), Align2::LEFT_TOP, note, theme::body(13.0), MUTED);
     }
 }
 
@@ -586,10 +565,8 @@ fn match_tile(ui: &mut Ui, size: Vec2, game: &Match, now: i64) -> bool {
     lit.set_clip_rect(rect.shrink(1.0).intersect(ui.clip_rect()));
     let middle = rect.center().x + 14.0;
     stage::glow(&lit, pos2(middle, rect.top() + 78.0), Vec2::splat(120.0), light, 0.3 + 0.25 * near);
-    // The agent steps up to whoever is pointing at it.
-    let height = 330.0 + 26.0 * near;
     let frame = rect.with_min_y(rect.top() + 2.0);
-    if !art::agent_figure(&lit, frame, &game.agent, middle, rect.top() + 14.0 - 6.0 * near, height, 1.0) {
+    if !art::agent_figure(&lit, frame, &game.agent, middle, rect.top() + 14.0, 330.0, 1.0) {
         art::agent_icon(ui, Rect::from_min_size(rect.min + vec2(14.0, 14.0), Vec2::splat(38.0)), &game.agent);
     }
     // The bottom corners are drawn solid, so the fade can be square above them.
@@ -611,14 +588,12 @@ fn match_tile(ui: &mut Ui, size: Vec2, game: &Match, now: i64) -> bool {
 
     let (left, right) = (rect.left() + 14.0, rect.right() - 14.0);
     let y = rect.bottom() - 18.0;
-    let kda = format!("{}/{}/{}", game.kills, game.deaths, game.assists);
-    painter.text(pos2(left, y), Align2::LEFT_BOTTOM, kda, theme::number(14.0), TEXT);
-    painter.text(pos2(right, y), Align2::RIGHT_BOTTOM, change, theme::semibold(14.0), color);
+    painter.text(pos2(right, y - 5.0), Align2::RIGHT_BOTTOM, change, theme::semibold(14.0), color);
     let score = match game.result {
         MatchResult::Other => TEXT,
         result => result_color(result),
     };
-    let score = paint_display(ui, pos2(left, y - 19.0), Align2::LEFT_BOTTOM, &format::score(game), 28.0, score);
+    let score = paint_display(ui, pos2(left, y), Align2::LEFT_BOTTOM, &format::score(game), 28.0, score);
     let when = format!("{}, {}", game.map, format::recent(game.played_at, now));
     painter.text(pos2(left, score.top() - 2.0), Align2::LEFT_BOTTOM, when, theme::body(13.0), SOFT);
     if hot {

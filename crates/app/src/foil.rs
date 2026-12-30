@@ -1,7 +1,7 @@
 //! The player's own card, held in space: it leans towards the pointer, turns
 //! over, and its foil catches the light as it moves.
 
-use std::f32::consts::{FRAC_PI_2, PI, TAU};
+use std::f32::consts::{PI, TAU};
 
 use aventas_core::model::RankRef;
 use aventas_core::rank::{TIER_POINTS, TIERS, ladder};
@@ -201,18 +201,16 @@ pub fn turning(ui: &Ui, over: bool) -> f32 {
     (t * t * (3.0 - 2.0 * t)) * PI
 }
 
-/// Held towards the pointer, or swaying a little by itself.
+/// Tilted by whoever has the pointer on it, and flat otherwise.
 pub fn held(ui: &Ui, card: Rect) -> Hold {
-    let sway = stage::sway(ui);
-    let near = ui.input(|i| i.pointer.latest_pos()).is_some_and(|p| card.expand(60.0).contains(p));
-    let idle = if stage::watched(ui) && !near {
-        stage::drift(ui);
-        (ui.input(|i| i.time) * 0.7).sin() as f32 * 0.06
-    } else {
-        0.0
+    let over = ui.input(|i| i.pointer.latest_pos()).filter(|p| stage::moving(ui) && card.contains(*p));
+    let goal = over.map_or(Vec2::ZERO, |p| (p - card.center()) / (card.size() / 2.0));
+    let follow = |name: &str, goal: f32| match stage::moving(ui) {
+        true => ui.ctx().animate_value_with_time(eframe::egui::Id::unique(name), goal, 0.15),
+        false => 0.0,
     };
-    let limit = FRAC_PI_2 * 0.38;
-    Hold { turn: (-sway.x * 0.6 + idle).clamp(-limit, limit), lean: sway.y * 0.34, roll: 0.0 }
+    let (x, y) = (follow("tilt-x", goal.x), follow("tilt-y", goal.y));
+    Hold { turn: -x * 0.45, lean: y * 0.3, roll: 0.0 }
 }
 
 /// Rounds the picture's corners, so the card can be cut out of it.

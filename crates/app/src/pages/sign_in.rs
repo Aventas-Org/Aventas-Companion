@@ -1,6 +1,6 @@
 use eframe::egui::{self, Align, Color32, CornerRadius, Layout, Ui, pos2, vec2};
 
-use crate::stage::{glow, motes, sway};
+use crate::stage::glow;
 use crate::state::Action;
 use crate::theme::{self, NOTICE, SOFT, TEXT};
 use crate::widgets::{arrive, display, primary, quiet, secondary, text};
@@ -26,20 +26,18 @@ pub fn sign_in(
     art::map_splash(ui, room, "Ascent", CornerRadius::ZERO);
     ui.painter().rect_filled(room, 0, theme::BG.gamma_multiply(0.36));
     // Three to pick from, the nearest last so it stands in front.
-    let away = sway(ui);
     let height = (room.height() * 1.34).max(860.0);
     let cast = [("Omen", 0.6, 0.12, 0.5), ("Raze", 0.93, 0.15, 0.55), ("Jett", 0.76, 0.07, 1.0)];
-    let place = |across: f32, near: f32| egui::lerp(room.x_range(), across) + away.x * 14.0 * near;
-    for (agent, across, _, near) in cast {
-        let source = pos2(place(across, near), room.top() + room.height() * 0.42) - away * 10.0;
+    let place = |across: f32| egui::lerp(room.x_range(), across);
+    for (agent, across, _, _) in cast {
+        let source = pos2(place(across), room.top() + room.height() * 0.42);
         glow(ui, source, vec2(room.width() * 0.26, room.height() * 0.6), art::agent_light(ui, agent), 0.55);
     }
     for (agent, across, drop, near) in cast {
         let shown = arrive(ui, ("sign-in", agent), 0.9);
         let top = room.top() + room.height() * drop + (1.0 - shown) * 60.0;
-        art::agent_figure(ui, room, agent, place(across, near), top, height * (0.82 + 0.18 * near), shown);
+        art::agent_figure(ui, room, agent, place(across), top, height * (0.82 + 0.18 * near), shown);
     }
-    motes(ui, room.with_min_x(room.center().x), art::agent_light(ui, "Jett"));
     // Dark enough to read on, whoever stands behind the words.
     let across = |t: f32| egui::lerp(room.x_range(), t);
     let (dark, clear) = (theme::BG.gamma_multiply(0.95), Color32::TRANSPARENT);

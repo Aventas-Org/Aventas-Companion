@@ -18,7 +18,7 @@ const ROW: f32 = 72.0;
 fn picker(ui: &mut Ui, id: &str, any: &str, value: &mut Option<String>, options: BTreeSet<&str>) {
     let label = |v: &str| if id == "mode" { format::title_case(v) } else { v.to_owned() };
     let shown = value.as_deref().map_or_else(|| any.to_owned(), label);
-    ComboBox::from_id_salt(id).width(126.0).selected_text(text(shown, theme::body(14.0), theme::TEXT)).show_ui(
+    ComboBox::from_id_salt(id).width(108.0).selected_text(text(shown, theme::body(14.0), theme::TEXT)).show_ui(
         ui,
         |ui| {
             ui.selectable_value(value, None, any);
@@ -27,37 +27,6 @@ fn picker(ui: &mut Ui, id: &str, any: &str, value: &mut Option<String>, options:
             }
         },
     );
-}
-
-/// The agents played, to pick one by its face.
-fn faces(ui: &mut Ui, picked: &mut Option<String>, items: &[Match]) {
-    let mut agents: Vec<(&str, usize)> = Vec::new();
-    for game in items {
-        match agents.iter_mut().find(|(name, _)| *name == game.agent) {
-            Some((_, count)) => *count += 1,
-            None => agents.push((&game.agent, 1)),
-        }
-    }
-    agents.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
-    ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::splat(6.0);
-        for (name, _) in agents {
-            let on = picked.as_deref() == Some(name);
-            let (rect, response) = ui.allocate_exact_size(Vec2::splat(42.0), Sense::click());
-            let words = format!("Only {name}");
-            response.widget_info(|| WidgetInfo::selected(Role::Button, true, on, &words));
-            let lit = on || response.hovered() || picked.is_none();
-            art::agent_face(ui, rect.shrink(3.0), name, 18.into(), if lit { 1.0 } else { 0.35 });
-            if on {
-                ui.painter().circle_stroke(rect.center(), 20.0, Stroke::new(2.0, TEXT));
-            }
-            focus_ring(ui, &response);
-            if response.clicked() {
-                *picked = (!on).then(|| name.to_owned());
-            }
-            response.on_hover_cursor(CursorIcon::PointingHand).on_hover_text(words);
-        }
-    });
 }
 
 fn filters(ui: &mut Ui, filter: &mut MatchFilter, items: &[Match]) {
@@ -69,13 +38,12 @@ fn filters(ui: &mut Ui, filter: &mut MatchFilter, items: &[Match]) {
         }
         ui.add_space(4.0);
         picker(ui, "mode", "Any mode", &mut filter.mode, items.iter().map(|m| m.mode.as_str()).collect());
+        picker(ui, "agent", "Any agent", &mut filter.agent, items.iter().map(|m| m.agent.as_str()).collect());
         picker(ui, "map", "Any map", &mut filter.map, items.iter().map(|m| m.map.as_str()).collect());
         if *filter != MatchFilter::default() && quiet(ui, "Clear filters").clicked() {
             *filter = MatchFilter::default();
         }
     });
-    ui.add_space(4.0);
-    faces(ui, &mut filter.agent, items);
 }
 
 /// The match last pointed at, which the window is lit by.
@@ -181,9 +149,8 @@ pub(super) fn rows(ui: &mut Ui, games: &[&Match], now: i64) -> Option<String> {
         art::wash(ui, rect, light.gamma_multiply(0.26 * near), Color32::TRANSPARENT);
         ui.painter().hline(rect.x_range(), rect.bottom() + 1.0, Stroke::new(1.0, Color32::from_white_alpha(18)));
 
-        // The score steps towards whoever points at it.
         let ink = if game.result == MatchResult::Other { TEXT } else { result_color(game.result) };
-        let at = rect.left_center() + vec2(2.0 + 12.0 * near, 0.0);
+        let at = rect.left_center() + vec2(2.0, 0.0);
         paint_fitted(ui, at, Align2::LEFT_CENTER, &score, 38.0, 150.0, ink);
         let face = Rect::from_center_size(pos2(rect.left() + 186.0, rect.center().y), Vec2::splat(42.0));
         art::agent_icon(ui, face, &game.agent);
@@ -201,12 +168,10 @@ pub(super) fn rows(ui: &mut Ui, games: &[&Match], now: i64) -> Option<String> {
             painter.text(pos2(right, rect.center().y), Align2::RIGHT_CENTER, &worth, theme::body(14.0), MUTED);
         }
         let middle = right - 112.0;
-        painter.text(pos2(middle, upper), Align2::RIGHT_BOTTOM, kda, theme::number(16.0), TEXT);
-        let mut detail = format!("{} score", format::int(game.acs));
-        if rect.width() > 660.0 {
-            detail = format!("{detail}, {} headshots", format::percent(game.headshot_percent));
-        }
-        painter.text(pos2(middle, lower), Align2::RIGHT_TOP, detail, theme::body(13.0), SOFT);
+        let kills = if game.kills == 1 { "1 kill".into() } else { format!("{} kills", game.kills) };
+        let deaths = if game.deaths == 1 { "1 death".into() } else { format!("{} deaths", game.deaths) };
+        painter.text(pos2(middle, upper), Align2::RIGHT_BOTTOM, kills, theme::semibold(16.0), TEXT);
+        painter.text(pos2(middle, lower), Align2::RIGHT_TOP, deaths, theme::body(13.0), SOFT);
         focus_ring(ui, &response);
         response.on_hover_cursor(CursorIcon::PointingHand);
     }

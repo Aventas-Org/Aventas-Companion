@@ -17,7 +17,7 @@ use aventas_core::settings::Settings;
 use aventas_core::update::{self, Release, UpdateError};
 use aventas_core::{SITE, token};
 use eframe::egui::{
-    self, Align, CentralPanel, Frame, Key, Layout, ScrollArea, TextureHandle, TextureOptions, Ui, UiBuilder,
+    self, Align, CentralPanel, Frame, Key, Layout, Rect, ScrollArea, TextureHandle, TextureOptions, Ui, UiBuilder,
     ViewportCommand, vec2,
 };
 use eframe::egui_wgpu::RenderState;
@@ -34,7 +34,7 @@ use crate::state::{Action, Data, Fetching, Filming, MatchTab, Page, Play, Replay
 use crate::tasks::{Event, Poster, Tasks};
 use crate::theme::{self, TEXT};
 use crate::video::VideoError;
-use crate::widgets::{PAGE_TOP, arrive, quiet, text};
+use crate::widgets::{PAGE_TOP, arrive, period_picker, quiet, text};
 
 const MATCH_PAGE: usize = 200;
 /// Lines get hard to follow past this; wider windows centre the page.
@@ -509,10 +509,6 @@ impl App {
         match self.view.page.clone() {
             Page::Overview => {
                 need!(dashboard, |api: Api| Event::Dashboard(api.dashboard()));
-                // For rank over time.
-                need!(progress, |api: Api| Event::Progress(period, api.progress(period)));
-                // For last week.
-                need!(matches, |api: Api| Event::Matches(api.matches(0, MATCH_PAGE)));
             }
             Page::Goals | Page::Welcome => {
                 if self.mode == Mode::Member && !self.goals_asked {
@@ -548,6 +544,8 @@ impl App {
                 need!(progress, |api: Api| Event::Progress(period, api.progress(period)));
                 need!(analytics, |api: Api| Event::Analytics(period, api.analytics(period)));
                 need!(insights, |api: Api| Event::Insights(api.insights()));
+                // For last week.
+                need!(matches, |api: Api| Event::Matches(api.matches(0, MATCH_PAGE)));
             }
             Page::Player(handle) | Page::Compare(handle) => {
                 need!(player, |api: Api| {
@@ -717,6 +715,7 @@ impl App {
             Action::PickMap(name) => self.view.map = Some(name),
             Action::PickWeapon(name) => self.view.weapon = Some(name),
             Action::ShowFights(fights) => self.view.fights = fights,
+            Action::ShowAllNumbers(all) => self.view.all_numbers = all,
             Action::ManageRiot => {
                 self.connecting = true;
                 let url = format!("{}/companion/riot", site());
@@ -1362,7 +1361,24 @@ impl App {
             page.max.x -= chrome::MARGIN + spare;
             ui.scope_builder(UiBuilder::new().max_rect(page), |ui| {
                 ui.multiply_opacity(arrive(ui, &place, 0.16));
+                stage::set_top(ui, page.top() - PAGE_TOP);
+                let tabs = place.tabs();
+                let row = Rect::from_min_size(page.min, vec2(page.width(), chrome::TABS));
+                if !tabs.is_empty() {
+                    ui.add_space(chrome::TABS + 18.0);
+                }
                 self.content(ui, actions);
+                // Last, so they stand in front of the page's own scenery.
+                if !tabs.is_empty() {
+                    let picking = matches!(place, Page::Agents | Page::Maps | Page::Weapons);
+                    let ui =
+                        &mut ui.new_child(UiBuilder::new().max_rect(row).layout(Layout::left_to_right(Align::Center)));
+                    chrome::tabs(ui, tabs, &place, actions);
+                    if picking {
+                        ui.add_space(8.0);
+                        period_picker(ui, self.view.period, actions);
+                    }
+                }
             });
             ui.add_space(56.0);
         });
@@ -1397,7 +1413,7 @@ impl App {
         let play = self.play();
         let (data, view) = (&self.data, &mut self.view);
         match view.page {
-            Page::Overview => pages::overview(ui, data, view, now, actions),
+            Page::Overview => pages::overview(ui, data, now, actions),
             Page::Live => pages::live(ui, data, play, now, actions),
             Page::Matches => pages::matches(ui, data, view, now, actions),
             Page::Match(_) => pages::match_detail(ui, data, view, now, actions),

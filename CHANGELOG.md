@@ -2,6 +2,14 @@
 
 Players see the list for a new version before they update, so write it for them.
 
+## 0.6.0
+
+- Nothing moves with your mouse any more. Names, numbers and pictures stay where they are.
+- The menu is down to five: Home, Matches, Stats, Goals and Players. Everything that was there before is a tab inside one of them.
+- Agents, Maps and Weapons are now one simple list each, with a sentence that says how you're doing. "Show all numbers" brings the full table back.
+- Home shows your rank, your last matches and where you win most, and leaves the rest to its own page.
+- Plainer words and fewer numbers on match, rank and player pages.
+
 ## 0.5.0
 
 - Your goals are kept on your Aventas account, so the app and the website show the same ones.

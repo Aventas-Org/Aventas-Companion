@@ -175,8 +175,7 @@ fn tier_color(tier: usize) -> Color32 {
     }
 }
 
-/// A cut stone in the badge's tier, ringed by how close the next one is. Its
-/// facets catch the light as the pointer moves.
+/// A cut stone in the badge's tier, ringed by how close the next one is.
 fn stone(ui: &Ui, middle: Pos2, badge: &Badge, near: f32) {
     const RING: f32 = 58.0;
     const SIDES: usize = 6;
@@ -189,13 +188,12 @@ fn stone(ui: &Ui, middle: Pos2, badge: &Badge, near: f32) {
     if badge.progress > 0.0 {
         arc(ui, middle, RING, badge.progress as f32, Stroke::new(3.0, tier_color((badge.tier + 1).min(4))));
     }
-    let sway = stage::sway(ui);
-    let lamp = -TAU / 8.0 * 3.0 + sway.x * 1.6 + near * 0.9;
+    let lamp = -TAU / 8.0 * 3.0;
     let corner = |radius: f32, side: usize| {
         let turn = TAU * side as f32 / SIDES as f32 - TAU / 4.0;
         middle + radius * vec2(turn.cos(), turn.sin())
     };
-    let (outer, inner) = (42.0 + 3.0 * near, 25.0 + 2.0 * near);
+    let (outer, inner) = (42.0, 25.0);
     for side in 0..SIDES {
         let facing = TAU * (side as f32 + 0.5) / SIDES as f32 - TAU / 4.0;
         let light = 0.5 + 0.5 * (facing - lamp).cos();

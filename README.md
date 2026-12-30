@@ -2,12 +2,12 @@
 
 A VALORANT stats tracker for Windows, written in Rust. It signs in with your Aventas account and shows matches, agents, maps and rank progress from the Aventas website's Companion API.
 
-![Overview with sample data](docs/screenshots/overview.png)
+![Home with sample data](docs/screenshots/overview.png)
 
 ## Status
 
 - **The live API is open to listed testers only.** The website answers `/api/companion/*` with 404 unless the member's confirmed email is in its `COMPANION_TESTERS` secret. Everyone else sees "Companion isn't open yet" and can browse sample data.
-- **There are no real matches yet.** They depend on Riot's production API and RSO approval, handled on the website. The app is ready for them: Settings and Overview offer to connect VALORANT as soon as the website says it is open.
+- **There are no real matches yet.** They depend on Riot's production API and RSO approval, handled on the website. The app is ready for them: Settings and Home offer to connect VALORANT as soon as the website says it is open.
 - **The Live page isn't a live scoreboard.** Riot offers no feed of a match being played and bans looking up opponents beforehand, so the page adds each of your matches once it ends.
 
 - **The Discord status belongs to the "Aventas Tracker" application.** Its name and icon are set in the [Discord developer portal](https://discord.com/developers/applications). It works without signing in, for as long as the app is open.

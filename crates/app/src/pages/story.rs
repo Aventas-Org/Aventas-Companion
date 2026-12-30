@@ -72,8 +72,7 @@ impl Screen<'_> {
     /// The map, slowly coming closer, under a wash of dark.
     fn wall(&self, map: &str, dark: f32) {
         let closer = 1.03 + 0.05 * (self.at / STAY).min(1.4);
-        let sway = stage::sway(self.ui) * -8.0;
-        art::map_splash(self.ui, self.room.scale_from_center(closer).translate(sway), map, CornerRadius::ZERO);
+        art::map_splash(self.ui, self.room.scale_from_center(closer), map, CornerRadius::ZERO);
         self.ui.painter().rect_filled(self.room, 0, BG.gamma_multiply(dark));
     }
 
@@ -85,30 +84,20 @@ impl Screen<'_> {
     /// The agent in their own light, with their name behind them.
     fn agent(&self, name: &str, middle: f32, height: f32, behind: bool) {
         let light = art::agent_light(self.ui, name);
-        let sway = stage::sway(self.ui);
         let shown = ease(self.at, 0.1, 0.9);
         let spot = pos2(lerp(self.room.x_range(), middle), self.room.top() + self.room.height() * 0.46);
         let reach = vec2(640.0, 620.0) * self.unit * (0.7 + 0.3 * shown);
-        stage::glow(self.ui, spot + sway * -12.0, reach, light, 0.62 * shown);
+        stage::glow(self.ui, spot, reach, light, 0.62 * shown);
         if behind {
             let word = name.to_uppercase();
             let size = 440.0 * self.unit;
             let slide = (1.0 - shown) * 90.0 * self.unit;
             let at = pos2(self.room.center().x - slide, self.room.top() + self.room.height() * 0.42);
             let room = self.room.width() - self.pad();
-            paint_fitted(
-                self.ui,
-                at + sway * -14.0,
-                Align2::CENTER_CENTER,
-                &word,
-                size,
-                room,
-                light.gamma_multiply(shown),
-            );
+            paint_fitted(self.ui, at, Align2::CENTER_CENTER, &word, size, room, light.gamma_multiply(shown));
         }
-        stage::motes(self.ui, self.room, light);
         let top = self.room.top() + 56.0 * self.unit + (1.0 - shown) * 50.0 * self.unit;
-        let spot = spot.x + sway.x * 12.0;
+        let spot = spot.x;
         art::agent_figure(self.ui, self.room, name, spot, top, height * self.unit, shown);
     }
 }
@@ -127,7 +116,7 @@ pub fn story(ui: &mut Ui, data: &Data, view: &View, actions: &mut Vec<Action>) {
         let words =
             format!("Play {left} more {} and your story will be ready.", if left == 1 { "match" } else { "matches" });
         message(ui, "Your story starts soon", &words, |ui| {
-            if primary(ui, "Back to Overview").clicked() {
+            if primary(ui, "Back to Home").clicked() {
                 actions.push(Action::Go(Page::Overview));
             }
         });
@@ -291,12 +280,11 @@ fn agent(s: &Screen, story: &Story) -> String {
 fn map(s: &Screen, story: &Story) -> String {
     let place = &story.map;
     s.wall(&place.name, 0.12);
-    let sway = stage::sway(s.ui);
     let ceiling = s.room.with_max_y(lerp(s.room.y_range(), 0.3));
     art::wash_down(s.ui, ceiling, BG.gamma_multiply(0.7), Color32::TRANSPARENT);
     s.floor(0.35);
     let word = place.name.to_uppercase();
-    let at = s.room.center() + vec2(0.0, -s.room.height() * 0.08) + sway * -14.0;
+    let at = s.room.center() + vec2(0.0, -s.room.height() * 0.08);
     s.poster(at, Align2::CENTER_CENTER, &word, 420.0, TEXT, 0.1);
     let words = if story.best_map { "The map you win most on is" } else { "The map you play most is" };
     lead(s, words);
@@ -316,7 +304,6 @@ fn climb(s: &Screen, story: &Story, climb: &Climb) -> String {
         finish.color,
         0.42,
     );
-    stage::motes(s.ui, room, finish.color);
     let left = room.left() + s.pad();
     let top = room.top() + 92.0 * unit;
     s.words(pos2(left, top), Align2::LEFT_TOP, "Your highest point was", theme::medium(24.0), TEXT, 0.0);
@@ -425,7 +412,6 @@ fn run(s: &Screen, story: &Story) -> String {
     let (Some(first), Some(last)) = (games.first(), games.last()) else { return String::new() };
     s.wall(&last.map, 0.82);
     stage::glow(s.ui, s.room.center(), s.room.size() * 0.6, WIN, 0.24);
-    stage::motes(s.ui, s.room, WIN);
     let left = s.room.left() + s.pad();
     let top = s.room.top() + 92.0 * s.unit;
     s.words(pos2(left, top), Align2::LEFT_TOP, "At your hottest, you won", theme::medium(24.0), TEXT, 0.0);
@@ -478,14 +464,13 @@ fn finale(ui: &mut Ui, data: &Data, view: &View, at: f32, actions: &mut Vec<Acti
     let finish = Finish::of(&face.rank);
     let grown = ease(at, 0.0, 1.2);
     stage::glow(ui, room.center() - vec2(room.width() * 0.17, 0.0), room.size() * 0.62, finish.color, 0.36 * grown);
-    stage::motes(ui, room, finish.color);
     let side =
         Rect::from_min_max(room.min + vec2(40.0, 72.0), pos2(room.left() + room.width() * 0.62, room.bottom() - 60.0));
     let place = foil::fit(side);
     // It arrives small and spinning, and comes to rest facing the player.
     let arriving = place.scale_from_center(0.55 + 0.45 * grown);
     if grown < 1.0 && data.card.front.is_some() {
-        let hold = foil::Hold { turn: (1.0 - grown) * std::f32::consts::TAU, ..foil::held(ui, place) };
+        let hold = foil::Hold { turn: (1.0 - grown) * std::f32::consts::TAU, lean: 0.0, roll: 0.0 };
         foil::draw(ui, arriving, &data.card, finish, hold);
     } else {
         held_card(ui, data, view, place, finish, actions);
@@ -509,7 +494,7 @@ fn finale(ui: &mut Ui, data: &Data, view: &View, at: f32, actions: &mut Vec<Acti
         }
     });
     ui.add_space(6.0);
-    if quiet(ui, "Back to Overview").clicked() {
+    if quiet(ui, "Back to Home").clicked() {
         actions.push(Action::Go(Page::Overview));
     }
 }

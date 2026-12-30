@@ -130,15 +130,11 @@ pub enum Page {
 }
 
 impl Page {
-    pub const NAV: [(Self, &'static str); 11] = [
-        (Self::Overview, "Overview"),
-        (Self::Live, "Live"),
+    /// The menu. Each entry opens on the first of its [`Self::tabs`].
+    pub const NAV: [(Self, &'static str); 6] = [
+        (Self::Overview, "Home"),
         (Self::Matches, "Matches"),
-        (Self::Agents, "Agents"),
-        (Self::Maps, "Maps"),
-        (Self::Weapons, "Weapons"),
-        (Self::Progress, "Progress"),
-        (Self::Grind, "Grind"),
+        (Self::Agents, "Stats"),
         (Self::Goals, "Goals"),
         (Self::Players, "Players"),
         (Self::Settings, "Settings"),
@@ -147,12 +143,26 @@ impl Page {
     /// The menu entry a page belongs to.
     pub fn section(&self) -> Self {
         match self {
-            Self::Match(_) => Self::Matches,
-            Self::Insights => Self::Progress,
+            Self::Match(_) | Self::Live => Self::Matches,
+            Self::Maps | Self::Weapons | Self::Progress | Self::Insights => Self::Agents,
             Self::Card | Self::Story => Self::Overview,
+            Self::Grind => Self::Goals,
             Self::Teammates | Self::Player(_) | Self::Compare(_) => Self::Players,
             other => other.clone(),
         }
+    }
+
+    /// The pages side by side under one menu entry, on those pages only.
+    pub fn tabs(&self) -> &'static [(Self, &'static str)] {
+        static MATCHES: [(Page, &str); 2] = [(Page::Matches, "Played"), (Page::Live, "Playing now")];
+        static STATS: [(Page, &str); 4] =
+            [(Page::Agents, "Agents"), (Page::Maps, "Maps"), (Page::Weapons, "Weapons"), (Page::Progress, "Rank")];
+        static GOALS: [(Page, &str); 2] = [(Page::Goals, "Your goals"), (Page::Grind, "Level and badges")];
+        static PLAYERS: [(Page, &str); 2] = [(Page::Players, "Find a player"), (Page::Teammates, "Teammates")];
+        [&MATCHES[..], &STATS, &GOALS, &PLAYERS]
+            .into_iter()
+            .find(|tabs| tabs.iter().any(|(page, _)| page == self))
+            .unwrap_or_default()
     }
 }
 
@@ -229,6 +239,8 @@ pub struct View {
     pub agent: Option<String>,
     pub map: Option<String>,
     pub weapon: Option<String>,
+    /// The stats pages show every number rather than the few that matter most.
+    pub all_numbers: bool,
     pub fights: Fights,
     pub mates: Mates,
     /// The welcome has moved on to setting a goal.
@@ -355,6 +367,7 @@ pub enum Action {
     PickAgent(String),
     PickMap(String),
     PickWeapon(String),
+    ShowAllNumbers(bool),
     ShowFights(Fights),
     /// Opens the website, where Riot sign-in happens.
     ManageRiot,

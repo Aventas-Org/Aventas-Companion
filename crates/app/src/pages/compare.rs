@@ -5,7 +5,7 @@ use eframe::egui::{Align2, Color32, Rect, Role, Sense, Ui, UiBuilder, Vec2, Widg
 use super::breakdown::{Kind, posters};
 use crate::state::{Action, Data, Page};
 use crate::theme::{self, BG, MUTED, SOFT, TEXT};
-use crate::widgets::{PAGE_TOP, arrive, message, paint_fitted, remote, secondary, section, text};
+use crate::widgets::{arrive, message, paint_fitted, remote, secondary, section, text};
 use crate::{art, format, stage};
 
 const STAGE: f32 = 560.0;
@@ -62,9 +62,9 @@ pub fn compare(ui: &mut Ui, data: &Data, actions: &mut Vec<Action>) {
                 [("Your most played", &me.agents, &me.maps), (whose.as_str(), &them.top_agents, &them.top_maps)]
             {
                 section(ui, heading);
-                posters(ui, Kind::Agent, agents, false);
+                posters(ui, Kind::Agent, agents);
                 ui.add_space(4.0);
-                posters(ui, Kind::Map, maps, false);
+                posters(ui, Kind::Map, maps);
             }
         });
     });
@@ -89,8 +89,7 @@ type Metric = (&'static str, fn(&Statistics) -> f64, fn(f64) -> String);
 fn face_off(ui: &mut Ui, sides: &[Side; 2], mine: &Statistics, theirs: &Statistics) {
     let window = ui.clip_rect();
     let (page, _) = ui.allocate_exact_size(vec2(ui.available_width(), STAGE), Sense::hover());
-    let area = Rect::from_x_y_ranges(window.x_range(), (page.top() - PAGE_TOP)..=page.bottom());
-    let sway = stage::sway(ui);
+    let area = Rect::from_x_y_ranges(window.x_range(), (stage::top(ui))..=page.bottom());
     let shown = arrive(ui, ("face-off", &sides[1].name), 0.6);
     let lights = [0, 1].map(|side| sides[side].agent.map_or(SOFT, |agent| art::agent_light(ui, agent)));
     let middle = page.center().x;
@@ -99,9 +98,9 @@ fn face_off(ui: &mut Ui, sides: &[Side; 2], mine: &Statistics, theirs: &Statisti
         let half = if index == 0 { area.with_max_x(middle) } else { area.with_min_x(middle) };
         let mut lit = ui.new_child(UiBuilder::new().max_rect(half));
         lit.set_clip_rect(half.intersect(window));
-        art::map_splash(&lit, half.expand(14.0).translate(sway * -6.0), side.map.unwrap_or_default(), 0.into());
+        art::map_splash(&lit, half, side.map.unwrap_or_default(), 0.into());
         ui.painter().rect_filled(half, 0, BG.gamma_multiply(0.78));
-        let x = middle + way * (page.width() * 0.33 + (1.0 - shown) * 70.0) + sway.x * 9.0;
+        let x = middle + way * (page.width() * 0.33);
         let source = pos2(x, area.top() + 270.0);
         stage::glow(&lit, source, vec2(half.width() * 0.72, 400.0), lights[index], 0.6 * shown);
         if let Some(agent) = side.agent {
@@ -149,7 +148,7 @@ fn face_off(ui: &mut Ui, sides: &[Side; 2], mine: &Statistics, theirs: &Statisti
 
     let metrics: [Metric; 5] = [
         ("Win rate", |s| s.win_rate, format::percent),
-        ("K/D", |s| s.kd, format::ratio),
+        ("Kills per death", |s| s.kd, format::ratio),
         ("Combat score", |s| s.acs, format::int),
         ("Damage per round", |s| s.adr, format::int),
         ("Headshots", |s| s.headshot_percent, format::percent),
