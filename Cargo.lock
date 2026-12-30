@@ -398,6 +398,7 @@ dependencies = [
  "interprocess",
  "serde_json",
  "tray-icon",
+ "windows",
  "windows-sys 0.61.2",
  "winreg",
  "winresource",

@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use aventas_core::api::{Api, ApiError, Site};
@@ -25,13 +26,14 @@ use crate::art::Art;
 use crate::chrome;
 use crate::foil;
 use crate::format::{now_ms, week_start};
-use crate::pages::{self, Note, Picture, Sharing, SignIn};
+use crate::pages::{self, Note, Picture, Reel, Sharing, SignIn};
 use crate::platform::{self, Tray};
 use crate::share::{self, Card, Face, Studio};
 use crate::stage;
-use crate::state::{Action, Data, MatchTab, Page, Play, Replay, Telling, View};
+use crate::state::{Action, Data, Filming, MatchTab, Page, Play, Replay, Stop, Telling, View};
 use crate::tasks::{Event, Poster, Tasks};
 use crate::theme::{self, TEXT};
+use crate::video::VideoError;
 use crate::widgets::{PAGE_TOP, arrive, quiet, text};
 
 const MATCH_PAGE: usize = 200;
@@ -318,6 +320,38 @@ impl App {
             Picture::Failed
         };
         self.sharing = Some(Sharing { card, picture, note: None });
+    }
+
+    /// Makes a video of the replayed round, the way it is being looked at.
+    fn film(&mut self) {
+        let Some(detail) = &self.data.detail.data else { return };
+        let (Some(lobby), Some(profile)) = (detail.lobby.clone(), &self.data.profile.data) else { return };
+        let who = &profile.player;
+        let reel = Reel {
+            player: format!("{}#{}", who.riot_id, who.tagline),
+            game: detail.game.clone(),
+            round: self.view.round.min(lobby.rounds.len().saturating_sub(1)),
+            lobby,
+            view: self.view.replay,
+        };
+        let Some(studio) = self.studio() else {
+            self.view.filming = Filming::Failed(VideoError::NoEncoder);
+            return;
+        };
+        let stop = Stop::default();
+        let stopped = stop.0.clone();
+        self.view.filming = Filming::Making { part: 0.0, stop };
+        let tell = self.tasks.teller();
+        self.tasks.run(move || {
+            let folder = platform::videos().map(|dir| dir.join("Aventas Companion"));
+            let saved = folder.ok_or(VideoError::NotSaved).and_then(|dir| {
+                studio.film(&reel, &dir, |part| {
+                    tell(Event::Filmed(part));
+                    !stopped.load(Ordering::Relaxed)
+                })
+            });
+            Event::FilmSaved(saved)
+        });
     }
 
     /// The week that has just ended, once, unless a game is on screen.
@@ -703,6 +737,8 @@ impl App {
                     });
                 }
             }
+            Action::SaveFilm => self.film(),
+            Action::StopFilm => self.view.filming = Filming::Idle,
             Action::ShowFile(path) => platform::show_file(&path),
             Action::ChooseFirstGoal => self.view.welcome_goal = true,
             Action::FinishWelcome => {
@@ -882,6 +918,17 @@ impl App {
                     TextureOptions { mipmap_mode: Some(egui::TextureFilter::Linear), ..TextureOptions::LINEAR };
                 let texture = Some(ctx.load_texture("card", picture, options));
                 *(if back { &mut self.data.card.back } else { &mut self.data.card.front }) = texture;
+            }
+            Event::Filmed(done) => {
+                if let Filming::Making { part, .. } = &mut self.view.filming {
+                    *part = done;
+                }
+            }
+            Event::FilmSaved(Err(VideoError::Stopped)) => {}
+            Event::FilmSaved(result) => {
+                if matches!(self.view.filming, Filming::Making { .. }) {
+                    self.view.filming = result.map_or_else(Filming::Failed, Filming::Saved);
+                }
             }
             Event::PictureSaved(path) => {
                 if let Some(sharing) = &mut self.sharing {

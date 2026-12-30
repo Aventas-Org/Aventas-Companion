@@ -1,6 +1,8 @@
 //! What the window knows and what the user can ask of it.
 
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use aventas_core::api::ApiError;
 use aventas_core::combat::Combat;
@@ -12,6 +14,7 @@ use aventas_core::model::{
 
 use crate::foil::Faces;
 use crate::share::Subject;
+use crate::video::VideoError;
 
 /// A value fetched in the background. Old data stays visible during a refresh.
 pub struct Remote<T> {
@@ -202,6 +205,7 @@ pub struct View {
     /// Which round of the open match is shown, from 0.
     pub round: usize,
     pub replay: Replay,
+    pub filming: Filming,
     pub telling: Telling,
     /// The player's card shows its back.
     pub card_over: bool,
@@ -270,6 +274,30 @@ impl Replay {
     }
 }
 
+/// The video of a round, if one was asked for.
+#[derive(Default)]
+pub enum Filming {
+    #[default]
+    Idle,
+    /// How much is done, from 0 to 1.
+    Making {
+        part: f32,
+        stop: Stop,
+    },
+    Saved(PathBuf),
+    Failed(VideoError),
+}
+
+/// Ends the work it was handed to once nobody waits for it.
+#[derive(Default)]
+pub struct Stop(pub Arc<AtomicBool>);
+
+impl Drop for Stop {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+}
+
 /// The parts of an open match.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum MatchTab {
@@ -313,6 +341,9 @@ pub enum Action {
     CopyPicture,
     SavePicture,
     ShowFile(PathBuf),
+    /// Make a video of the round being replayed.
+    SaveFilm,
+    StopFilm,
     ChooseFirstGoal,
     FinishWelcome,
     SettingsChanged,

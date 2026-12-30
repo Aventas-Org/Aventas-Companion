@@ -13,13 +13,13 @@ use eframe::egui::{
 
 use super::lobby::who;
 use crate::art::{self, Found, Plan};
-use crate::state::{Action, Replay};
+use crate::state::{Action, Filming, Replay};
 use crate::theme::{self, BG, CARD, EDGE, HOVER, LINE, LOSS, MUTED, PANEL, SOFT, TEXT, WIN};
-use crate::widgets::{PAGE_TOP, display, focus_ring, muted, primary, quiet, secondary, segmented, text};
+use crate::widgets::{PAGE_TOP, display, focus_ring, meter, muted, primary, quiet, secondary, segmented, text};
 use crate::{chrome, format};
 
 /// How long the last moment stays before the replay stops, in milliseconds.
-const AFTER: f32 = 1_500.0;
+pub(super) const AFTER: f32 = 1_500.0;
 /// How long a kill's line stays up while playing, in round time.
 const LINGER: u32 = 2_500;
 const SPEEDS: [(f32, &str); 3] = [(1.0, "1×"), (2.0, "2×"), (4.0, "4×")];
@@ -37,20 +37,20 @@ pub fn reveal(ui: &Ui) {
     ui.data_mut(|d| d.insert_temp(wanted(), true));
 }
 
-fn clock(at: u32) -> String {
+pub(super) fn clock(at: u32) -> String {
     format!("{}:{:02}", at / 60_000, at / 1_000 % 60)
 }
 
-fn side_color(side: Side) -> Color32 {
+pub(super) fn side_color(side: Side) -> Color32 {
     if side == Side::Ally { WIN } else { LOSS }
 }
 
 /// Teams differ in shape as well as colour: round for yours, square for theirs.
-fn corners(side: Side, size: f32) -> CornerRadius {
+pub(super) fn corners(side: Side, size: f32) -> CornerRadius {
     CornerRadius::same(if side == Side::Ally { size / 2.0 } else { size * 0.22 } as u8)
 }
 
-fn name(lobby: &Lobby, player: usize) -> String {
+pub(super) fn name(lobby: &Lobby, player: usize) -> String {
     let player = &lobby.players[player];
     if player.you { "You".into() } else { player.name.clone().unwrap_or_else(|| player.agent.clone()) }
 }
@@ -61,26 +61,39 @@ fn spoken(lobby: &Lobby, player: usize) -> String {
     if lobby.players[player].you { "You".into() } else { format!("{} on {side}", who(&lobby.players[player])) }
 }
 
-struct Scene<'a> {
+pub(super) struct Scene<'a> {
     lobby: &'a Lobby,
-    round: &'a Round,
-    all: Vec<Moment>,
+    pub round: &'a Round,
+    pub all: Vec<Moment>,
     game: &'a Match,
     index: usize,
     /// Round time, and whether it is exactly one of `all`.
-    at: u32,
+    pub at: u32,
     now: Option<usize>,
-    follow: usize,
+    pub follow: usize,
 }
 
-impl Scene<'_> {
+impl<'a> Scene<'a> {
+    pub fn new(lobby: &'a Lobby, game: &'a Match, index: usize, view: &Replay, all: Vec<Moment>, at: u32) -> Self {
+        let now = (!view.playing).then(|| all.iter().position(|m| m.at == at)).flatten();
+        let follow = view.follow.filter(|f| *f < lobby.players.len()).unwrap_or(lobby.me());
+        Self { lobby, round: &lobby.rounds[index], all, game, index, at, now, follow }
+    }
+
     /// The latest moment at or before the time shown.
     fn latest(&self) -> Option<usize> {
         self.all.partition_point(|m| m.at <= self.at).checked_sub(1)
     }
 }
 
-pub fn replay(ui: &mut Ui, lobby: &Lobby, game: &Match, index: usize, view: Replay, actions: &mut Vec<Action>) {
+pub fn replay(
+    ui: &mut Ui,
+    lobby: &Lobby,
+    game: &Match,
+    index: usize,
+    (view, filming): (Replay, &Filming),
+    actions: &mut Vec<Action>,
+) {
     let round = &lobby.rounds[index];
     let all = moments(lobby, round);
     let (Some(first), Some(last)) = (all.first().map(|m| m.at), all.last().map(|m| m.at)) else { return };
@@ -94,9 +107,7 @@ pub fn replay(ui: &mut Ui, lobby: &Lobby, game: &Match, index: usize, view: Repl
         ui.ctx().request_repaint();
     }
     let at = view.at.unwrap_or(first as f32).clamp(0.0, end) as u32;
-    let now = (!view.playing).then(|| all.iter().position(|m| m.at == at)).flatten();
-    let follow = view.follow.filter(|f| *f < lobby.players.len()).unwrap_or(lobby.me());
-    let scene = Scene { lobby, round, all, game, index, at, now, follow };
+    let scene = Scene::new(lobby, game, index, &view, all, at);
     keys(ui, &scene, &mut next);
 
     ui.add_space(20.0);
@@ -113,7 +124,9 @@ pub fn replay(ui: &mut Ui, lobby: &Lobby, game: &Match, index: usize, view: Repl
             ui.spacing_mut().item_spacing.x = 8.0;
             plan(ui, &scene, map, &mut next);
             ui.add_space(4.0);
-            controls(ui, &scene, end, &mut next);
+            let idle = matches!(filming, Filming::Idle);
+            controls(ui, &scene, end, &mut next, idle, actions);
+            film(ui, filming, actions);
         });
         ui.add_space(gap);
         ui.allocate_ui_with_layout(vec2(side, 0.0), column, |ui| {
@@ -185,7 +198,7 @@ fn tape(ui: &Ui, scene: &Scene, plan: &Plan) -> Arc<Tape> {
     tape
 }
 
-fn plan(ui: &mut Ui, scene: &Scene, size: f32, next: &mut Replay) {
+pub(super) fn plan(ui: &mut Ui, scene: &Scene, size: f32, next: &mut Replay) {
     let (area, _) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
     if ui.data_mut(|d| d.remove_temp::<bool>(wanted())).is_some() {
         ui.scroll_to_rect(area.with_max_y(area.bottom() + CONTROLS), None);
@@ -430,7 +443,7 @@ fn pick(ui: &Ui, scene: &Scene, player: usize, response: &eframe::egui::Response
     response.clone().on_hover_cursor(CursorIcon::PointingHand).on_hover_text(who(&scene.lobby.players[player]));
 }
 
-fn controls(ui: &mut Ui, scene: &Scene, end: f32, next: &mut Replay) {
+fn controls(ui: &mut Ui, scene: &Scene, end: f32, next: &mut Replay, idle: bool, actions: &mut Vec<Action>) {
     let playing = next.playing;
     track(ui, scene, end, next);
     ui.horizontal(|ui| {
@@ -448,7 +461,7 @@ fn controls(ui: &mut Ui, scene: &Scene, end: f32, next: &mut Replay) {
             next.speed = speed;
         }
     });
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = 20.0;
         if quiet(ui, if next.close { "Show the whole map" } else { "Zoom in" }).clicked() {
             next.close = !next.close;
@@ -458,6 +471,49 @@ fn controls(ui: &mut Ui, scene: &Scene, end: f32, next: &mut Replay) {
         }
         if quiet(ui, if next.places { "Hide place names" } else { "Show place names" }).clicked() {
             next.places = !next.places;
+        }
+        if idle && quiet(ui, "Save as video").clicked() {
+            actions.push(Action::SaveFilm);
+        }
+    });
+}
+
+/// Making a video of the round, from asking for it to finding the file.
+fn film(ui: &mut Ui, filming: &Filming, actions: &mut Vec<Action>) {
+    if matches!(filming, Filming::Idle) {
+        return;
+    }
+    ui.add_space(6.0);
+    let again = |ui: &mut Ui, label: &str, actions: &mut Vec<Action>| {
+        if quiet(ui, label).clicked() {
+            actions.push(Action::SaveFilm);
+        }
+    };
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 16.0;
+        match filming {
+            Filming::Idle => {}
+            Filming::Making { part, .. } => {
+                let words = format!("Making your video, {:.0}%", part * 100.0);
+                ui.label(text(words, theme::body(14.0), SOFT));
+                meter(ui, 120.0, f64::from(*part) * 100.0, TEXT);
+                if quiet(ui, "Stop").clicked() {
+                    actions.push(Action::StopFilm);
+                }
+            }
+            Filming::Saved(path) => {
+                ui.label(text("Saved to your Videos folder.", theme::body(14.0), SOFT));
+                if quiet(ui, "Show it").clicked() {
+                    actions.push(Action::ShowFile(path.clone()));
+                }
+                again(ui, "Save another", actions);
+            }
+            Filming::Failed(error) => {
+                ui.vertical(|ui| {
+                    ui.label(text(error.to_string(), theme::body(14.0), theme::NOTICE));
+                    again(ui, "Try again", actions);
+                });
+            }
         }
     });
 }
@@ -615,7 +671,7 @@ fn worth(scene: &Scene, team: &[usize]) -> Option<u32> {
     Some(all.iter().sum::<u32>() / all.len() as u32 / 50 * 50)
 }
 
-fn dead(scene: &Scene, player: usize) -> bool {
+pub(super) fn dead(scene: &Scene, player: usize) -> bool {
     let past = scene.all.iter().filter(|m| m.at <= scene.at);
     past.fold(false, |down, moment| {
         let up = aventas_core::replay::stands(scene.round, moment.what).iter().any(|s| s.player == player);

@@ -6,8 +6,9 @@
 
 use aventas_companion::app::{App, Mode};
 use aventas_companion::art::Art;
+use aventas_companion::pages::Reel;
 use aventas_companion::share::{self, Card, Studio, Subject};
-use aventas_companion::state::{Page, Telling};
+use aventas_companion::state::{Page, Replay, Telling};
 use aventas_companion::{recap, theme, update_window};
 use aventas_core::api::{Api, ApiError, Reply, Transport};
 use aventas_core::demo::{Demo, EmptyMember};
@@ -1231,4 +1232,47 @@ fn a_member_without_rounds_is_told_what_is_missing() {
     window.get_by_label("See it with a sample player").click();
     window.run_steps(6);
     window.get_by_label_contains("Vandal on stage");
+}
+
+#[test]
+fn a_round_can_be_filmed() {
+    let api = Api::new(Demo::default());
+    let game = api.matches(0, 1).unwrap().matches.remove(0);
+    let lobby = api.match_detail(&game.id).unwrap().lobby.unwrap();
+    let round = lobby.best_round().unwrap();
+    let reel = Reel { player: "Nova#AVNT".into(), game, lobby, round, view: Replay::default() };
+    let frames = reel.frames();
+    assert!((8 * 30..90 * 30).contains(&frames), "{frames} pictures");
+    if let Some(dir) = std::env::var_os("AVENTAS_SHOTS") {
+        let setup = egui_kittest::wgpu::default_wgpu_setup();
+        let graphics = egui_kittest::wgpu::create_render_state(setup, Default::default());
+        let studio = Studio::new(&graphics, std::env::var_os("AVENTAS_ART").map(Into::into));
+        for (index, frame) in [0, frames / 2, frames - 1].into_iter().enumerate() {
+            let picture = studio.frame(&reel, frame).expect("a picture");
+            assert_eq!(picture.resolution(), [1920, 1080]);
+            let path = std::path::Path::new(&dir).join(format!("film-{index}.png"));
+            image::save_buffer(path, picture.as_raw(), 1920, 1080, image::ColorType::Rgba8).unwrap();
+        }
+        let started = std::time::Instant::now();
+        for frame in 0..20 {
+            studio.frame(&reel, frame);
+        }
+        eprintln!("{} pictures, {:?} each", frames, started.elapsed() / 20);
+    }
+}
+
+#[test]
+fn a_video_says_how_it_went() {
+    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1500.0]);
+    let page = latest_match();
+    go(&mut window, page);
+    window.get_by_label("Rounds").click();
+    window.run_steps(4);
+    window.get_by_label_contains("Round 8, ").click();
+    window.run_steps(4);
+    window.get_by_label("Save as video").click();
+    window.run_steps(4);
+    // Without a graphics card or an encoder there is no video, and it says so.
+    window.get_by_label_contains("video encoder");
+    window.get_by_label("Try again");
 }

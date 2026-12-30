@@ -18,7 +18,11 @@ use egui_system_font_provider::SystemFontProvider;
 
 use crate::art::{self, Art};
 use crate::foil::Finish;
+#[cfg(windows)]
+use crate::pages::FILM_RATE;
+use crate::pages::{FILM_DENSITY, FILM_SIZE, Reel};
 use crate::theme::{self, BG, LOSS, SOFT, TEXT, WIN};
+use crate::video::VideoError;
 use crate::widgets::{paint_display, paint_fitted, result_color, rr};
 use crate::{format, stage};
 
@@ -352,20 +356,59 @@ impl Studio {
 
     /// Takes as long as game art takes to arrive, so call it off the UI thread.
     pub fn picture(&self, card: &Card) -> Option<ColorImage> {
+        self.paint(SIZE, DENSITY, true, |ui| draw(ui, &self.logo, card))
+    }
+
+    /// One picture of a video. Later ones need little art that is new.
+    pub fn frame(&self, reel: &Reel, frame: u32) -> Option<ColorImage> {
+        self.paint(FILM_SIZE, FILM_DENSITY, frame == 0, |ui| reel.draw(ui, &self.logo, frame))
+    }
+
+    /// Films the whole of `reel` into `dir`. `tell` hears how much is done and
+    /// says whether to go on. A video that isn't finished leaves no file.
+    #[cfg(windows)]
+    pub fn film(&self, reel: &Reel, dir: &Path, tell: impl Fn(f32) -> bool) -> Result<PathBuf, VideoError> {
+        fs::create_dir_all(dir).map_err(|_| VideoError::NotSaved)?;
+        let path = free(dir, &reel.title(), "mp4").map_err(|_| VideoError::NotSaved)?;
+        let [width, height] = [FILM_SIZE.x, FILM_SIZE.y].map(|side| (side * FILM_DENSITY) as u32);
+        let made = (|| {
+            let mut video = crate::video::Mp4::create(&path, width, height, FILM_RATE)?;
+            let frames = reel.frames();
+            for frame in 0..frames {
+                if frame % 10 == 0 && !tell(frame as f32 / frames as f32) {
+                    return Err(VideoError::Stopped);
+                }
+                video.add(self.frame(reel, frame).ok_or(VideoError::NotSaved)?.as_raw())?;
+            }
+            video.finish()
+        })();
+        if made.is_err() {
+            let _ = fs::remove_file(&path);
+        }
+        made.map(|()| path)
+    }
+
+    /// Only Windows has the encoder.
+    #[cfg(not(windows))]
+    pub fn film(&self, _: &Reel, _: &Path, _: impl Fn(f32) -> bool) -> Result<PathBuf, VideoError> {
+        Err(VideoError::NoEncoder)
+    }
+
+    fn paint(&self, size: Vec2, density: f32, thorough: bool, mut draw: impl FnMut(&mut Ui)) -> Option<ColorImage> {
         let renderer = &mut *self.renderer.lock().unwrap_or_else(PoisonError::into_inner);
         let input = || {
-            let mut input = RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)), ..Default::default() };
-            input.viewports.entry(ViewportId::ROOT).or_default().native_pixels_per_point = Some(DENSITY);
+            let mut input = RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)), ..Default::default() };
+            input.viewports.entry(ViewportId::ROOT).or_default().native_pixels_per_point = Some(density);
             input
         };
         let mut pass = || {
-            let mut output = self.ctx.run_ui(input(), |ui| draw(ui, &self.logo, card));
+            let mut output = self.ctx.run_ui(input(), &mut draw);
             self.keep_textures(renderer, &mut output.textures_delta);
             output
         };
         let started = Instant::now();
-        let mut calm = 0;
         // Art is found in steps, so one quiet moment isn't the end of it.
+        let mut calm = if thorough { 0 } else { 2 };
         while calm < 3 && started.elapsed() < PATIENCE {
             pass();
             if self.art.as_ref().is_none_or(Art::settled) {
@@ -376,7 +419,7 @@ impl Studio {
             }
         }
         let output = pass();
-        self.render(renderer, output.shapes)
+        self.render(renderer, output.shapes, size * density, density)
     }
 
     fn keep_textures(&self, renderer: &mut Renderer, delta: &mut TexturesDelta) {
@@ -390,13 +433,18 @@ impl Studio {
         }
     }
 
-    fn render(&self, renderer: &mut Renderer, shapes: Vec<egui::epaint::ClippedShape>) -> Option<ColorImage> {
+    fn render(
+        &self,
+        renderer: &mut Renderer,
+        shapes: Vec<egui::epaint::ClippedShape>,
+        pixels: Vec2,
+        density: f32,
+    ) -> Option<ColorImage> {
         let (device, queue) = (&self.state.device, &self.state.queue);
-        let pixels = SIZE * DENSITY;
         let (width, height) = (pixels.x as u32, pixels.y as u32);
         let size = wgpu::Extent3d { width, height, depth_or_array_layers: 1 };
-        let screen = ScreenDescriptor { size_in_pixels: [width, height], pixels_per_point: DENSITY };
-        let shapes = self.ctx.tessellate(shapes, DENSITY);
+        let screen = ScreenDescriptor { size_in_pixels: [width, height], pixels_per_point: density };
+        let shapes = self.ctx.tessellate(shapes, density);
         let mut encoder = device.create_command_encoder(&Default::default());
         let mut commands = renderer.update_buffers(device, queue, &mut encoder, &shapes, &screen);
         let texture = device.create_texture(&wgpu::TextureDescriptor {
@@ -456,14 +504,18 @@ impl Studio {
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
+/// A path in `dir` that isn't taken yet.
+fn free(dir: &Path, name: &str, ending: &str) -> io::Result<PathBuf> {
+    (1..1000)
+        .map(|n| dir.join(if n == 1 { format!("{name}.{ending}") } else { format!("{name} ({n}).{ending}") }))
+        .find(|path| !path.exists())
+        .ok_or(io::ErrorKind::AlreadyExists.into())
+}
+
 /// Writes `picture` into `dir` under a name that isn't taken yet.
 pub fn save(picture: &ColorImage, card: &Card, dir: &Path) -> io::Result<PathBuf> {
     fs::create_dir_all(dir)?;
-    let name = card.file_name();
-    let path = (1..1000)
-        .map(|n| dir.join(if n == 1 { format!("{name}.png") } else { format!("{name} ({n}).png") }))
-        .find(|path| !path.exists())
-        .ok_or(io::ErrorKind::AlreadyExists)?;
+    let path = free(dir, &card.file_name(), "png")?;
     let [width, height] = picture.resolution().map(|side| side as u32);
     image::save_buffer(&path, picture.as_raw(), width, height, image::ColorType::Rgba8).map_err(io::Error::other)?;
     Ok(path)

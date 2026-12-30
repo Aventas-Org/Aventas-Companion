@@ -90,7 +90,7 @@ pub fn match_detail(ui: &mut Ui, data: &Data, view: &View, now: i64, actions: &m
                 let round = view.round.min(lobby.rounds.len() - 1);
                 lobby::timeline(ui, lobby, Some(round), actions);
                 if mapped(&lobby.rounds[round]) {
-                    replay::replay(ui, lobby, &game, round, view.replay, actions);
+                    replay::replay(ui, lobby, &game, round, (view.replay, &view.filming), actions);
                 } else {
                     lobby::round(ui, lobby, round);
                 }

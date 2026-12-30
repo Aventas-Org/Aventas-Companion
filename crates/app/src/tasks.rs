@@ -14,6 +14,7 @@ use aventas_core::update::{Release, UpdateError};
 use eframe::egui::{self, ColorImage};
 
 use crate::share::Card;
+use crate::video::VideoError;
 
 type Reply<T> = Result<T, ApiError>;
 
@@ -47,6 +48,9 @@ pub enum Event {
     Picture(Box<Card>, Option<ColorImage>),
     /// One side of the player's own card, for the app itself.
     CardFace(Box<Card>, Option<ColorImage>),
+    /// How much of the video is done, from 0 to 1.
+    Filmed(f32),
+    FilmSaved(Result<std::path::PathBuf, VideoError>),
     PictureSaved(Option<std::path::PathBuf>),
     /// The update window's answers.
     InstallUpdate,
@@ -93,6 +97,12 @@ impl Tasks {
 
     pub fn poster(&self) -> Poster {
         self.poster.clone()
+    }
+
+    /// For news from work that is still going, dropped like its result would be.
+    pub fn teller(&self) -> impl Fn(Event) + Send + 'static {
+        let (poster, epoch) = (self.poster.clone(), self.epoch);
+        move |event| poster.send(Some(epoch), event)
     }
 
     pub fn context(&self) -> &egui::Context {
