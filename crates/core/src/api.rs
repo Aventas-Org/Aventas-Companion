@@ -9,8 +9,8 @@ use thiserror::Error;
 use crate::combat::Combat;
 use crate::http::{MAX_JSON_BYTES, api_agent};
 use crate::model::{
-    Agents, Analytics, Dashboard, Insights, Maps, MatchDetail, MatchPage, Period, PlayerSearch, Pro, Profile, Progress,
-    PublicPlayer,
+    Agents, Analytics, Dashboard, Fetched, Insights, Invite, Maps, MatchDetail, MatchPage, Period, PlayerSearch, Pro,
+    Profile, Progress, PublicPlayer, RiotLink, Teammates,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
@@ -190,6 +190,40 @@ impl Api {
 
     pub fn player(&self, handle: &str) -> Result<PublicPlayer, ApiError> {
         self.get(&format!("players/{}", encode(handle)))
+    }
+
+    fn post<T: DeserializeOwned>(&self, path: &str, body: &Value) -> Result<T, ApiError> {
+        decode(&self.transport.send(&format!("/api/companion/{path}"), Some(body))?)
+    }
+
+    /// Whether VALORANT is connected. A site that can't do that yet says so.
+    pub fn riot(&self) -> Result<RiotLink, ApiError> {
+        match self.get("riot") {
+            Err(ApiError::NotFound) => Ok(RiotLink::default()),
+            reply => reply,
+        }
+    }
+
+    /// Has the site fetch the next few matches from Riot.
+    pub fn fetch_matches(&self) -> Result<Fetched, ApiError> {
+        self.post("riot/sync", &json!({}))
+    }
+
+    pub fn teammates(&self) -> Result<Teammates, ApiError> {
+        self.get_core("teammates")
+    }
+
+    /// Makes a new invite code; any earlier one stops working.
+    pub fn invite_teammate(&self) -> Result<Invite, ApiError> {
+        self.post("teammates/invite", &json!({}))
+    }
+
+    pub fn join_teammate(&self, code: &str) -> Result<(), ApiError> {
+        self.post::<Value>("teammates/join", &json!({ "code": code })).map(drop)
+    }
+
+    pub fn remove_teammate(&self, id: &str) -> Result<(), ApiError> {
+        self.post::<Value>("teammates/remove", &json!({ "id": id })).map(drop)
     }
 
     /// Lists or unlists the signed-in member in player search.

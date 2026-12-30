@@ -236,7 +236,7 @@ mod tests {
     use super::*;
 
     fn rank(tier: &str, division: u32, rr: i32) -> RankRef {
-        RankRef { tier: tier.into(), division, rr }
+        RankRef { tier: tier.into(), division, rr: Some(rr) }
     }
 
     #[test]

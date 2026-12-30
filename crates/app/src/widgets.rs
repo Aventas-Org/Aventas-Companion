@@ -462,22 +462,28 @@ fn standing(ui: &Ui, area: Rect, hero: &Hero) {
     let label = rank::label(hero.rank);
     let drawn = art::rank_emblem(ui, Rect::from_min_size(area.min, Vec2::splat(EMBLEM)), hero.rank);
     let left = area.left() + if drawn { EMBLEM + 26.0 } else { 0.0 };
-    let name = paint_display(ui, pos2(left, area.top() - 2.0), Align2::LEFT_TOP, &label, 22.0, TEXT);
+    // Without RR the rank itself is the biggest thing.
+    let (size, drop) = if hero.rank.rr.is_some() { (22.0, -2.0) } else { (64.0, 34.0) };
+    let name = paint_display(ui, pos2(left, area.top() + drop), Align2::LEFT_TOP, &label, size, TEXT);
     let peak = format!("Peak {}", rank::label(hero.peak));
     painter.text(name.right_bottom() + vec2(14.0, -3.0), Align2::LEFT_BOTTOM, &peak, theme::body(14.0), SOFT);
     // Figures sit on the emblem's own base line.
     let base = area.top() + EMBLEM + 20.0;
     // Counts up with the bar below it.
     let along = arrive(ui, "rank", 0.9);
-    let points = ((hero.rank.rr as f32 * along).round() as i32).to_string();
-    let points = paint_display(ui, pos2(left - 6.0, base), Align2::LEFT_BOTTOM, &points, 116.0, TEXT);
-    paint_display(ui, pos2(points.right() + 2.0, base - 21.0), Align2::LEFT_BOTTOM, "RR", 26.0, TEXT);
+    if let Some(rr) = hero.rank.rr {
+        let points = ((rr as f32 * along).round() as i32).to_string();
+        let points = paint_display(ui, pos2(left - 6.0, base), Align2::LEFT_BOTTOM, &points, 116.0, TEXT);
+        paint_display(ui, pos2(points.right() + 2.0, base - 21.0), Align2::LEFT_BOTTOM, "RR", 26.0, TEXT);
+    }
 
     let bar = Rect::from_min_size(pos2(area.left(), area.top() + 152.0), vec2(440.0, 6.0));
-    let filled = bar.width() * (hero.rank.rr as f32 / 100.0).clamp(0.0, 1.0) * along;
-    painter.rect_filled(bar, CornerRadius::same(3), Color32::from_white_alpha(40));
-    let fill = if hero.pro.is_some() { theme::accent(ui.ctx()) } else { TEXT };
-    painter.rect_filled(bar.with_max_x(bar.left() + filled), CornerRadius::same(3), fill);
+    if let Some(rr) = hero.rank.rr {
+        let filled = bar.width() * (rr as f32 / 100.0).clamp(0.0, 1.0) * along;
+        painter.rect_filled(bar, CornerRadius::same(3), Color32::from_white_alpha(40));
+        let fill = if hero.pro.is_some() { theme::accent(ui.ctx()) } else { TEXT };
+        painter.rect_filled(bar.with_max_x(bar.left() + filled), CornerRadius::same(3), fill);
+    }
 
     let mut line = LayoutJob::default();
     let mut say = |words: &str, color| line.append(words, 0.0, TextFormat::simple(theme::body(16.0), color));
@@ -499,7 +505,7 @@ fn standing(ui: &Ui, area: Rect, hero: &Hero) {
     let sentence = line.text.clone();
     let galley = painter.layout_job(line);
     painter.galley(bar.left_bottom() + vec2(0.0, 12.0), galley, TEXT);
-    let spoken = format!("{label}, {} RR. {peak}. {sentence}", hero.rank.rr);
+    let spoken = format!("{}. {peak}. {sentence}", rank::standing(hero.rank));
     ui.interact(area.with_max_y(bar.bottom() + 34.0), ui.scope_id().with("rank"), Sense::hover())
         .widget_info(|| WidgetInfo::labeled(Role::Label, true, &spoken));
 }

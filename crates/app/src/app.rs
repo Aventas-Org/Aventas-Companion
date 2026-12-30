@@ -30,7 +30,7 @@ use crate::pages::{self, Note, Picture, Reel, Sharing, SignIn};
 use crate::platform::{self, Tray};
 use crate::share::{self, Card, Face, Studio};
 use crate::stage;
-use crate::state::{Action, Data, Filming, MatchTab, Page, Play, Replay, Stop, Telling, View};
+use crate::state::{Action, Data, Fetching, Filming, MatchTab, Page, Play, Replay, Stop, Telling, View};
 use crate::tasks::{Event, Poster, Tasks};
 use crate::theme::{self, TEXT};
 use crate::video::VideoError;
@@ -109,6 +109,9 @@ pub struct App {
     /// When to see whether last week can be summed up.
     week_at: Option<Instant>,
     presence: Option<Presence>,
+    /// The player may be connecting VALORANT in the browser.
+    connecting: bool,
+    looked: bool,
     /// Draws pictures to share. Missing until the first one is wanted.
     studio: Option<Arc<Studio>>,
     /// What to draw them with, and where game art is kept.
@@ -198,6 +201,8 @@ impl App {
             sample_goals: sample_goals(),
             week_at: None,
             presence: None,
+            connecting: false,
+            looked: false,
             studio: None,
             graphics: None,
             sharing: None,
@@ -463,6 +468,7 @@ impl App {
         }
         need!(profile, |api: Api| Event::Profile(api.profile()));
         need!(pro, |api: Api| Event::Pro(api.pro()));
+        need!(riot, |api: Api| Event::Riot(api.riot()));
         match self.view.page.clone() {
             Page::Overview => {
                 need!(dashboard, |api: Api| Event::Dashboard(api.dashboard()));
@@ -518,6 +524,7 @@ impl App {
                 need!(dashboard, |api: Api| Event::Dashboard(api.dashboard()));
             }
             Page::Card => need!(dashboard, |api: Api| Event::Dashboard(api.dashboard())),
+            Page::Teammates => need!(teammates, |api: Api| Event::Teammates(api.teammates())),
             Page::Players | Page::Settings => {}
         }
         if matches!(self.view.page, Page::Overview | Page::Card | Page::Story) {
@@ -566,10 +573,34 @@ impl App {
         }
     }
 
-    /// Refetches this page's data; other pages reload when next opened.
+    /// Refetches this page's data, and looks for new matches where VALORANT is
+    /// connected.
     fn refresh(&mut self) {
+        self.reload();
+        if self.data.riot.data.is_some() {
+            self.ask_riot();
+        }
+    }
+
+    fn ask_riot(&mut self) {
+        self.data.riot.begin();
+        let api = self.api.clone();
+        self.tasks.run(move || Event::Riot(api.riot()));
+    }
+
+    /// Has the website fetch new matches, a few at a time.
+    fn fetch_matches(&mut self, so_far: u32) {
+        self.data.fetching = Fetching::Going(so_far);
+        let api = self.api.clone();
+        self.tasks.run(move || Event::Fetched(api.fetch_matches()));
+    }
+
+    /// Refetches this page's data; other pages reload when next opened.
+    fn reload(&mut self) {
         let mut old = std::mem::take(&mut self.data);
         self.data.card = std::mem::take(&mut old.card);
+        self.data.riot = std::mem::take(&mut old.riot);
+        self.data.fetching = std::mem::take(&mut old.fetching);
         // Keep what is on screen until its replacement arrives.
         macro_rules! keep {
             ($($slot:ident),*) => {{ $( self.data.$slot.data = old.$slot.data.take(); )* }};
@@ -589,6 +620,7 @@ impl App {
             Page::Goals | Page::Welcome => keep!(matches, dashboard),
             Page::Player(_) => keep!(player),
             Page::Compare(_) => keep!(player, dashboard),
+            Page::Teammates => keep!(teammates),
             Page::Players => self.act(Action::Search),
             Page::Settings => {}
         }
@@ -611,6 +643,10 @@ impl App {
                     }
                     Page::Player(_) | Page::Compare(_) => self.data.player = Default::default(),
                     Page::Story => self.view.telling = Default::default(),
+                    Page::Teammates => {
+                        self.view.mates.note = None;
+                        self.view.mates.parting = false;
+                    }
                     _ => {}
                 }
                 self.view.page = page;
@@ -638,6 +674,34 @@ impl App {
             Action::PickMap(name) => self.view.map = Some(name),
             Action::PickWeapon(name) => self.view.weapon = Some(name),
             Action::ShowFights(fights) => self.view.fights = fights,
+            Action::ManageRiot => {
+                self.connecting = true;
+                let url = format!("{}/companion/riot", site());
+                self.tasks.context().open_url(egui::OpenUrl::new_tab(url));
+            }
+            Action::PickTeammate(id) => {
+                self.view.mates.picked = Some(id);
+                self.view.mates.parting = false;
+            }
+            Action::AskToPart(asked) => self.view.mates.parting = asked,
+            Action::MakeInvite => {
+                self.view.mates.note = None;
+                self.view.mates.waiting = true;
+                let api = self.api.clone();
+                self.tasks.run(move || Event::Invited(api.invite_teammate()));
+            }
+            Action::JoinTeammate => {
+                self.view.mates.note = None;
+                self.view.mates.waiting = true;
+                let (api, code) = (self.api.clone(), self.view.mates.code.clone());
+                self.tasks.run(move || Event::TeammatesChanged(api.join_teammate(&code)));
+            }
+            Action::RemoveTeammate(id) => {
+                self.view.mates.note = None;
+                self.view.mates.waiting = true;
+                let api = self.api.clone();
+                self.tasks.run(move || Event::TeammatesChanged(api.remove_teammate(&id)));
+            }
             Action::LoadOlderMatches => {
                 let offset = self.data.matches.data.as_ref().map_or(0, |list| list.items.len());
                 self.data.matches.begin();
@@ -801,6 +865,70 @@ impl App {
             Event::Analytics(period, reply) if period == self.view.period => store!(analytics, reply),
             Event::Insights(reply) => store!(insights, reply),
             Event::Pro(reply) => store!(pro, reply),
+            Event::Riot(reply) => {
+                let linked = |data: &Data| data.riot.data.as_ref().map(|riot| riot.linked);
+                let before = linked(&self.data);
+                store!(riot, reply);
+                let after = linked(&self.data);
+                if before.is_some() && before != after {
+                    // Connected or disconnected in the browser meanwhile.
+                    self.connecting = false;
+                    self.reload();
+                }
+                let open = self.data.riot.data.as_ref().is_some_and(|riot| riot.available && riot.linked);
+                if open && self.data.riot.error.is_none() && !matches!(self.data.fetching, Fetching::Going(_)) {
+                    self.fetch_matches(0);
+                }
+            }
+            Event::Fetched(reply) => {
+                if self.expired(reply.as_ref().err()) {
+                    return;
+                }
+                let Fetching::Going(before) = self.data.fetching else { return };
+                let (total, more) = match reply {
+                    Ok(fetched) => (before + fetched.added, fetched.more),
+                    Err(error) => {
+                        self.data.fetching = Fetching::Failed(error);
+                        (before, false)
+                    }
+                };
+                if more {
+                    self.fetch_matches(total);
+                    return;
+                }
+                if matches!(self.data.fetching, Fetching::Going(_)) {
+                    self.data.fetching = Fetching::Idle;
+                }
+                if total > 0 {
+                    self.reload();
+                }
+            }
+            Event::Teammates(reply) => store!(teammates, reply),
+            Event::Invited(reply) => {
+                if self.expired(reply.as_ref().err()) {
+                    return;
+                }
+                self.view.mates.waiting = false;
+                match reply {
+                    Ok(invite) => self.view.mates.invite = Some(invite),
+                    Err(error) => self.view.mates.note = Some(error.to_string()),
+                }
+            }
+            Event::TeammatesChanged(reply) => {
+                if self.expired(reply.as_ref().err()) {
+                    return;
+                }
+                self.view.mates.waiting = false;
+                match reply {
+                    Ok(()) => {
+                        self.view.mates = Default::default();
+                        self.data.teammates.begin();
+                        let api = self.api.clone();
+                        self.tasks.run(move || Event::Teammates(api.teammates()));
+                    }
+                    Err(error) => self.view.mates.note = Some(error.to_string()),
+                }
+            }
             Event::Search(term, reply) if term == self.view.search.trim() => store!(search, reply),
             Event::Player(handle, reply)
                 if [Page::Player(handle.clone()), Page::Compare(handle.clone())].contains(&self.view.page) =>
@@ -1038,6 +1166,10 @@ impl App {
         self.look_back(ctx);
         self.watch_for_update(ctx);
         let looking = ctx.input(|i| i.viewport().focused == Some(true));
+        let back = looking && !std::mem::replace(&mut self.looked, looking);
+        if back && self.connecting && self.mode == Mode::Member && !self.data.riot.loading {
+            self.ask_riot();
+        }
         if self.update_at.is_some()
             && let Some(release) = self.offered_on_desktop(looking)
         {
@@ -1205,6 +1337,7 @@ impl App {
             Page::Goals => pages::goals(ui, data, goals, view, self.notice.as_deref(), now, actions),
             Page::Compare(_) => pages::compare(ui, data, actions),
             Page::Players => pages::players(ui, data, view, actions),
+            Page::Teammates => pages::teammates(ui, data, view, now, actions),
             Page::Player(_) => pages::player(ui, data, actions),
             Page::Card => pages::card(ui, data, view, actions),
             // Drawn on their own, without the menu.

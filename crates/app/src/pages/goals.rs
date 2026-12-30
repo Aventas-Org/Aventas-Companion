@@ -75,6 +75,11 @@ fn remaining(goal: &Goal, value: f64) -> String {
         // Percentages round to whole numbers, so never say "0 to go".
         Kind::WinRate | Kind::Headshots => format!("{} points to go", left.ceil()),
         Kind::Kd => format!("{} to go", format::ratio(left.max(0.01))),
+        // Whole divisions apart, which is all there is without RR.
+        Kind::Rank if left % 100.0 == 0.0 => match left / 100.0 {
+            1.0 => "1 rank to go".into(),
+            ranks => format!("{ranks:.0} ranks to go"),
+        },
         Kind::Rank => format!("{left:.0} RR to go"),
         Kind::CombatScore => format!("{} to go", left.ceil()),
     }
@@ -133,10 +138,10 @@ fn card(ui: &mut Ui, goal: &Goal, value: f64, now: i64, actions: &mut Vec<Action
     ui.add_space(14.0);
 }
 
-/// Like [`show`], with the RR a rank holds.
+/// Like [`show`], with the RR a rank holds, if it holds any.
 fn standing(kind: Kind, value: f64) -> String {
     match kind {
-        Kind::Rank => format!("{}, {:.0} RR", show(kind, value), value % 100.0),
+        Kind::Rank if value % 100.0 != 0.0 => format!("{}, {:.0} RR", show(kind, value), value % 100.0),
         _ => show(kind, value),
     }
 }

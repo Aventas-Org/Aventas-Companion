@@ -33,9 +33,10 @@ pub fn progress(ui: &mut Ui, data: &Data, view: &View, now: i64, actions: &mut V
             climb(ui, &progress.rank_history, view.whole_climb, height, now, actions);
         }
         comparison(ui, progress);
-        section(ui, "RR match by match");
+        let measured = progress.series.is_empty() || progress.series.iter().any(|m| m.rr_change.is_some());
+        section(ui, if measured { "RR match by match" } else { "Period" });
         period_picker(ui, view.period, actions);
-        if let Some(id) = charts::rr_by_match(ui, &progress.series, 260.0, now) {
+        if measured && let Some(id) = charts::rr_by_match(ui, &progress.series, 260.0, now) {
             actions.push(Action::Go(Page::Match(id)));
         }
         if let Some(analytics) = &data.analytics.data {

@@ -5,6 +5,7 @@ use eframe::egui::{
 };
 
 use super::breakdown::{Kind, posters};
+use super::teammates::switcher;
 use crate::foil::Finish;
 use crate::state::{Action, Data, Page, View};
 use crate::theme::{self, MUTED, SOFT, TEXT};
@@ -21,6 +22,7 @@ pub fn players(ui: &mut Ui, data: &Data, view: &mut View, actions: &mut Vec<Acti
     // Sova, the scout.
     set(ui, Scene { map: None, agent: Some("Sova") });
     lane(ui, |ui| {
+        switcher(ui, false, actions);
         ui.add_space((ui.clip_rect().height() * if data.search.untouched() { 0.14 } else { 0.02 }).max(4.0));
         ui.label(display("Who do you want to look up?", (ui.available_width() * 0.105).min(84.0)));
         ui.add_space(12.0);

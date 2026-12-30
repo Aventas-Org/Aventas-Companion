@@ -8,8 +8,8 @@ use aventas_core::api::ApiError;
 use aventas_core::combat::Combat;
 use aventas_core::goals::{Goal, Kind};
 use aventas_core::model::{
-    Agents, Analytics, Dashboard, Insights, Maps, Match, MatchDetail, MatchResult, Period, PlayerSearch, Pro, ProPrefs,
-    Profile, Progress, PublicPlayer,
+    Agents, Analytics, Dashboard, Insights, Invite, Maps, Match, MatchDetail, MatchResult, Period, PlayerSearch, Pro,
+    ProPrefs, Profile, Progress, PublicPlayer, RiotLink, Teammates,
 };
 
 use crate::foil::Faces;
@@ -73,8 +73,21 @@ pub struct Data {
     pub search: Remote<PlayerSearch>,
     pub player: Remote<PublicPlayer>,
     pub pro: Remote<Pro>,
+    pub riot: Remote<RiotLink>,
+    pub fetching: Fetching,
+    pub teammates: Remote<Teammates>,
     /// The player's own card, both sides.
     pub card: Faces,
+}
+
+/// New matches on their way from Riot.
+#[derive(Default)]
+pub enum Fetching {
+    #[default]
+    Idle,
+    /// How many have arrived so far.
+    Going(u32),
+    Failed(ApiError),
 }
 
 impl Data {
@@ -102,6 +115,8 @@ pub enum Page {
     Grind,
     Goals,
     Players,
+    /// Friends who agreed to share the matches played together.
+    Teammates,
     Player(String),
     /// The signed-in player beside another.
     Compare(String),
@@ -135,7 +150,7 @@ impl Page {
             Self::Match(_) => Self::Matches,
             Self::Insights => Self::Progress,
             Self::Card | Self::Story => Self::Overview,
-            Self::Player(_) | Self::Compare(_) => Self::Players,
+            Self::Teammates | Self::Player(_) | Self::Compare(_) => Self::Players,
             other => other.clone(),
         }
     }
@@ -215,8 +230,25 @@ pub struct View {
     pub map: Option<String>,
     pub weapon: Option<String>,
     pub fights: Fights,
+    pub mates: Mates,
     /// The welcome has moved on to setting a goal.
     pub welcome_goal: bool,
+}
+
+/// What is going on with teammates.
+#[derive(Default)]
+pub struct Mates {
+    /// Whose matches are shown; the first until the player picks.
+    pub picked: Option<String>,
+    /// A friend's code, as typed.
+    pub code: String,
+    /// The player's own new code.
+    pub invite: Option<Invite>,
+    /// How adding or removing someone went.
+    pub note: Option<String>,
+    pub waiting: bool,
+    /// Asked whether to stop sharing.
+    pub parting: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -324,6 +356,13 @@ pub enum Action {
     PickMap(String),
     PickWeapon(String),
     ShowFights(Fights),
+    /// Opens the website, where Riot sign-in happens.
+    ManageRiot,
+    PickTeammate(String),
+    MakeInvite,
+    JoinTeammate,
+    AskToPart(bool),
+    RemoveTeammate(String),
     LoadOlderMatches,
     Search,
     SignIn,

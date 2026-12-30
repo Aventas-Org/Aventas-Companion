@@ -7,7 +7,7 @@ A VALORANT stats tracker for Windows, written in Rust. It signs in with your Ave
 ## Status
 
 - **The live API is open to listed testers only.** The website answers `/api/companion/*` with 404 unless the member's confirmed email is in its `COMPANION_TESTERS` secret. Everyone else sees "Companion isn't open yet" and can browse sample data.
-- **There are no real matches yet.** They depend on Riot's production API and RSO approval, handled on the website. The app needs no change when they arrive.
+- **There are no real matches yet.** They depend on Riot's production API and RSO approval, handled on the website. The app is ready for them: Settings and Overview offer to connect VALORANT as soon as the website says it is open.
 - **The Live page isn't a live scoreboard.** Riot offers no feed of a match being played and bans looking up opponents beforehand, so the page adds each of your matches once it ends.
 
 - **The Discord status belongs to the "Aventas Tracker" application.** Its name and icon are set in the [Discord developer portal](https://discord.com/developers/applications). It works without signing in, for as long as the app is open.
@@ -41,7 +41,9 @@ After the website's Companion API changes, recapture its responses and run the t
 bun scripts/capture-api-fixtures.ts ../Aventas-website
 ```
 
-This also records what the website's match review and Grind rules make of the sample matches. The tests check that `review.rs` and `grind.rs` in `crates/core` agree, so run it after changing either side.
+After a change to how the website reads Riot's matches or answers about teammates, do the same with `scripts/capture-riot-fixtures.ts`.
+
+The first script also records what the website's match review and Grind rules make of the sample matches. The tests check that `review.rs` and `grind.rs` in `crates/core` agree, so run it after changing either side.
 
 Before a release, go through [the checks to do by hand on a Windows PC](docs/test-on-your-pc.md).
 

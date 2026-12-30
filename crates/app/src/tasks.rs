@@ -7,8 +7,8 @@ use aventas_core::api::ApiError;
 use aventas_core::combat::Combat;
 use aventas_core::game::GameEvent;
 use aventas_core::model::{
-    Agents, Analytics, Dashboard, Insights, Maps, MatchDetail, MatchPage, Period, PlayerSearch, Pro, Profile, Progress,
-    PublicPlayer,
+    Agents, Analytics, Dashboard, Fetched, Insights, Invite, Maps, MatchDetail, MatchPage, Period, PlayerSearch, Pro,
+    Profile, Progress, PublicPlayer, RiotLink, Teammates,
 };
 use aventas_core::update::{Release, UpdateError};
 use eframe::egui::{self, ColorImage};
@@ -30,6 +30,12 @@ pub enum Event {
     Analytics(Period, Reply<Analytics>),
     Insights(Reply<Insights>),
     Pro(Reply<Pro>),
+    Riot(Reply<RiotLink>),
+    Fetched(Reply<Fetched>),
+    Teammates(Reply<Teammates>),
+    Invited(Reply<Invite>),
+    /// Someone was added or removed.
+    TeammatesChanged(Reply<()>),
     Search(String, Reply<PlayerSearch>),
     Player(String, Reply<Box<PublicPlayer>>),
     Visibility(Reply<bool>),

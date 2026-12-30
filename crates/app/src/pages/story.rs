@@ -323,8 +323,8 @@ fn climb(s: &Screen, story: &Story, climb: &Climb) -> String {
     let high = rank::label(&climb.high);
     let name = s.poster(pos2(left, top + 30.0 * unit), Align2::LEFT_TOP, &high, 112.0, TEXT, 0.1);
     let line = format!(
-        "{} RR. You started at {} and you're {} now.",
-        climb.high.rr,
+        "{}You started at {} and you're {} now.",
+        climb.high.rr.map_or(String::new(), |rr| format!("{rr} RR. ")),
         rank::label(&climb.from),
         rank::label(&climb.to)
     );
@@ -372,8 +372,8 @@ fn climb(s: &Screen, story: &Story, climb: &Climb) -> String {
         ink.circle(*spot, 7.0 * unit, TEXT, Stroke::new(3.0 * unit, BG));
     }
     format!(
-        "Your highest point was {high}, {} RR. You started at {} and are {} now.",
-        climb.high.rr,
+        "Your highest point was {}. You started at {} and are {} now.",
+        rank::standing(&climb.high),
         rank::label(&climb.from),
         rank::label(&climb.to)
     )

@@ -1276,3 +1276,145 @@ fn a_video_says_how_it_went() {
     window.get_by_label_contains("video encoder");
     window.get_by_label("Try again");
 }
+
+#[test]
+fn teammates_show_what_the_pair_is_worth() {
+    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1500.0]);
+    go(&mut window, Page::Players);
+    window.get_by_label("Teammates").click();
+    window.run_steps(4);
+    assert_eq!(app(&mut window).page(), &Page::Teammates);
+    window.get_by_label_contains("Your win rate: ");
+    shoot(&mut window, "teammates");
+    window.get_by_label_contains("Teammate Juno").click();
+    window.run_steps(4);
+    let _ = window.get_all_by_label_contains("Juno as ").next().unwrap();
+    shoot(&mut window, "teammates-second");
+    window.get_all_by_label_contains("Juno as ").next().unwrap().click();
+    window.run_steps(4);
+    assert!(matches!(app(&mut window).page(), Page::Match(_)));
+    let mut window = open(Demo::default(), Mode::Sample, [960.0, 640.0]);
+    go(&mut window, Page::Teammates);
+    shoot(&mut window, "teammates-small");
+}
+
+/// A member of a website where VALORANT can be connected.
+struct Riot {
+    linked: bool,
+    asked: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
+}
+impl Transport for Riot {
+    fn send(&self, path: &str, body: Option<&serde_json::Value>) -> Result<Reply, ApiError> {
+        let ok = |body: String| Ok(Reply { status: 200, body });
+        let mut asked = self.asked.lock().expect("one thread");
+        asked.push(path.into());
+        let fetches = asked.iter().filter(|p| p.ends_with("riot/sync")).count();
+        match path {
+            "/api/companion/riot" => {
+                ok(format!(r#"{{"available":true,"linked":{},"riotId":"Nova","tagline":"AVNT"}}"#, self.linked))
+            }
+            "/api/companion/riot/sync" if fetches < 3 => ok(r#"{"added":3,"more":true}"#.into()),
+            "/api/companion/riot/sync" => ok(r#"{"added":0,"more":false}"#.into()),
+            "/api/companion/teammates" => ok(r#"{"teammates":[],"inviteExpiresAt":null}"#.into()),
+            "/api/companion/teammates/invite" => ok(r#"{"code":"ABCDEFGHJK","expiresAt":1999999999999}"#.into()),
+            "/api/companion/teammates/join" => {
+                assert_eq!(body.expect("a code")["code"], "KJHGF EDCBA");
+                Ok(Reply { status: 400, body: r#"{"error":"That code doesn't work."}"#.into() })
+            }
+            _ => EmptyMember.send(path, body),
+        }
+    }
+}
+
+#[test]
+fn a_member_can_connect_valorant() {
+    let mut window = open(Riot { linked: false, asked: Default::default() }, Mode::Member, [1240.0, 800.0]);
+    window.get_by_label("Connect VALORANT");
+    shoot(&mut window, "connect-overview");
+    go(&mut window, Page::Settings);
+    window.get_by_label("Connect VALORANT").click();
+    window.run_steps(2);
+    shoot(&mut window, "connect-settings");
+    go(&mut window, Page::Teammates);
+    window.get_by_label("Connect VALORANT");
+    shoot(&mut window, "connect-teammates");
+}
+
+#[test]
+fn new_matches_are_fetched_until_there_are_no_more() {
+    let asked = std::sync::Arc::<std::sync::Mutex<Vec<String>>>::default();
+    let mut window = open(Riot { linked: true, asked: asked.clone() }, Mode::Member, [1240.0, 800.0]);
+    let count = |what: &str| asked.lock().unwrap().iter().filter(|p| p.ends_with(what)).count();
+    window.run_steps(8);
+    assert_eq!(count("riot/sync"), 3);
+    // Once to open the page, once more with the new matches.
+    assert_eq!(count("/dashboard"), 2);
+    go(&mut window, Page::Settings);
+    window.get_by_label("Connected as Nova#AVNT");
+    shoot(&mut window, "connected-settings");
+}
+
+#[test]
+fn teammates_pair_up_with_a_code() {
+    let mut window = open(Riot { linked: true, asked: Default::default() }, Mode::Member, [1240.0, 800.0]);
+    go(&mut window, Page::Teammates);
+    window.get_by_label("Make an invite code").click();
+    window.run_steps(4);
+    window.get_by_label("ABCDE FGHJK");
+    window.get_by_role(eframe::egui::accesskit::Role::TextInput).focus();
+    window.run_steps(2);
+    window.get_by_role(eframe::egui::accesskit::Role::TextInput).type_text("KJHGF EDCBA");
+    window.run_steps(2);
+    window.get_by_label("Add teammate").click();
+    window.run_steps(4);
+    window.get_by_label("That code doesn't work.");
+    shoot(&mut window, "teammates-invite");
+}
+
+/// The sample player as Riot tells it: ranks without RR.
+struct NoRr;
+impl Transport for NoRr {
+    fn send(&self, path: &str, body: Option<&serde_json::Value>) -> Result<Reply, ApiError> {
+        fn strip(value: &mut serde_json::Value) {
+            match value {
+                serde_json::Value::Array(items) => items.iter_mut().for_each(strip),
+                serde_json::Value::Object(map) => {
+                    map.remove("rrChange");
+                    if let Some(rr) = map.get_mut("rr") {
+                        *rr = serde_json::Value::Null;
+                    }
+                    map.values_mut().for_each(strip);
+                }
+                _ => {}
+            }
+        }
+        let mut reply = Demo::default().send(path, body)?;
+        let mut value = serde_json::from_str(&reply.body).expect("sample data is JSON");
+        strip(&mut value);
+        reply.body = value.to_string();
+        Ok(reply)
+    }
+}
+
+#[test]
+fn rr_is_left_out_where_riot_does_not_tell_it() {
+    let mut window = open(NoRr, Mode::Sample, [1240.0, 2400.0]);
+    for (page, name) in [
+        (Page::Overview, "overview"),
+        (Page::Progress, "progress"),
+        (Page::Matches, "matches"),
+        (latest_match(), "match"),
+        (Page::Live, "live"),
+        (Page::Players, "players"),
+    ] {
+        go(&mut window, page);
+        let said: Vec<_> = window
+            .query_all_by_label_contains(" RR")
+            .filter_map(|n| n.accesskit_node().label().or(n.accesskit_node().value()))
+            // Written by the website, which leaves these out itself.
+            .filter(|label| !label.starts_with("Largest RR") && !label.starts_with("Your recorded RR"))
+            .collect();
+        assert!(said.is_empty(), "{name}: {said:?}");
+        shoot(&mut window, &format!("no-rr-{name}"));
+    }
+}

@@ -215,7 +215,7 @@ fn front(ui: &mut Ui, logo: &TextureHandle, card: &Card, face: &Face) {
     let at = |y: f32| pos2(left, all.top() + y);
     let standing = match rank::label(&face.rank) {
         label if label == "Unranked" => label,
-        label => format!("{label}, {} RR", face.rank.rr),
+        _ => rank::standing(&face.rank),
     };
     let line = ui.painter().text(at(558.0), Align2::LEFT_BOTTOM, standing, theme::semibold(21.0), finish.color);
     if let Some(title) = &card.title {
