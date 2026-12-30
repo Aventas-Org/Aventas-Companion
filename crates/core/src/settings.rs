@@ -5,7 +5,7 @@ use std::{fs, io};
 
 use serde::{Deserialize, Serialize};
 
-use crate::goals::Goal;
+use crate::goals::{Goal, Sync};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -21,6 +21,7 @@ pub struct Settings {
     /// Show on Discord that VALORANT is being played.
     pub discord: bool,
     pub goals: Vec<Goal>,
+    pub goals_sync: Sync,
     /// The member has been through the first-run welcome.
     pub welcomed: bool,
     /// The week, by its first moment, in which the last weekly recap was due.
@@ -38,6 +39,7 @@ impl Default for Settings {
             check_updates: true,
             discord: true,
             goals: Vec::new(),
+            goals_sync: Sync::New,
             welcomed: false,
             week: None,
         }

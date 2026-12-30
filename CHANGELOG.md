@@ -2,6 +2,10 @@
 
 Players see the list for a new version before they update, so write it for them.
 
+## 0.5.0
+
+- Your goals are kept on your Aventas account, so the app and the website show the same ones.
+
 ## 0.4.0
 
 - Weapons is a new page: kills, opening kills, deaths and usual distance for every gun you use.

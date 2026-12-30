@@ -601,6 +601,47 @@ fn shared_pictures_are_full_size() {
     }
 }
 
+/// The sample player's figures, with goals kept as the website keeps them.
+struct Account(Demo, std::sync::Arc<std::sync::Mutex<serde_json::Value>>);
+impl Transport for Account {
+    fn send(&self, path: &str, body: Option<&serde_json::Value>) -> Result<Reply, ApiError> {
+        if path != "/api/companion/goals" {
+            return self.0.send(path, body);
+        }
+        let mut goals = self.1.lock().expect("one thread at a time");
+        if let Some(body) = body {
+            *goals = body.clone();
+        }
+        Ok(Reply { status: 200, body: goals.to_string() })
+    }
+}
+
+#[test]
+fn goals_are_the_same_on_the_website() {
+    let on_website = |goals: serde_json::Value| std::sync::Arc::new(std::sync::Mutex::new(goals));
+    let goal = |kind: &str| serde_json::json!({ "kind": kind, "target": 90.0, "start": 1.0, "set_at": 1 });
+    let account = on_website(serde_json::json!({ "goals": [goal("win_rate")] }));
+    let mut window = open(Account(Demo::default(), account.clone()), Mode::Member, [1240.0, 800.0]);
+    let kinds = || {
+        let goals = account.lock().unwrap()["goals"].clone();
+        goals.as_array().unwrap().iter().map(|g| g["kind"].as_str().unwrap().to_owned()).collect::<Vec<_>>()
+    };
+    // One set on the website shows here, and one set here goes there.
+    go(&mut window, Page::Goals);
+    assert_eq!(window.query_all_by_label("Remove").count(), 1);
+    window.get_by_label("Set goal").click();
+    window.run_steps(4);
+    assert_eq!(kinds(), ["win_rate", "rank"]);
+    // Removed on the website, it goes here as well.
+    *account.lock().unwrap() = serde_json::json!({ "goals": [goal("headshots")] });
+    window.key_press(eframe::egui::Key::F5);
+    window.run_steps(4);
+    assert_eq!(window.query_all_by_label("Remove").count(), 1);
+    window.get_by_label("Remove").click();
+    window.run_steps(4);
+    assert!(kinds().is_empty());
+}
+
 #[test]
 fn a_first_sign_in_leads_to_settings_and_a_goal() {
     let mut window = open(Demo::default(), Mode::Member, [1000.0, 640.0]);

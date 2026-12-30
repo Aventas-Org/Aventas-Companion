@@ -2,11 +2,13 @@
 
 use std::sync::Arc;
 
+use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use thiserror::Error;
 
 use crate::combat::Combat;
+use crate::goals::Goal;
 use crate::http::{MAX_JSON_BYTES, api_agent};
 use crate::model::{
     Agents, Analytics, Dashboard, Fetched, Insights, Invite, Maps, MatchDetail, MatchPage, Period, PlayerSearch, Pro,
@@ -80,6 +82,11 @@ impl Transport for Site {
             response.body_mut().with_config().limit(MAX_JSON_BYTES).read_to_string().map_err(|_| ApiError::Offline)?;
         Ok(Reply { status, body })
     }
+}
+
+#[derive(Deserialize)]
+struct Goals {
+    goals: Vec<Goal>,
 }
 
 #[derive(Clone)]
@@ -211,6 +218,16 @@ impl Api {
 
     pub fn teammates(&self) -> Result<Teammates, ApiError> {
         self.get_core("teammates")
+    }
+
+    /// The goals on the account.
+    pub fn goals(&self) -> Result<Vec<Goal>, ApiError> {
+        self.get::<Goals>("goals").map(|reply| reply.goals)
+    }
+
+    /// Replaces the goals on the account.
+    pub fn save_goals(&self, goals: &[Goal]) -> Result<(), ApiError> {
+        self.post::<Goals>("goals", &json!({ "goals": goals })).map(drop)
     }
 
     /// Makes a new invite code; any earlier one stops working.

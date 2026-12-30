@@ -6,6 +6,7 @@ use std::thread;
 use aventas_core::api::ApiError;
 use aventas_core::combat::Combat;
 use aventas_core::game::GameEvent;
+use aventas_core::goals::Goal;
 use aventas_core::model::{
     Agents, Analytics, Dashboard, Fetched, Insights, Invite, Maps, MatchDetail, MatchPage, Period, PlayerSearch, Pro,
     Profile, Progress, PublicPlayer, RiotLink, Teammates,
@@ -34,6 +35,10 @@ pub enum Event {
     Fetched(Reply<Fetched>),
     Teammates(Reply<Teammates>),
     Invited(Reply<Invite>),
+    /// The goals on the account.
+    Goals(Reply<Vec<Goal>>),
+    /// These goals were sent to the account.
+    GoalsSaved(Vec<Goal>, Reply<()>),
     /// Someone was added or removed.
     TeammatesChanged(Reply<()>),
     Search(String, Reply<PlayerSearch>),
