@@ -246,6 +246,7 @@ fn player_search_opens_a_public_profile() {
     window.run_steps(2);
     window.get_by_label("Search").click();
     window.run_steps(4);
+    shoot(&mut window, "player-found");
     window.get_by_label_contains("Player Nova#AVNT").click();
     window.run_steps(4);
     window.get_by_label("Top maps");

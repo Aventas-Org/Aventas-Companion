@@ -70,7 +70,7 @@ pub fn compare(ui: &mut Ui, data: &Data, actions: &mut Vec<Action>) {
     });
     // Last, so it lies on top of the scene.
     let ui = &mut ui.new_child(UiBuilder::new().max_rect(corner));
-    ui.painter().rect_filled(corner.with_max_x(corner.left() + 122.0), theme::PILL, BG.gamma_multiply(0.8));
+    ui.painter().rect_filled(corner.with_max_x(corner.left() + 127.0), theme::PILL, BG.gamma_multiply(0.8));
     if let Page::Player(handle) = back_to(data)
         && secondary(ui, "Back to profile").clicked()
     {
