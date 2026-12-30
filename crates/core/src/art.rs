@@ -58,6 +58,15 @@ pub struct MapArt {
     pub plan: Option<MapPlan>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WeaponArt {
+    /// How the kill feed draws it.
+    pub icon: String,
+    pub picture: String,
+    /// "Rifles" and so on; empty for the knife.
+    pub class: String,
+}
+
 /// Where each picture lives, by name. Lookups ignore case and punctuation, so
 /// "KAY/O" and "KAYO" are the same agent.
 #[derive(Debug, Default, PartialEq)]
@@ -65,7 +74,7 @@ pub struct Index {
     agents: BTreeMap<String, AgentArt>,
     maps: BTreeMap<String, MapArt>,
     ranks: BTreeMap<String, String>,
-    weapons: BTreeMap<String, String>,
+    weapons: BTreeMap<String, WeaponArt>,
 }
 
 fn key(name: &str) -> String {
@@ -103,6 +112,14 @@ struct RawAbility {
 struct RawWeapon {
     display_name: String,
     kill_stream_icon: Option<String>,
+    display_icon: Option<String>,
+    shop_data: Option<RawShop>,
+}
+
+#[derive(Deserialize)]
+struct RawShop {
+    #[serde(default)]
+    category: String,
 }
 
 #[derive(Deserialize)]
@@ -198,9 +215,8 @@ impl Index {
         self.ranks.get(&key(label)).map(String::as_str)
     }
 
-    /// How the kill feed draws a weapon.
-    pub fn weapon(&self, name: &str) -> Option<&str> {
-        self.weapons.get(&key(name)).map(String::as_str)
+    pub fn weapon(&self, name: &str) -> Option<&WeaponArt> {
+        self.weapons.get(&key(name))
     }
 
     pub fn parse(agents: &[u8], maps: &[u8], ranks: &[u8], weapons: &[u8]) -> serde_json::Result<Self> {
@@ -221,7 +237,11 @@ impl Index {
             Some((key(&m.display_name), MapArt { strip: m.list_view_icon?, splash: m.splash?, plan }))
         });
         let weapons = rows::<RawWeapon>(weapons)?.into_iter();
-        let weapons = weapons.filter_map(|w| Some((key(&w.display_name), w.kill_stream_icon?))).collect();
+        let weapons = weapons.filter_map(|w| {
+            let class = w.shop_data.map(|s| s.category).unwrap_or_default();
+            Some((key(&w.display_name), WeaponArt { icon: w.kill_stream_icon?, picture: w.display_icon?, class }))
+        });
+        let weapons = weapons.collect();
         // Seasons are oldest first; only the current emblems are wanted.
         let ranks = rows::<RawSeason>(ranks)?.pop().map(|s| s.tiers).unwrap_or_default();
         let ranks = ranks.into_iter().filter_map(|t| Some((key(&t.tier_name), t.large_icon?)));
@@ -339,7 +359,7 @@ mod tests {
         {"displayName":"Bind","listViewIcon":"s","splash":"w","displayIcon":"d","xMultiplier":0.5,"yMultiplier":-0.5,"xScalarToAdd":0,"yScalarToAdd":1,
          "callouts":[{"superRegionName":"Attacker Side","regionName":"Spawn","location":{"x":1,"y":0.5}}]},
         {"displayName":"Glitch","listViewIcon":"s","splash":"w","displayIcon":"d","xMultiplier":0,"yMultiplier":0,"callouts":null}]}"#;
-    const WEAPONS: &[u8] = br#"{"data":[{"displayName":"Vandal","killStreamIcon":"v"}]}"#;
+    const WEAPONS: &[u8] = br#"{"data":[{"displayName":"Vandal","killStreamIcon":"v","displayIcon":"d","shopData":{"category":"Rifles"}}]}"#;
     const RANKS: &[u8] = br#"{"data":[
         {"tiers":[{"tierName":"DIAMOND 2","largeIcon":"old"}]},
         {"tiers":[{"tierName":"Unused1","largeIcon":null},{"tierName":"DIAMOND 2","largeIcon":"new"},{"tierName":"RADIANT","largeIcon":"r"}]}]}"#;
@@ -353,7 +373,8 @@ mod tests {
         assert_eq!(index.map("bind").unwrap().splash, "w");
         assert_eq!(index.map("Bind").unwrap().plan.as_ref().unwrap().place(ATTACKER_SPAWN), Some([0.25, 0.5]));
         assert!(index.map("Glitch").unwrap().plan.is_none(), "no rounds are played there");
-        assert_eq!(index.weapon("vandal"), Some("v"));
+        let vandal = index.weapon("vandal").unwrap();
+        assert_eq!((vandal.icon.as_str(), vandal.class.as_str()), ("v", "Rifles"));
         assert_eq!((index.rank("Diamond 2"), index.rank("Radiant")), (Some("new"), Some("r")));
         assert!(index.agent("Unfinished").is_none() && index.rank("Unused 1").is_none());
         assert!(Index::parse(b"{}", MAPS, RANKS, WEAPONS).is_err());

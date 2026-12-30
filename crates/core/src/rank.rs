@@ -22,10 +22,11 @@ fn parts(rank: &RankRef) -> (&str, u32) {
 }
 
 /// Position on the ladder, or `None` for a tier this client does not know.
+/// Without RR it is where the division begins.
 ///
 /// ```
 /// use aventas_core::{model::RankRef, rank::ladder};
-/// let d2 = RankRef { tier: "Diamond".into(), division: 2, rr: 74 };
+/// let d2 = RankRef { tier: "Diamond".into(), division: 2, rr: Some(74) };
 /// assert_eq!(ladder(&d2), Some(1674.0));
 /// ```
 pub fn ladder(rank: &RankRef) -> Option<f64> {
@@ -33,14 +34,14 @@ pub fn ladder(rank: &RankRef) -> Option<f64> {
     let tier = TIERS.iter().position(|t| t.eq_ignore_ascii_case(name))?;
     let division = if name.eq_ignore_ascii_case("Radiant") { 0 } else { division.clamp(1, 3) - 1 };
     // Immortal and Radiant RR runs past 100; clamp so tiers never overlap.
-    Some(tier as f64 * TIER_POINTS + f64::from(division) * 100.0 + f64::from(rank.rr.clamp(0, 100)))
+    Some(tier as f64 * TIER_POINTS + f64::from(division) * 100.0 + f64::from(rank.rr.unwrap_or(0).clamp(0, 100)))
 }
 
 /// The division that starts at `points`, the reverse of [`ladder`].
 pub fn at(points: f64) -> RankRef {
     let step = (points.max(0.0) / 100.0) as usize;
     let tier = (step / 3).min(TIERS.len() - 1);
-    RankRef { tier: TIERS[tier].into(), division: (step % 3) as u32 + 1, rr: 0 }
+    RankRef { tier: TIERS[tier].into(), division: (step % 3) as u32 + 1, rr: None }
 }
 
 /// The rank as players write it. Radiant and Unranked have no division.
@@ -55,17 +56,26 @@ pub fn label(rank: &RankRef) -> String {
     }
 }
 
+/// The rank with its RR, where that is known: "Diamond 2, 74 RR".
+pub fn standing(rank: &RankRef) -> String {
+    match rank.rr {
+        Some(rr) => format!("{}, {rr} RR", label(rank)),
+        None => label(rank),
+    }
+}
+
 /// The next division and the RR still needed for it. From Immortal up,
 /// promotion depends on the leaderboard, so there is no fixed distance.
 pub fn next(rank: &RankRef) -> Option<(String, i32)> {
+    let rr = rank.rr?;
     let (name, division) = parts(rank);
     let tier = TIERS.iter().position(|t| t.eq_ignore_ascii_case(name))?;
     if tier >= 7 {
         return None;
     }
     let (tier, division) = if division < 3 { (tier, division + 1) } else { (tier + 1, 1) };
-    let next = RankRef { tier: TIERS[tier].into(), division, rr: 0 };
-    Some((label(&next), (100 - rank.rr).clamp(0, 100)))
+    let next = RankRef { tier: TIERS[tier].into(), division, rr: None };
+    Some((label(&next), (100 - rr).clamp(0, 100)))
 }
 
 #[cfg(test)]
@@ -73,7 +83,7 @@ mod tests {
     use super::*;
 
     fn rank(tier: &str, division: u32, rr: i32) -> RankRef {
-        RankRef { tier: tier.into(), division, rr }
+        RankRef { tier: tier.into(), division, rr: Some(rr) }
     }
 
     #[test]

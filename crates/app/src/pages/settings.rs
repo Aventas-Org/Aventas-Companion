@@ -3,7 +3,7 @@ use aventas_core::{SITE, VERSION, update};
 use eframe::egui::{Rect, Ui, pos2, vec2};
 
 use super::card::resting;
-use super::last_played;
+use super::{last_played, riot};
 use crate::app::Update;
 use crate::foil::{self, Finish};
 use crate::state::{Action, Data, Page};
@@ -91,6 +91,11 @@ fn page(
                 ui.ctx().open_url(eframe::egui::OpenUrl::new_tab(format!("{SITE}/dashboard")));
             }
         });
+    }
+
+    if data.profile.data.as_ref().is_some_and(|p| !p.meta.is_demo) {
+        section(ui, "VALORANT account");
+        riot::settings(ui, data, actions);
     }
 
     pro(ui, data);

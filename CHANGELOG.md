@@ -2,6 +2,14 @@
 
 Players see the list for a new version before they update, so write it for them.
 
+## 0.4.0
+
+- Weapons is a new page: kills, opening kills, deaths and usual distance for every gun you use.
+- Maps shows where you get your kills and where you die. Pick a mark to replay that round.
+- Save a replayed round as a video, ready to send to friends.
+- Teammates, under Players: see how you do with a friend, and without them. You both have to agree, with a code that works once.
+- Settings has a place to connect your VALORANT account. It opens once Riot approves Companion; until then you can look around with a sample player.
+
 ## 0.3.0
 
 - Play your story: your matches as a short film, with your go-to agent, your best map, your highest rank, your best match and your longest run of wins.

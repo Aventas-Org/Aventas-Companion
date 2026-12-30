@@ -135,7 +135,7 @@ fn face_off(ui: &mut Ui, sides: &[Side; 2], mine: &Statistics, theirs: &Statisti
         } else {
             -58.0
         };
-        let label = format!("{}, {} RR", rank::label(side.rank), side.rank.rr);
+        let label = rank::standing(side.rank);
         ui.painter().text(pos2(x + shift, y), align(false), &label, theme::semibold(16.0), TEXT);
         let base = pos2(x, y - 28.0);
         let name = paint_fitted(ui, base, align(true), &side.name, 76.0, page.width() * 0.34, TEXT);

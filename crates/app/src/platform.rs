@@ -135,7 +135,7 @@ mod imp {
     use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
     use windows_sys::Win32::Foundation::RECT;
     use windows_sys::Win32::System::Com::CoTaskMemFree;
-    use windows_sys::Win32::UI::Shell::{FOLDERID_Pictures, SHGetKnownFolderPath};
+    use windows_sys::Win32::UI::Shell::{FOLDERID_Pictures, FOLDERID_Videos, SHGetKnownFolderPath};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         ASFW_ANY, AllowSetForegroundWindow, SPI_GETCLIENTAREAANIMATION, SPI_GETWORKAREA, SystemParametersInfoW,
     };
@@ -166,11 +166,19 @@ mod imp {
 
     /// The user's Pictures folder, wherever they or OneDrive moved it.
     pub fn pictures() -> Option<PathBuf> {
+        folder(&FOLDERID_Pictures)
+    }
+
+    pub fn videos() -> Option<PathBuf> {
+        folder(&FOLDERID_Videos)
+    }
+
+    fn folder(id: &windows_sys::core::GUID) -> Option<PathBuf> {
         let mut path = std::ptr::null_mut();
         // SAFETY: Windows stores a pointer to a new string through the last
         // argument, which is valid for the whole call. A null token means the
         // current user.
-        let found = unsafe { SHGetKnownFolderPath(&FOLDERID_Pictures, 0, std::ptr::null_mut(), &mut path) };
+        let found = unsafe { SHGetKnownFolderPath(id, 0, std::ptr::null_mut(), &mut path) };
         let folder = (found == 0 && !path.is_null()).then(|| {
             // SAFETY: on success the string is null-terminated, so every read
             // up to the terminator, and the slice before it, is inside it.
@@ -290,6 +298,9 @@ mod imp {
     pub fn pictures() -> Option<PathBuf> {
         Some(PathBuf::from(std::env::var_os("HOME")?).join("Pictures"))
     }
+    pub fn videos() -> Option<PathBuf> {
+        Some(PathBuf::from(std::env::var_os("HOME")?).join("Videos"))
+    }
     pub fn show_file(_: &Path) {}
     pub fn register_link_handler() {}
     pub fn set_start_with_windows(_: bool) -> bool {
@@ -309,7 +320,8 @@ mod imp {
 
 use imp::allow_foreground;
 pub use imp::{
-    Tray, animations_enabled, corner, pictures, register_link_handler, run_installer, set_start_with_windows, show_file,
+    Tray, animations_enabled, corner, pictures, register_link_handler, run_installer, set_start_with_windows,
+    show_file, videos,
 };
 
 #[cfg(test)]

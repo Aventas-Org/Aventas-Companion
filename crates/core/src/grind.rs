@@ -266,8 +266,12 @@ pub fn grind(matches: &[Match], now: i64, week: i64, day: impl Fn(i64) -> i64) -
     let lately: Vec<_> = games.iter().copied().filter(|m| m.played_at >= week).collect();
     let mut missions = MISSIONS;
     missions.sort_by_key(|mission| shuffle(mission.0, week.div_euclid(WEEK)));
-    let missions: Vec<_> = missions[..4]
+    // Riot's match data has no RR, so nobody is asked for what can't be counted.
+    let uncounted = !games.is_empty() && games.iter().all(|m| m.rr_change.is_none());
+    let missions: Vec<_> = missions
         .iter()
+        .filter(|mission| !(uncounted && mission.0 == "rr"))
+        .take(4)
         .map(|&(id, title, target, xp, measure)| Mission { id, title, target, xp, value: measure(&lately).min(target) })
         .collect();
     total_xp += missions.iter().filter(|m| m.done()).map(|m| m.xp).sum::<u32>();

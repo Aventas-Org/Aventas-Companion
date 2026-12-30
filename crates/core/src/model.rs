@@ -12,7 +12,8 @@ fn nullable<'de, D: Deserializer<'de>, T: Default + Deserialize<'de>>(d: D) -> R
 pub struct RankRef {
     pub tier: String,
     pub division: u32,
-    pub rr: i32,
+    /// Riot's match data has ranks without it.
+    pub rr: Option<i32>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -359,4 +360,90 @@ impl Period {
             Self::All => "All matches",
         }
     }
+}
+
+/// Whether the member's Riot account is connected, and whether it can be yet.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct RiotLink {
+    pub available: bool,
+    pub linked: bool,
+    pub riot_id: Option<String>,
+    pub tagline: Option<String>,
+}
+
+/// One helping of new matches from Riot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub struct Fetched {
+    pub added: u32,
+    pub more: bool,
+}
+
+/// Averages over some ranked matches.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Averages {
+    pub games: u32,
+    pub wins: u32,
+    pub losses: u32,
+    #[serde(deserialize_with = "nullable")]
+    pub kd: f64,
+    #[serde(deserialize_with = "nullable")]
+    pub acs: f64,
+    #[serde(deserialize_with = "nullable")]
+    pub adr: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ScoreLine {
+    pub agent: String,
+    pub kills: u32,
+    pub deaths: u32,
+    pub assists: u32,
+    pub acs: f64,
+}
+
+/// A match two teammates won or lost together.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SharedMatch {
+    /// The member's own match.
+    pub id: String,
+    pub map: String,
+    pub result: MatchResult,
+    pub rounds_won: u32,
+    pub rounds_lost: u32,
+    pub played_at: i64,
+    pub you: ScoreLine,
+    pub them: ScoreLine,
+}
+
+/// A friend who agreed to share, with how the member does beside them.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Teammate {
+    pub id: String,
+    pub name: String,
+    pub tagline: Option<String>,
+    pub since: i64,
+    pub you: Averages,
+    pub them: Averages,
+    /// The member's other ranked matches.
+    pub without: Averages,
+    /// The latest matches together, newest first.
+    pub matches: Vec<SharedMatch>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Teammates {
+    pub teammates: Vec<Teammate>,
+    /// Until when the last code still works, if nobody has used it.
+    pub invite_expires_at: Option<i64>,
+}
+
+/// A code that makes whoever enters it a teammate, once.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Invite {
+    pub code: String,
+    pub expires_at: i64,
 }

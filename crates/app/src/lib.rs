@@ -17,4 +17,5 @@ pub mod table;
 pub mod tasks;
 pub mod theme;
 pub mod update_window;
+pub mod video;
 pub mod widgets;

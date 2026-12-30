@@ -5,6 +5,7 @@ use eframe::egui::{Align, Layout, Rect, Ui, UiBuilder, pos2, vec2};
 use super::breakdown::{Kind, posters};
 use super::card::resting;
 use super::progress::climb;
+use super::riot;
 use crate::format;
 use crate::share::Subject;
 use crate::state::{Action, Data, Page, View};
@@ -39,16 +40,12 @@ pub fn overview(ui: &mut Ui, data: &Data, view: &View, now: i64, actions: &mut V
             set(ui, Scene::default());
             title(ui, &player.riot_id);
             ui.horizontal(refresh);
-            message(
-                ui,
-                "No matches yet",
-                "Your account is ready. Matches will appear here once VALORANT account linking opens on Aventas.",
-                |ui| {
-                    if quiet(ui, "View sample data").clicked() {
-                        actions.push(Action::ViewSample);
-                    }
-                },
-            );
+            message(ui, "No matches yet", riot::first_step(data), |ui| {
+                riot::connect(ui, data, actions);
+                if quiet(ui, "View sample data").clicked() {
+                    actions.push(Action::ViewSample);
+                }
+            });
             return;
         }
         let ranked: Vec<_> = dashboard.recent_matches.iter().filter(|m| m.competitive()).take(10).collect();

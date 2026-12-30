@@ -90,7 +90,7 @@ pub fn match_detail(ui: &mut Ui, data: &Data, view: &View, now: i64, actions: &m
                 let round = view.round.min(lobby.rounds.len() - 1);
                 lobby::timeline(ui, lobby, Some(round), actions);
                 if mapped(&lobby.rounds[round]) {
-                    replay::replay(ui, lobby, &game, round, view.replay, actions);
+                    replay::replay(ui, lobby, &game, round, (view.replay, &view.filming), actions);
                 } else {
                     lobby::round(ui, lobby, round);
                 }
@@ -278,7 +278,7 @@ fn rank_change(ui: &mut Ui, game: &Match, detail: &MatchDetail) {
             ui.spacing_mut().item_spacing.y = 2.0;
             ui.add_space(4.0);
             ui.label(display(change, 24.0).color(color));
-            muted(ui, format!("at {}, {} RR", rank::label(at), at.rr));
+            muted(ui, format!("at {}", rank::standing(at)));
         });
     });
 }

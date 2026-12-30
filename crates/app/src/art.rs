@@ -443,7 +443,7 @@ pub fn kill_icon(ui: &Ui, rect: Rect, agent: &str, name: &str) -> bool {
     let found = find(ui, Fit::Whole, rect.height(), |i| {
         let ability =
             || Some(i.agent(agent)?.abilities.iter().find(|a| a.name.eq_ignore_ascii_case(name))?.icon.as_str());
-        i.weapon(name).or_else(ability).map(str::to_owned)
+        i.weapon(name).map(|w| w.icon.as_str()).or_else(ability).map(str::to_owned)
     });
     if let Some(picture) = &found {
         let size = vec2(rect.width().min(rect.height() * picture.aspect()), rect.height());
@@ -451,6 +451,23 @@ pub fn kill_icon(ui: &Ui, rect: Rect, agent: &str, name: &str) -> bool {
         picture.cover(ui, Rect::from_center_size(rect.center(), size), 0.5, CornerRadius::ZERO, 1.0);
     }
     found.is_some()
+}
+
+/// A weapon from the side, as wide as `rect` or as high. Says whether it could
+/// be drawn yet.
+pub fn weapon(ui: &Ui, rect: Rect, name: &str, opacity: f32) -> bool {
+    // One stored size serves the stage and the line-up.
+    let Some(picture) = find(ui, Fit::Trimmed, 200.0, |i| Some(i.weapon(name)?.picture.clone())) else { return false };
+    let width = rect.width().min(rect.height() * picture.aspect());
+    let shown = Rect::from_center_size(rect.center(), vec2(width, width / picture.aspect()));
+    picture.cover(ui, shown, 0.5, CornerRadius::ZERO, opacity);
+    true
+}
+
+/// "Rifles" and so on. Abilities have none.
+pub fn weapon_class(ui: &Ui, name: &str) -> Option<String> {
+    let art = ui.ctx().data(|data| data.get_temp::<Art>(Id::NULL))?;
+    art.index()?.weapon(name).map(|w| w.class.clone()).filter(|c| !c.is_empty())
 }
 
 /// The names of an agent's abilities, in the order Riot counts their use.

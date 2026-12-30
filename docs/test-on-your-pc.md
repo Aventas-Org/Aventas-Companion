@@ -54,6 +54,14 @@ You don't need a tester account for parts 1 to 5: they use sample data.
 - [ ] Press **Play**, then drag along the round. Portraits move and kills show an arrow.
 - [ ] Try **Zoom in**, **Show place names**, and picking a portrait to follow that player.
 
+- [ ] Choose **Save as video**, wait, then **Show it**. The video plays in Windows and in a Discord chat.
+
+### Weapons, fights and teammates
+
+- [ ] Open **Weapons** and pick another gun from the line-up.
+- [ ] On **Maps**, pick a mark on the map. That round opens.
+- [ ] On **Players**, choose **Teammates**. Pick the second friend, then a match you played together.
+
 ## 6. With VALORANT
 
 - [ ] 6.1 Start VALORANT with the app running. Within about 10 seconds, a green dot appears on **Live**.

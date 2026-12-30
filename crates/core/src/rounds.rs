@@ -422,4 +422,26 @@ mod tests {
         assert!(lobby(&[(1, 0, 2)], true).sound());
         assert!(!lobby(&[(1, 0, 9)], true).sound());
     }
+
+    /// What the website makes of a match in Riot's own format.
+    #[test]
+    fn reads_what_the_website_makes_of_a_riot_match() {
+        #[derive(Deserialize)]
+        struct Captured {
+            lobby: Lobby,
+            duels: Vec<crate::combat::Duel>,
+            teammates: crate::model::Teammates,
+        }
+        let captured: Captured = serde_json::from_str(include_str!("../fixtures/riot.json")).unwrap();
+        let lobby = &captured.lobby;
+        assert_eq!((lobby.players.len(), lobby.rounds.len()), (4, 3));
+        assert!(lobby.players[0].you && lobby.players[0].casts.is_some());
+        assert_eq!(lobby.rounds[0].outcome, Outcome::SpikeDetonated);
+        assert_eq!(lobby.rounds[0].kills[1].weapon, "Vandal");
+        assert!(!lobby.rounds[0].kills[1].stands.is_empty() && lobby.hits.is_some());
+        assert_eq!(captured.duels.iter().map(|d| d.won).collect::<Vec<_>>(), [true, true, false]);
+        let mate = &captured.teammates.teammates[0];
+        assert_eq!((mate.name.as_str(), mate.you.games, mate.without.games), ("Nova1", 1, 1));
+        assert_eq!(mate.matches[0].them.agent, "Sova");
+    }
 }

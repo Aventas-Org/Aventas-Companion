@@ -1,16 +1,20 @@
 //! What the window knows and what the user can ask of it.
 
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use aventas_core::api::ApiError;
+use aventas_core::combat::Combat;
 use aventas_core::goals::{Goal, Kind};
 use aventas_core::model::{
-    Agents, Analytics, Dashboard, Insights, Maps, Match, MatchDetail, MatchResult, Period, PlayerSearch, Pro, ProPrefs,
-    Profile, Progress, PublicPlayer,
+    Agents, Analytics, Dashboard, Insights, Invite, Maps, Match, MatchDetail, MatchResult, Period, PlayerSearch, Pro,
+    ProPrefs, Profile, Progress, PublicPlayer, RiotLink, Teammates,
 };
 
 use crate::foil::Faces;
 use crate::share::Subject;
+use crate::video::VideoError;
 
 /// A value fetched in the background. Old data stays visible during a refresh.
 pub struct Remote<T> {
@@ -62,14 +66,28 @@ pub struct Data {
     pub detail: Remote<MatchDetail>,
     pub agents: Remote<Agents>,
     pub maps: Remote<Maps>,
+    pub combat: Remote<Combat>,
     pub progress: Remote<Progress>,
     pub analytics: Remote<Analytics>,
     pub insights: Remote<Insights>,
     pub search: Remote<PlayerSearch>,
     pub player: Remote<PublicPlayer>,
     pub pro: Remote<Pro>,
+    pub riot: Remote<RiotLink>,
+    pub fetching: Fetching,
+    pub teammates: Remote<Teammates>,
     /// The player's own card, both sides.
     pub card: Faces,
+}
+
+/// New matches on their way from Riot.
+#[derive(Default)]
+pub enum Fetching {
+    #[default]
+    Idle,
+    /// How many have arrived so far.
+    Going(u32),
+    Failed(ApiError),
 }
 
 impl Data {
@@ -89,6 +107,7 @@ pub enum Page {
     Match(String),
     Agents,
     Maps,
+    Weapons,
     Progress,
     /// Every generated observation, reached from Overview and Progress.
     Insights,
@@ -96,6 +115,8 @@ pub enum Page {
     Grind,
     Goals,
     Players,
+    /// Friends who agreed to share the matches played together.
+    Teammates,
     Player(String),
     /// The signed-in player beside another.
     Compare(String),
@@ -109,12 +130,13 @@ pub enum Page {
 }
 
 impl Page {
-    pub const NAV: [(Self, &'static str); 10] = [
+    pub const NAV: [(Self, &'static str); 11] = [
         (Self::Overview, "Overview"),
         (Self::Live, "Live"),
         (Self::Matches, "Matches"),
         (Self::Agents, "Agents"),
         (Self::Maps, "Maps"),
+        (Self::Weapons, "Weapons"),
         (Self::Progress, "Progress"),
         (Self::Grind, "Grind"),
         (Self::Goals, "Goals"),
@@ -128,7 +150,7 @@ impl Page {
             Self::Match(_) => Self::Matches,
             Self::Insights => Self::Progress,
             Self::Card | Self::Story => Self::Overview,
-            Self::Player(_) | Self::Compare(_) => Self::Players,
+            Self::Teammates | Self::Player(_) | Self::Compare(_) => Self::Players,
             other => other.clone(),
         }
     }
@@ -198,6 +220,7 @@ pub struct View {
     /// Which round of the open match is shown, from 0.
     pub round: usize,
     pub replay: Replay,
+    pub filming: Filming,
     pub telling: Telling,
     /// The player's card shows its back.
     pub card_over: bool,
@@ -205,8 +228,43 @@ pub struct View {
     /// played until the player picks.
     pub agent: Option<String>,
     pub map: Option<String>,
+    pub weapon: Option<String>,
+    pub fights: Fights,
+    pub mates: Mates,
     /// The welcome has moved on to setting a goal.
     pub welcome_goal: bool,
+}
+
+/// What is going on with teammates.
+#[derive(Default)]
+pub struct Mates {
+    /// Whose matches are shown; the first until the player picks.
+    pub picked: Option<String>,
+    /// A friend's code, as typed.
+    pub code: String,
+    /// The player's own new code.
+    pub invite: Option<Invite>,
+    /// How adding or removing someone went.
+    pub note: Option<String>,
+    pub waiting: bool,
+    /// Asked whether to stop sharing.
+    pub parting: bool,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Outcomes {
+    #[default]
+    Both,
+    Kills,
+    Deaths,
+}
+
+/// Which kills and deaths are shown on a map.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Fights {
+    pub outcomes: Outcomes,
+    /// Attacking, defending or both.
+    pub attacking: Option<bool>,
 }
 
 /// How far the player's story has been told.
@@ -248,6 +306,30 @@ impl Replay {
     }
 }
 
+/// The video of a round, if one was asked for.
+#[derive(Default)]
+pub enum Filming {
+    #[default]
+    Idle,
+    /// How much is done, from 0 to 1.
+    Making {
+        part: f32,
+        stop: Stop,
+    },
+    Saved(PathBuf),
+    Failed(VideoError),
+}
+
+/// Ends the work it was handed to once nobody waits for it.
+#[derive(Default)]
+pub struct Stop(pub Arc<AtomicBool>);
+
+impl Drop for Stop {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+}
+
 /// The parts of an open match.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum MatchTab {
@@ -272,6 +354,15 @@ pub enum Action {
     TurnCard,
     PickAgent(String),
     PickMap(String),
+    PickWeapon(String),
+    ShowFights(Fights),
+    /// Opens the website, where Riot sign-in happens.
+    ManageRiot,
+    PickTeammate(String),
+    MakeInvite,
+    JoinTeammate,
+    AskToPart(bool),
+    RemoveTeammate(String),
     LoadOlderMatches,
     Search,
     SignIn,
@@ -289,6 +380,9 @@ pub enum Action {
     CopyPicture,
     SavePicture,
     ShowFile(PathBuf),
+    /// Make a video of the round being replayed.
+    SaveFilm,
+    StopFilm,
     ChooseFirstGoal,
     FinishWelcome,
     SettingsChanged,

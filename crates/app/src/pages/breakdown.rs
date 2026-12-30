@@ -6,6 +6,7 @@ use eframe::egui::{
     UiBuilder, Vec2, WidgetInfo, lerp, pos2, vec2,
 };
 
+use super::fights::fights;
 use crate::stage;
 use crate::state::{Action, Data, Sort, View};
 use crate::table::{self, Cell, left, right};
@@ -297,8 +298,15 @@ pub fn maps(ui: &mut Ui, data: &Data, view: &mut View, actions: &mut Vec<Action>
     if let Some(name) = on_stage(ui, Kind::Map, rows, view.map.as_deref(), picker) {
         actions.push(Action::PickMap(name));
     }
-    remote(ui, &data.maps, actions, |ui, data, _| {
+    let combat = data.combat.data.as_ref();
+    remote(ui, &data.maps, actions, |ui, data, actions| {
         if !data.maps.is_empty() {
+            let picked = data.maps.iter().find(|m| Some(&m.name) == view.map.as_ref());
+            let most = data.maps.iter().max_by(|a, b| a.games.cmp(&b.games).then(b.name.cmp(&a.name)));
+            if let (Some(star), Some(combat)) = (picked.or(most), combat) {
+                section(ui, &format!("Your fights on {}", star.name));
+                fights(ui, combat, &star.name, view.fights, actions);
+            }
             section(ui, "Side by side");
         }
         breakdown(ui, "Map", Cell::MapCard, &data.maps, &mut view.map_sort)

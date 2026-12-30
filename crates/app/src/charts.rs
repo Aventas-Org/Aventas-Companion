@@ -168,7 +168,7 @@ pub fn ridge(ui: &mut Ui, area: Rect, history: &[RankSnapshot]) {
     let top = (0..points.len()).max_by(|a, b| points[*a].1.total_cmp(&points[*b].1)).unwrap_or(0);
     if top + 1 < points.len() {
         // A flag on the summit.
-        let label = format!("Highest, {}, {} RR", rank::label(&points[top].2.rank), points[top].2.rank.rr);
+        let label = format!("Highest, {}", rank::standing(&points[top].2.rank));
         let room = painter.layout_no_wrap(label.clone(), theme::semibold(14.0), TEXT).size().x + 44.0;
         let pole = line[top] - vec2(0.0, 30.0);
         ink.line_segment([line[top], pole], Stroke::new(1.5, TEXT));
@@ -182,7 +182,7 @@ pub fn ridge(ui: &mut Ui, area: Rect, history: &[RankSnapshot]) {
     ink.circle(end, 7.0, TEXT, Stroke::new(3.0, BG));
     let beside = end + vec2(22.0, 2.0);
     paint_fitted(ui, beside, Align2::LEFT_BOTTOM, &rank::label(&last.2.rank), 24.0, 150.0, TEXT);
-    let now = format!("{} RR now", last.2.rank.rr);
+    let now = last.2.rank.rr.map_or("Now".into(), |rr| format!("{rr} RR now"));
     painter.text(beside + vec2(0.0, 2.0), Align2::LEFT_TOP, now, theme::body(14.0), SOFT);
 
     if let Some(pointer) = response.hover_pos() {
@@ -194,12 +194,9 @@ pub fn ridge(ui: &mut Ui, area: Rect, history: &[RankSnapshot]) {
             painter.circle(*position, 7.0, TEXT, Stroke::new(3.0, BG));
             egui::Tooltip::always_open(ui.ctx().clone(), ui.layer_id(), response.id, egui::PopupAnchor::Pointer).show(
                 |ui| {
-                    ui.label(text(
-                        format!("{}, {} RR", rank::label(&snapshot.rank), snapshot.rank.rr),
-                        theme::semibold(14.0),
-                        TEXT,
-                    ));
-                    if index > 0 {
+                    ui.label(text(rank::standing(&snapshot.rank), theme::semibold(14.0), TEXT));
+                    let measured = |at: usize| points[at].2.rank.rr.is_some();
+                    if index > 0 && measured(index) && measured(index - 1) {
                         let (change, color) = match points[index].1 - points[index - 1].1 {
                             c if c < 0.0 => (c, LOSS),
                             c => (c, WIN),

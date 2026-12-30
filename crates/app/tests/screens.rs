@@ -6,8 +6,9 @@
 
 use aventas_companion::app::{App, Mode};
 use aventas_companion::art::Art;
+use aventas_companion::pages::Reel;
 use aventas_companion::share::{self, Card, Studio, Subject};
-use aventas_companion::state::{Page, Telling};
+use aventas_companion::state::{Page, Replay, Telling};
 use aventas_companion::{recap, theme, update_window};
 use aventas_core::api::{Api, ApiError, Reply, Transport};
 use aventas_core::demo::{Demo, EmptyMember};
@@ -1170,5 +1171,250 @@ fn the_new_screens_fit_the_smallest_window() {
     for side in ["Share your card", "Play again", "Back to Overview"] {
         let seen = window.get_by_label(side).rect();
         assert!(seen.right() < 1000.0 && seen.bottom() < 610.0, "{side} is cut off");
+    }
+}
+
+#[test]
+fn weapons_can_be_put_on_stage() {
+    let mut window = sample();
+    go(&mut window, Page::Weapons);
+    window.get_by_label_contains("Vandal on stage");
+    shoot(&mut window, "weapons");
+    window.get_by_label("Show Operator").click();
+    window.run_steps(8);
+    window.get_by_label_contains("Operator on stage");
+    shoot(&mut window, "weapons-operator");
+    window.get_by_label_contains("Open your best match").click();
+    window.run_steps(4);
+    assert!(matches!(app(&mut window).page(), Page::Match(_)));
+}
+
+#[test]
+fn fights_are_marked_on_the_map_and_open_their_round() {
+    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1700.0]);
+    go(&mut window, Page::Maps);
+    window.get_by_label("Kills and deaths");
+    shoot(&mut window, "fights");
+    window.get_by_label("Deaths").click();
+    window.run_steps(4);
+    window.get_by_label("Defending").click();
+    window.run_steps(4);
+    shoot(&mut window, "fights-deaths");
+    if std::env::var_os("AVENTAS_SHOTS").is_none() {
+        return;
+    }
+    // With the map drawn, pointing across it finds a mark sooner or later.
+    let map = window.get_by_label_contains("kills and deaths on the map").rect();
+    'found: for y in 1..30 {
+        for x in 1..30 {
+            let at = map.min + map.size() * eframe::egui::vec2(x as f32, y as f32) / 30.0;
+            window.hover_at(at);
+            window.run_steps(1);
+            if window.output().platform_output.cursor_icon == eframe::egui::CursorIcon::PointingHand {
+                shoot(&mut window, "fights-near");
+                window.drag_at(at);
+                window.run_steps(1);
+                window.drop_at(at);
+                window.run_steps(4);
+                break 'found;
+            }
+        }
+    }
+    assert!(matches!(app(&mut window).page(), Page::Match(_)));
+    window.get_by_label("Play");
+}
+
+#[test]
+fn a_member_without_rounds_is_told_what_is_missing() {
+    let mut window = open(EmptyMember, Mode::Member, [1240.0, 800.0]);
+    go(&mut window, Page::Weapons);
+    window.get_by_label("No weapon stats yet");
+    window.get_by_label("See it with a sample player").click();
+    window.run_steps(6);
+    window.get_by_label_contains("Vandal on stage");
+}
+
+#[test]
+fn a_round_can_be_filmed() {
+    let api = Api::new(Demo::default());
+    let game = api.matches(0, 1).unwrap().matches.remove(0);
+    let lobby = api.match_detail(&game.id).unwrap().lobby.unwrap();
+    let round = lobby.best_round().unwrap();
+    let reel = Reel { player: "Nova#AVNT".into(), game, lobby, round, view: Replay::default() };
+    let frames = reel.frames();
+    assert!((8 * 30..90 * 30).contains(&frames), "{frames} pictures");
+    if let Some(dir) = std::env::var_os("AVENTAS_SHOTS") {
+        let setup = egui_kittest::wgpu::default_wgpu_setup();
+        let graphics = egui_kittest::wgpu::create_render_state(setup, Default::default());
+        let studio = Studio::new(&graphics, std::env::var_os("AVENTAS_ART").map(Into::into));
+        for (index, frame) in [0, frames / 2, frames - 1].into_iter().enumerate() {
+            let picture = studio.frame(&reel, frame).expect("a picture");
+            assert_eq!(picture.resolution(), [1920, 1080]);
+            let path = std::path::Path::new(&dir).join(format!("film-{index}.png"));
+            image::save_buffer(path, picture.as_raw(), 1920, 1080, image::ColorType::Rgba8).unwrap();
+        }
+        let started = std::time::Instant::now();
+        for frame in 0..20 {
+            studio.frame(&reel, frame);
+        }
+        eprintln!("{} pictures, {:?} each", frames, started.elapsed() / 20);
+    }
+}
+
+#[test]
+fn a_video_says_how_it_went() {
+    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1500.0]);
+    let page = latest_match();
+    go(&mut window, page);
+    window.get_by_label("Rounds").click();
+    window.run_steps(4);
+    window.get_by_label_contains("Round 8, ").click();
+    window.run_steps(4);
+    window.get_by_label("Save as video").click();
+    window.run_steps(4);
+    // Without a graphics card or an encoder there is no video, and it says so.
+    window.get_by_label_contains("video encoder");
+    window.get_by_label("Try again");
+}
+
+#[test]
+fn teammates_show_what_the_pair_is_worth() {
+    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1500.0]);
+    go(&mut window, Page::Players);
+    window.get_by_label("Teammates").click();
+    window.run_steps(4);
+    assert_eq!(app(&mut window).page(), &Page::Teammates);
+    window.get_by_label_contains("Your win rate: ");
+    shoot(&mut window, "teammates");
+    window.get_by_label_contains("Teammate Juno").click();
+    window.run_steps(4);
+    let _ = window.get_all_by_label_contains("Juno as ").next().unwrap();
+    shoot(&mut window, "teammates-second");
+    window.get_all_by_label_contains("Juno as ").next().unwrap().click();
+    window.run_steps(4);
+    assert!(matches!(app(&mut window).page(), Page::Match(_)));
+    let mut window = open(Demo::default(), Mode::Sample, [960.0, 640.0]);
+    go(&mut window, Page::Teammates);
+    shoot(&mut window, "teammates-small");
+}
+
+/// A member of a website where VALORANT can be connected.
+struct Riot {
+    linked: bool,
+    asked: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
+}
+impl Transport for Riot {
+    fn send(&self, path: &str, body: Option<&serde_json::Value>) -> Result<Reply, ApiError> {
+        let ok = |body: String| Ok(Reply { status: 200, body });
+        let mut asked = self.asked.lock().expect("one thread");
+        asked.push(path.into());
+        let fetches = asked.iter().filter(|p| p.ends_with("riot/sync")).count();
+        match path {
+            "/api/companion/riot" => {
+                ok(format!(r#"{{"available":true,"linked":{},"riotId":"Nova","tagline":"AVNT"}}"#, self.linked))
+            }
+            "/api/companion/riot/sync" if fetches < 3 => ok(r#"{"added":3,"more":true}"#.into()),
+            "/api/companion/riot/sync" => ok(r#"{"added":0,"more":false}"#.into()),
+            "/api/companion/teammates" => ok(r#"{"teammates":[],"inviteExpiresAt":null}"#.into()),
+            "/api/companion/teammates/invite" => ok(r#"{"code":"ABCDEFGHJK","expiresAt":1999999999999}"#.into()),
+            "/api/companion/teammates/join" => {
+                assert_eq!(body.expect("a code")["code"], "KJHGF EDCBA");
+                Ok(Reply { status: 400, body: r#"{"error":"That code doesn't work."}"#.into() })
+            }
+            _ => EmptyMember.send(path, body),
+        }
+    }
+}
+
+#[test]
+fn a_member_can_connect_valorant() {
+    let mut window = open(Riot { linked: false, asked: Default::default() }, Mode::Member, [1240.0, 800.0]);
+    window.get_by_label("Connect VALORANT");
+    shoot(&mut window, "connect-overview");
+    go(&mut window, Page::Settings);
+    window.get_by_label("Connect VALORANT").click();
+    window.run_steps(2);
+    shoot(&mut window, "connect-settings");
+    go(&mut window, Page::Teammates);
+    window.get_by_label("Connect VALORANT");
+    shoot(&mut window, "connect-teammates");
+}
+
+#[test]
+fn new_matches_are_fetched_until_there_are_no_more() {
+    let asked = std::sync::Arc::<std::sync::Mutex<Vec<String>>>::default();
+    let mut window = open(Riot { linked: true, asked: asked.clone() }, Mode::Member, [1240.0, 800.0]);
+    let count = |what: &str| asked.lock().unwrap().iter().filter(|p| p.ends_with(what)).count();
+    window.run_steps(8);
+    assert_eq!(count("riot/sync"), 3);
+    // Once to open the page, once more with the new matches.
+    assert_eq!(count("/dashboard"), 2);
+    go(&mut window, Page::Settings);
+    window.get_by_label("Connected as Nova#AVNT");
+    shoot(&mut window, "connected-settings");
+}
+
+#[test]
+fn teammates_pair_up_with_a_code() {
+    let mut window = open(Riot { linked: true, asked: Default::default() }, Mode::Member, [1240.0, 800.0]);
+    go(&mut window, Page::Teammates);
+    window.get_by_label("Make an invite code").click();
+    window.run_steps(4);
+    window.get_by_label("ABCDE FGHJK");
+    window.get_by_role(eframe::egui::accesskit::Role::TextInput).focus();
+    window.run_steps(2);
+    window.get_by_role(eframe::egui::accesskit::Role::TextInput).type_text("KJHGF EDCBA");
+    window.run_steps(2);
+    window.get_by_label("Add teammate").click();
+    window.run_steps(4);
+    window.get_by_label("That code doesn't work.");
+    shoot(&mut window, "teammates-invite");
+}
+
+/// The sample player as Riot tells it: ranks without RR.
+struct NoRr;
+impl Transport for NoRr {
+    fn send(&self, path: &str, body: Option<&serde_json::Value>) -> Result<Reply, ApiError> {
+        fn strip(value: &mut serde_json::Value) {
+            match value {
+                serde_json::Value::Array(items) => items.iter_mut().for_each(strip),
+                serde_json::Value::Object(map) => {
+                    map.remove("rrChange");
+                    if let Some(rr) = map.get_mut("rr") {
+                        *rr = serde_json::Value::Null;
+                    }
+                    map.values_mut().for_each(strip);
+                }
+                _ => {}
+            }
+        }
+        let mut reply = Demo::default().send(path, body)?;
+        let mut value = serde_json::from_str(&reply.body).expect("sample data is JSON");
+        strip(&mut value);
+        reply.body = value.to_string();
+        Ok(reply)
+    }
+}
+
+#[test]
+fn rr_is_left_out_where_riot_does_not_tell_it() {
+    let mut window = open(NoRr, Mode::Sample, [1240.0, 2400.0]);
+    for (page, name) in [
+        (Page::Overview, "overview"),
+        (Page::Progress, "progress"),
+        (Page::Matches, "matches"),
+        (latest_match(), "match"),
+        (Page::Live, "live"),
+        (Page::Players, "players"),
+    ] {
+        go(&mut window, page);
+        let said: Vec<_> = window
+            .query_all_by_label_contains(" RR")
+            .filter_map(|n| n.accesskit_node().label().or(n.accesskit_node().value()))
+            // Written by the website, which leaves these out itself.
+            .filter(|label| !label.starts_with("Largest RR") && !label.starts_with("Your recorded RR"))
+            .collect();
+        assert!(said.is_empty(), "{name}: {said:?}");
+        shoot(&mut window, &format!("no-rr-{name}"));
     }
 }
