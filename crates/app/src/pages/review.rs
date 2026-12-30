@@ -1,11 +1,11 @@
 use aventas_core::model::{Match, Pro};
 use aventas_core::review::{BASELINE, Context, Point, Review};
 use aventas_core::{SITE, review};
-use eframe::egui::{Align, Frame, Layout, Margin, OpenUrl, Ui};
+use eframe::egui::{Align, Color32, Frame, Layout, Margin, OpenUrl, Ui};
 
 use crate::format;
 use crate::state::{Action, Data};
-use crate::theme::{self, FIELD, LOSS, MUTED, PANEL, SOFT, TEXT, WIN};
+use crate::theme::{self, FIELD, LOSS, MUTED, SOFT, TEXT, WIN};
 use crate::widgets::{display, muted, quiet, section, text};
 
 /// How this match went by the player's own standards. The score is for
@@ -25,12 +25,12 @@ pub fn match_review(ui: &mut Ui, data: &Data, game: &Match, actions: &mut Vec<Ac
     };
     section(ui, "Match review");
     ui.horizontal(|ui| {
-        ui.label(display(found.score.to_string(), 44.0));
-        ui.label(text(found.grade.to_string(), theme::semibold(22.0), theme::accent(ui.ctx())));
+        ui.label(display(found.score.to_string(), 96.0));
+        ui.label(display(found.grade.to_string(), 44.0).color(theme::accent(ui.ctx())));
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
-            ui.add_space(8.0);
-            ui.label(text("Aventas Score", theme::medium(14.0), TEXT));
+            ui.add_space(34.0);
+            ui.label(text("Aventas Score", theme::semibold(16.0), TEXT));
             let beats = found.percentile.map_or_else(
                 || "Your first match".into(),
                 |share| format!("Better than {share}% of your earlier matches"),
@@ -53,14 +53,17 @@ fn all_loaded(data: &Data) -> bool {
 }
 
 fn locked(ui: &mut Ui) {
-    Frame::new().fill(PANEL).corner_radius(theme::CARD).inner_margin(Margin::same(16)).show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        ui.label(text("See why with Aventas Pro", theme::semibold(15.0), TEXT));
-        muted(ui, "What you did well, what to work on and a goal for your next match.");
-        if quiet(ui, "About Aventas Pro").clicked() {
-            ui.ctx().open_url(OpenUrl::new_tab(format!("{SITE}/tracker/pro")));
-        }
-    });
+    Frame::new().fill(Color32::from_white_alpha(20)).corner_radius(theme::CARD).inner_margin(Margin::same(16)).show(
+        ui,
+        |ui| {
+            ui.set_width(ui.available_width());
+            ui.label(text("See why with Aventas Pro", theme::semibold(15.0), TEXT));
+            muted(ui, "What you did well, what to work on and a goal for your next match.");
+            if quiet(ui, "About Aventas Pro").clicked() {
+                ui.ctx().open_url(OpenUrl::new_tab(format!("{SITE}/tracker/pro")));
+            }
+        },
+    );
 }
 
 fn reasons(ui: &mut Ui, found: &Review, game: &Match) {

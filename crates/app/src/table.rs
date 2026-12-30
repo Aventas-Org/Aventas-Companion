@@ -1,20 +1,18 @@
-//! A plain data table: painted rows, right-aligned figures, whole-row clicks.
+//! A plain data table: painted rows and right-aligned figures.
 
 use eframe::egui::{
-    self, Align, Align2, Color32, CornerRadius, CursorIcon, FontId, Rect, Role, Sense, Stroke, Ui, Vec2, WidgetInfo,
-    pos2,
+    Align, Color32, CornerRadius, CursorIcon, FontId, Rect, Role, Sense, Stroke, Ui, Vec2, WidgetInfo, pos2,
     text::{LayoutJob, TextWrapping},
     vec2,
 };
 
-use aventas_core::model::{MatchResult, RankRef};
+use aventas_core::model::RankRef;
 use aventas_core::rank;
 
 use crate::art;
-use crate::format;
 use crate::state::Sort;
-use crate::theme::{self, HOVER, LINE, MUTED, PANEL, TEXT};
-use crate::widgets::{focus_ring, result_color};
+use crate::theme::{self, LINE, MUTED, TEXT};
+use crate::widgets::focus_ring;
 
 pub struct Column {
     pub title: &'static str,
@@ -44,6 +42,8 @@ pub enum Cell {
         agent: String,
         name: Option<String>,
         you: bool,
+        /// An honour written after the name.
+        mark: Option<&'static str>,
     },
     /// Larger, with the agent's role underneath.
     AgentCard(String),
@@ -51,15 +51,10 @@ pub enum Cell {
     /// The map's picture across the whole cell, with its name on top.
     MapCard(String),
     Rank(RankRef),
+    /// The best figure of its kind in the table's match.
+    Best(String),
     /// A figure that is good or bad news.
     Tinted(String, Color32),
-    /// What was played and how it went. Turns its row into a card.
-    Game {
-        map: String,
-        agent: String,
-        result: MatchResult,
-        mode: String,
-    },
 }
 
 impl Cell {
@@ -69,19 +64,25 @@ impl Cell {
             Self::Agent(s) | Self::AgentCard(s) | Self::Map(s) | Self::MapCard(s) => s.clone(),
             Self::Player { agent, name: Some(name), .. } => format!("{name} ({agent})"),
             Self::Player { agent, .. } => agent.clone(),
+            Self::Best(s) => s.clone(),
             Self::Marked(s, _) => (*s).to_owned(),
             Self::Rank(r) => rank::label(r),
             Self::Tinted(s, _) => s.clone(),
-            Self::Game { map, agent, result, mode } => {
-                format!("{} on {map} as {agent}, {}", format::result(*result), format::title_case(mode))
-            }
+        }
+    }
+
+    /// The same for a screen reader, with what only the drawing shows.
+    fn spoken(&self) -> String {
+        match self {
+            Self::Player { mark: Some(mark), .. } => format!("{}, {mark}", self.content()),
+            Self::Best(s) => format!("{s}, best in the match"),
+            _ => self.content(),
         }
     }
 
     fn height(&self) -> f32 {
         match self {
             Self::MapCard(_) => 64.0,
-            Self::Game { .. } => 58.0,
             Self::AgentCard(_) => 56.0,
             Self::Agent(_) | Self::Player { .. } | Self::Map(_) | Self::Rank(_) => 42.0,
             _ => 36.0,
@@ -89,7 +90,7 @@ impl Cell {
     }
 
     /// Paints any picture and returns the space left for the words.
-    fn picture(&self, ui: &Ui, area: Rect, hovered: bool) -> Rect {
+    fn picture(&self, ui: &Ui, area: Rect) -> Rect {
         let beside = |width: f32| Rect::from_min_max(pos2(area.left() + width + 10.0, area.top()), area.max);
         let at_left = |size| Rect::from_center_size(pos2(area.left() + size / 2.0, area.center().y), Vec2::splat(size));
         match self {
@@ -127,7 +128,7 @@ impl Cell {
             Self::MapCard(name) => {
                 let strip = area.expand2(vec2(PAD, -1.0));
                 if art::map_strip(ui, strip, name, CornerRadius::ZERO) {
-                    art::blend_strip(ui, strip.expand(0.5), hovered);
+                    art::blend_strip(ui, strip.expand(0.5));
                 }
                 area
             }
@@ -151,14 +152,12 @@ impl Cell {
             Self::AgentCard(_) => (theme::semibold(15.0), TEXT),
             Self::MapCard(_) => (theme::semibold(17.0), TEXT),
             Self::Tinted(_, color) => (theme::number(14.0), *color),
-            Self::Game { .. } => (theme::semibold(15.0), TEXT),
-            Self::Number(_) => (theme::number(14.0), TEXT),
+            Self::Number(_) | Self::Best(_) => (theme::number(14.0), TEXT),
         }
     }
 }
 
 const PAD: f32 = 8.0;
-const CARD_GAP: f32 = 6.0;
 
 fn cells(rect: Rect, columns: &[Column]) -> Vec<Rect> {
     let total: f32 = columns.iter().map(|c| c.weight).sum();
@@ -182,38 +181,8 @@ fn paint(ui: &Ui, cell: Rect, value: &str, font: FontId, color: Color32, right: 
     ui.painter().galley(pos2(x, cell.center().y - galley.size().y / 2.0), galley, color);
 }
 
-/// Map picture fading into the card, agent, map name, then the result in words.
-fn game(ui: &Ui, cell: Rect, map: &str, agent: &str, result: MatchResult, mode: &str, hovered: bool) {
-    let ground = if hovered { HOVER } else { PANEL };
-    let card = cell.expand2(vec2(PAD, 0.0));
-    let strip = card.with_max_x(card.left() + card.width().min(260.0));
-    if art::map_strip(ui, strip, map, CornerRadius { ne: 0, se: 0, ..theme::RADIUS }) {
-        let clear = ground.gamma_multiply(0.45);
-        art::wash(ui, strip.with_min_x(strip.left() + 6.0), clear, ground);
-    }
-    // The bar repeats what the words say, for scanning down the list.
-    let bar = Rect::from_min_size(card.min + vec2(0.0, 10.0), vec2(4.0, card.height() - 20.0));
-    ui.painter().rect_filled(bar, CornerRadius { nw: 0, sw: 0, ne: 2, se: 2 }, result_color(result));
-    let icon = Rect::from_center_size(pos2(card.left() + 36.0, card.center().y), Vec2::splat(38.0));
-    art::agent_icon(ui, icon, agent);
-    let words = Rect::from_min_max(pos2(icon.right() + 12.0, card.top()), card.max);
-    let middle = card.center().y;
-    paint(ui, words.with_max_y(middle + 2.0).translate(vec2(0.0, 3.0)), map, theme::semibold(15.0), TEXT, false);
-    let line = format!("{}, {}", format::result(result), format::title_case(mode));
-    paint(ui, words.with_min_y(middle - 1.0).translate(vec2(0.0, -2.0)), &line, theme::body(12.0), TEXT, false);
-}
-
-/// Draws the table and returns the index of a clicked row. With `sort`, column
-/// headings become buttons that update it.
-pub fn show(
-    ui: &mut Ui,
-    id: &str,
-    columns: &[Column],
-    mut sort: Option<&mut Sort>,
-    rows: &[Vec<Cell>],
-    clickable: bool,
-) -> Option<usize> {
-    let mut clicked = None;
+/// Draws the table. With `sort`, column headings become buttons that update it.
+pub fn show(ui: &mut Ui, id: &str, columns: &[Column], mut sort: Option<&mut Sort>, rows: &[Vec<Cell>]) {
     ui.push_id(id, |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         let width = ui.available_width();
@@ -264,63 +233,41 @@ pub fn show(
         }
         ui.painter().hline(head.x_range(), head.bottom(), Stroke::new(1.0, LINE));
 
-        for (index, row) in rows.iter().enumerate() {
+        for row in rows {
             let height = row.iter().map(Cell::height).fold(0.0, f32::max);
-            let sense = if clickable { Sense::click() } else { Sense::hover() };
-            let (rect, response) = ui.allocate_exact_size(vec2(width, height), sense);
+            let (rect, response) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
             if !ui.is_rect_visible(rect) {
                 continue;
             }
-            let kind = if clickable { Role::Button } else { Role::Label };
             response.widget_info(|| {
                 let words: Vec<_> =
-                    columns.iter().zip(row).map(|(c, v)| format!("{} {}", c.title, v.content())).collect();
-                WidgetInfo::labeled(kind, true, words.join(", "))
+                    columns.iter().zip(row).map(|(c, v)| format!("{} {}", c.title, v.spoken())).collect();
+                WidgetInfo::labeled(Role::Label, true, words.join(", "))
             });
-            let card = row.iter().any(|cell| matches!(cell, Cell::Game { .. }));
-            let hovered = clickable && response.hovered();
             if row.iter().any(|cell| matches!(cell, Cell::Player { you: true, .. })) {
-                ui.painter().rect_filled(rect, theme::RADIUS, PANEL);
+                ui.painter().rect_filled(rect, theme::RADIUS, Color32::from_white_alpha(26));
             }
-            if card || hovered {
-                let shape = if card { rect.with_max_y(rect.bottom() - CARD_GAP) } else { rect };
-                ui.painter().rect_filled(shape, theme::RADIUS, if hovered { HOVER } else { PANEL });
-            }
-            for ((column, cell), value) in columns
-                .iter()
-                .zip(cells(if card { rect.with_max_y(rect.bottom() - CARD_GAP) } else { rect }, columns))
-                .zip(row)
-            {
-                if let Cell::Game { map, agent, result, mode } = value {
-                    game(ui, cell, map, agent, *result, mode, hovered);
-                    continue;
-                }
+            for ((column, cell), value) in columns.iter().zip(cells(rect, columns)).zip(row) {
                 let (font, color) = value.style();
-                let area = value.picture(ui, cell, clickable && response.hovered());
-                paint(ui, area, &value.content(), font, color, column.right);
-            }
-            if !card {
-                ui.painter().hline(rect.x_range(), rect.bottom(), Stroke::new(1.0, LINE.gamma_multiply(0.6)));
-            }
-            focus_ring(ui, &response);
-            if clickable {
-                if response.clicked() {
-                    clicked = Some(index);
+                let area = value.picture(ui, cell);
+                let words = value.content();
+                let wide = |font: &FontId| ui.painter().layout_no_wrap(words.clone(), font.clone(), color).size().x;
+                if matches!(value, Cell::Best(_)) {
+                    let back = vec2(wide(&font) + 14.0, 24.0);
+                    let back = Rect::from_center_size(area.right_center() - vec2(back.x / 2.0 - 7.0, 0.0), back);
+                    ui.painter().rect_filled(back, 7, theme::accent(ui.ctx()).gamma_multiply(0.32));
                 }
-                response.on_hover_cursor(CursorIcon::PointingHand);
+                if let Cell::Player { mark: Some(mark), .. } = value {
+                    let ink = theme::accent(ui.ctx());
+                    let mark = ui.painter().layout_no_wrap((*mark).to_owned(), theme::semibold(12.0), ink);
+                    let at = pos2(area.left() + wide(&font) + 10.0, area.center().y - mark.size().y / 2.0);
+                    if at.x + mark.size().x <= area.right() {
+                        ui.painter().galley(at, mark, ink);
+                    }
+                }
+                paint(ui, area, &words, font, color, column.right);
             }
+            ui.painter().hline(rect.x_range(), rect.bottom(), Stroke::new(1.0, LINE.gamma_multiply(0.6)));
         }
     });
-    clicked
-}
-
-pub fn empty_row(ui: &mut Ui, message: &str) {
-    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 72.0), Sense::hover());
-    ui.painter().text(
-        rect.center(),
-        Align2::CENTER_CENTER,
-        message,
-        egui::FontId::new(14.0, egui::FontFamily::Proportional),
-        MUTED,
-    );
 }

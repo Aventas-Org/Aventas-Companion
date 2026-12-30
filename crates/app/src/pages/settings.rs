@@ -1,12 +1,15 @@
 use aventas_core::settings::Settings;
 use aventas_core::{SITE, VERSION, update};
-use eframe::egui::Ui;
+use eframe::egui::{Rect, Ui, pos2, vec2};
 
+use super::card::resting;
+use super::last_played;
 use crate::app::Update;
-use crate::format;
-use crate::state::{Action, Data};
+use crate::foil::{self, Finish};
+use crate::state::{Action, Data, Page};
 use crate::theme::{self, MUTED, NOTICE, TEXT};
-use crate::widgets::{Scene, header, muted, primary, quiet, secondary, section, switch, text};
+use crate::widgets::{PAGE_TOP, display, lane, muted, primary, quiet, secondary, section, set, switch, text};
+use crate::{chrome, format, stage};
 
 /// What the page has to say about how things are going.
 pub struct Notes<'a> {
@@ -23,12 +26,44 @@ pub fn settings(
     notes: Notes<'_>,
     actions: &mut Vec<Action>,
 ) {
-    header(ui, "Settings", Scene::default());
+    // The player's own card stands beside the switches, or whoever they play.
+    let window = ui.clip_rect();
+    let stand = Rect::from_min_max(
+        pos2(window.left() + window.width() * 0.7, window.top() + PAGE_TOP),
+        window.max - vec2(chrome::MARGIN, 40.0),
+    );
+    let place = foil::fit(stand).scale_from_center(0.9);
+    match (&data.card.front, &data.dashboard.data) {
+        (Some(_), Some(dashboard)) => {
+            let rank = &dashboard.player.current_rank;
+            let light = Finish::of(rank).color;
+            stage::set_light(ui, light);
+            stage::glow(ui, place.center(), vec2(window.width() * 0.4, window.height() * 0.8), light, 0.35);
+            stage::motes(ui, window.with_min_x(window.center().x), light);
+            if resting(ui, data, rank, place) == Some(true) {
+                actions.push(Action::Go(Page::Card));
+            }
+        }
+        _ => set(ui, last_played(data, 0)),
+    }
+    lane(ui, |ui| page(ui, data, sample_exit, settings, update, notes, actions));
+}
+
+fn page(
+    ui: &mut Ui,
+    data: &Data,
+    sample_exit: Option<(&str, Action)>,
+    settings: &mut Settings,
+    update: &Update,
+    notes: Notes<'_>,
+    actions: &mut Vec<Action>,
+) {
     if let Some(notice) = notes.problem {
         ui.label(text(notice, theme::body(14.0), NOTICE));
     }
 
-    section(ui, "Account");
+    ui.label(display("Account", 28.0));
+    ui.add_space(6.0);
     if let Some((label, action)) = sample_exit {
         muted(ui, "You're viewing sample data, not your own matches.");
         if primary(ui, label).clicked() {

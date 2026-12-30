@@ -9,6 +9,7 @@ use aventas_core::model::{
     Profile, Progress, PublicPlayer,
 };
 
+use crate::foil::Faces;
 use crate::share::Subject;
 
 /// A value fetched in the background. Old data stays visible during a refresh.
@@ -67,6 +68,8 @@ pub struct Data {
     pub search: Remote<PlayerSearch>,
     pub player: Remote<PublicPlayer>,
     pub pro: Remote<Pro>,
+    /// The player's own card, both sides.
+    pub card: Faces,
 }
 
 impl Data {
@@ -97,6 +100,10 @@ pub enum Page {
     /// The signed-in player beside another.
     Compare(String),
     Settings,
+    /// The player's matches as a film, over the whole window.
+    Story,
+    /// The player's own card.
+    Card,
     /// Shown once, after the first sign-in.
     Welcome,
 }
@@ -115,11 +122,12 @@ impl Page {
         (Self::Settings, "Settings"),
     ];
 
-    /// The rail entry a page belongs to.
+    /// The menu entry a page belongs to.
     pub fn section(&self) -> Self {
         match self {
             Self::Match(_) => Self::Matches,
             Self::Insights => Self::Progress,
+            Self::Card | Self::Story => Self::Overview,
             Self::Player(_) | Self::Compare(_) => Self::Players,
             other => other.clone(),
         }
@@ -189,8 +197,55 @@ pub struct View {
     pub match_tab: MatchTab,
     /// Which round of the open match is shown, from 0.
     pub round: usize,
+    pub replay: Replay,
+    pub telling: Telling,
+    /// The player's card shows its back.
+    pub card_over: bool,
+    /// Who and what stands on the stage of the Agents and Maps pages; the most
+    /// played until the player picks.
+    pub agent: Option<String>,
+    pub map: Option<String>,
     /// The welcome has moved on to setting a goal.
     pub welcome_goal: bool,
+}
+
+/// How far the player's story has been told.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Telling {
+    pub scene: usize,
+    /// Since the scene began.
+    pub seconds: f32,
+    pub paused: bool,
+}
+
+/// Where the replay of the picked round stands.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Replay {
+    /// Milliseconds into the round, or nothing to open at the first moment.
+    pub at: Option<f32>,
+    pub playing: bool,
+    pub speed: f32,
+    /// Whose way is drawn, by position in the lobby. The member's otherwise.
+    pub follow: Option<usize>,
+    /// Draw everyone's way since the moment before.
+    pub ways: bool,
+    /// Write the parts of the map on it.
+    pub places: bool,
+    /// Look closer at whatever is going on.
+    pub close: bool,
+}
+
+impl Default for Replay {
+    fn default() -> Self {
+        Self { at: None, playing: false, speed: 2.0, follow: None, ways: true, places: false, close: false }
+    }
+}
+
+impl Replay {
+    /// Another round opens at its own first moment.
+    pub fn rewound(self) -> Self {
+        Self { at: None, playing: false, ..self }
+    }
 }
 
 /// The parts of an open match.
@@ -212,6 +267,11 @@ pub enum Action {
     ShowWholeClimb(bool),
     ShowMatchTab(MatchTab),
     ShowRound(usize),
+    SetReplay(Replay),
+    Tell(Telling),
+    TurnCard,
+    PickAgent(String),
+    PickMap(String),
     LoadOlderMatches,
     Search,
     SignIn,

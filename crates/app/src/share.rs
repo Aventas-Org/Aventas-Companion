@@ -6,7 +6,8 @@ use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 use std::{fs, io};
 
-use aventas_core::model::{Match, MatchResult};
+use aventas_core::model::{Dashboard, Match, MatchResult, RankRef};
+use aventas_core::rank;
 use aventas_core::recap::{Recap, Span};
 use eframe::egui::{
     self, Align2, Color32, ColorImage, CornerRadius, Pos2, RawInput, Rect, TextureHandle, TexturesDelta, Ui, Vec2,
@@ -16,9 +17,10 @@ use eframe::egui_wgpu::{RenderState, Renderer, RendererOptions, ScreenDescriptor
 use egui_system_font_provider::SystemFontProvider;
 
 use crate::art::{self, Art};
-use crate::format;
+use crate::foil::Finish;
 use crate::theme::{self, BG, LOSS, SOFT, TEXT, WIN};
-use crate::widgets::{paint_display, result_color, rr};
+use crate::widgets::{paint_display, paint_fitted, result_color, rr};
+use crate::{format, stage};
 
 /// Four by five, the tallest shape Instagram shows whole.
 pub const SIZE: Vec2 = vec2(540.0, 675.0);
@@ -32,6 +34,56 @@ const PAD: f32 = 36.0;
 pub enum Subject {
     Match(Box<Match>),
     Recap(Box<Recap>),
+    Player(Box<Face>),
+}
+
+/// An agent or a map on the back of a player's card.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Row {
+    pub name: String,
+    pub games: u32,
+    pub win_rate: f64,
+}
+
+/// One side of a player's own card.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Face {
+    pub back: bool,
+    pub name: String,
+    pub level: u32,
+    pub rank: RankRef,
+    pub peak: RankRef,
+    pub figures: [(String, &'static str); 4],
+    /// Most played first.
+    pub agents: Vec<Row>,
+    pub maps: Vec<Row>,
+}
+
+impl Face {
+    /// The front of the player's card, once they have played.
+    pub fn of(dashboard: &Dashboard) -> Option<Self> {
+        let (player, s) = (&dashboard.player, &dashboard.statistics);
+        let rows = |from: &[aventas_core::model::Breakdown]| -> Vec<Row> {
+            let row =
+                |b: &aventas_core::model::Breakdown| Row { name: b.name.clone(), games: b.games, win_rate: b.win_rate };
+            from.iter().take(3).map(row).collect()
+        };
+        (!dashboard.agents.is_empty()).then(|| Self {
+            back: false,
+            name: player.riot_id.clone(),
+            level: player.account_level,
+            rank: player.current_rank.clone(),
+            peak: player.peak_rank.clone(),
+            figures: [
+                (format::percent(s.win_rate), "Win rate"),
+                (format::ratio(s.kd), "K/D"),
+                (format::int(s.acs), "Combat score"),
+                (format::percent(s.headshot_percent), "Headshots"),
+            ],
+            agents: rows(&dashboard.agents),
+            maps: rows(&dashboard.maps),
+        })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -53,6 +105,7 @@ impl Card {
                 let what = if recap.span == Span::Week { "Week" } else { "Session" };
                 format!("{what} {}", format::date(self.now, 0))
             }
+            Subject::Player(face) => format!("Card {}", face.name),
         };
         // Names come from the server; keep to what any file system takes.
         name.chars().filter(|c| c.is_ascii_alphanumeric() || *c == ' ' || *c == '-').take(80).collect()
@@ -71,8 +124,8 @@ fn tally(recap: &Recap) -> String {
     format!("{} won, {} lost", recap.count(MatchResult::Victory), recap.count(MatchResult::Defeat))
 }
 
-fn words(card: &Card) -> Words {
-    match &card.subject {
+fn words(card: &Card) -> Option<Words> {
+    Some(match &card.subject {
         Subject::Match(game) => {
             let (change, _) = rr(game);
             let last = if game.competitive() && game.rr_change.is_some() {
@@ -116,18 +169,120 @@ fn words(card: &Card) -> Words {
                 ],
             }
         }
+        Subject::Player(_) => return None,
+    })
+}
+
+/// The stuff a player's card is made of, behind everything on it.
+fn stock(ui: &Ui, all: Rect, finish: Finish) {
+    ui.painter().rect_filled(all, 0, BG);
+    art::wash_down(ui, all, finish.color.gamma_multiply(0.5), finish.color.gamma_multiply(0.08));
+}
+
+fn edge(ui: &Ui, all: Rect, finish: Finish) {
+    let line = egui::Stroke::new(5.0, finish.color.gamma_multiply(0.75));
+    ui.painter().rect_stroke(all, CornerRadius::same(30), line, egui::StrokeKind::Inside);
+}
+
+fn front(ui: &mut Ui, logo: &TextureHandle, card: &Card, face: &Face) {
+    let all = ui.max_rect();
+    let finish = Finish::of(&face.rank);
+    let agent = &face.agents[0].name;
+    stock(ui, all, finish);
+    let mut wall = ui.new_child(egui::UiBuilder::new().max_rect(all));
+    wall.multiply_opacity(0.3);
+    if let Some(map) = face.maps.first() {
+        art::map_splash(&wall, all, &map.name, CornerRadius::ZERO);
     }
+    let light = art::agent_light(ui, agent);
+    stage::glow(ui, pos2(all.center().x + 30.0, all.top() + 230.0), vec2(330.0, 340.0), light, 0.6);
+    let word = agent.to_uppercase();
+    let behind = pos2(all.center().x, all.top() + 74.0);
+    paint_fitted(ui, behind, Align2::CENTER_TOP, &word, 210.0, all.width() - 64.0, Color32::from_white_alpha(46));
+    art::agent_figure(ui, all, agent, all.center().x + 14.0, all.top() + 62.0, 800.0, 1.0);
+    let lower = all.with_min_y(all.top() + 330.0);
+    art::wash_down(ui, lower.with_max_y(all.top() + 540.0), Color32::TRANSPARENT, BG.gamma_multiply(0.93));
+    ui.painter().rect_filled(all.with_min_y(all.top() + 540.0), 0, BG.gamma_multiply(0.93));
+
+    let (left, right) = (all.left() + PAD, all.right() - PAD);
+    egui::Image::new(logo).paint_at(ui, Rect::from_min_size(all.min + vec2(PAD, PAD), vec2(48.0, 32.0)));
+    let emblem = Rect::from_min_size(pos2(right - 84.0, all.top() + 26.0), Vec2::splat(92.0));
+    art::rank_emblem(ui, emblem, &face.rank);
+    let at = |y: f32| pos2(left, all.top() + y);
+    let standing = match rank::label(&face.rank) {
+        label if label == "Unranked" => label,
+        label => format!("{label}, {} RR", face.rank.rr),
+    };
+    let line = ui.painter().text(at(558.0), Align2::LEFT_BOTTOM, standing, theme::semibold(21.0), finish.color);
+    if let Some(title) = &card.title {
+        let beside = pos2(right, line.bottom());
+        ui.painter().text(beside, Align2::RIGHT_BOTTOM, title, theme::medium(17.0), card.accent);
+    }
+    paint_fitted(ui, at(536.0), Align2::LEFT_BOTTOM, &face.name, 72.0, right - left, TEXT);
+    let column = (right - left) / 4.0;
+    for (index, (value, label)) in face.figures.iter().enumerate() {
+        let corner = at(580.0) + vec2(column * index as f32, 0.0);
+        let value = paint_display(ui, corner, Align2::LEFT_TOP, value, 28.0, TEXT);
+        ui.painter().text(value.left_bottom() + vec2(0.0, 3.0), Align2::LEFT_TOP, *label, theme::body(14.0), SOFT);
+    }
+    edge(ui, all, finish);
+}
+
+fn reverse(ui: &Ui, logo: &TextureHandle, face: &Face) {
+    let all = ui.max_rect();
+    let finish = Finish::of(&face.rank);
+    stock(ui, all, finish);
+    stage::glow(ui, pos2(all.center().x, all.top() + 150.0), vec2(300.0, 260.0), finish.color, 0.5);
+    let emblem = Rect::from_center_size(pos2(all.center().x, all.top() + 136.0), Vec2::splat(176.0));
+    art::rank_emblem(ui, emblem, &face.rank);
+    let middle = |y: f32| pos2(all.center().x, all.top() + y);
+    let label = rank::label(&face.rank);
+    paint_fitted(ui, middle(232.0), Align2::CENTER_TOP, &label, 44.0, all.width() - PAD * 2.0, TEXT);
+    let peak = format!("Peak {}, account level {}", rank::label(&face.peak), face.level);
+    ui.painter().text(middle(284.0), Align2::CENTER_TOP, peak, theme::medium(17.0), SOFT);
+
+    let (left, right) = (all.left() + PAD, all.right() - PAD);
+    for (part, (heading, rows)) in
+        [("Most played agents", &face.agents), ("Most played maps", &face.maps)].iter().enumerate()
+    {
+        let left = if part == 0 { left } else { all.center().x + 12.0 };
+        let right = if part == 0 { all.center().x - 12.0 } else { right };
+        let top = all.top() + 344.0;
+        ui.painter().text(pos2(left, top), Align2::LEFT_TOP, *heading, theme::medium(16.0), SOFT);
+        for (index, row) in rows.iter().enumerate() {
+            let y = top + 34.0 + 68.0 * index as f32;
+            let picture = Rect::from_min_size(pos2(left, y), Vec2::splat(52.0));
+            if part == 0 {
+                art::agent_icon(ui, picture, &row.name);
+            } else {
+                art::map_splash(ui, picture, &row.name, theme::CARD);
+            }
+            let x = picture.right() + 12.0;
+            let name = pos2(x, y + 2.0);
+            paint_fitted(ui, name, Align2::LEFT_TOP, &row.name, 23.0, right - x, TEXT);
+            let words = format!("{} ranked, {} won", row.games, format::percent(row.win_rate));
+            ui.painter().text(pos2(x, y + 29.0), Align2::LEFT_TOP, words, theme::body(14.0), SOFT);
+        }
+    }
+    let foot = pos2(right, all.bottom() - 34.0);
+    ui.painter().text(foot, Align2::RIGHT_CENTER, "aventasgaming.com", theme::medium(15.0), SOFT);
+    egui::Image::new(logo).paint_at(ui, Rect::from_min_size(pos2(left, foot.y - 14.0), vec2(42.0, 28.0)));
+    edge(ui, all, finish);
 }
 
 /// Fills the whole of `ui` with `card`.
-pub fn draw(ui: &Ui, logo: &TextureHandle, card: &Card) {
+pub fn draw(ui: &mut Ui, logo: &TextureHandle, card: &Card) {
     let all = ui.max_rect();
     let (map, agent) = match &card.subject {
+        Subject::Player(face) if face.back => return reverse(ui, logo, face),
+        Subject::Player(face) => return front(ui, logo, card, face),
         Subject::Match(game) => (&game.map, &game.agent),
         Subject::Recap(recap) => (&recap.map, recap.best.as_ref().map_or(&recap.agent, |b| &b.name)),
     };
     art::map_splash(ui, all, map, CornerRadius::ZERO);
-    ui.painter().rect_filled(all, 0, BG.gamma_multiply(0.3));
+    ui.painter().rect_filled(all, 0, BG.gamma_multiply(0.45));
+    let light = art::agent_light(ui, agent);
+    stage::glow(ui, all.center() + vec2(40.0, -70.0), vec2(380.0, 380.0), light, 0.5);
     let figure = Rect::from_min_max(pos2(all.left() + 120.0, all.top() + 56.0), pos2(all.right() + 60.0, all.bottom()));
     art::agent_portrait(ui, figure, agent, 1.35, CornerRadius::ZERO);
     art::wash_down(ui, all.with_max_y(all.top() + 130.0), BG.gamma_multiply(0.8), Color32::TRANSPARENT);
@@ -151,7 +306,7 @@ pub fn draw(ui: &Ui, logo: &TextureHandle, card: &Card) {
         painter.text(below, Align2::RIGHT_TOP, title, theme::medium(15.0), card.accent);
     }
 
-    let words = words(card);
+    let Some(words) = words(card) else { return };
     let at = |y: f32| Pos2::new(left, all.top() + y);
     paint_display(ui, at(376.0), Align2::LEFT_TOP, &words.heading, 30.0, TEXT);
     // Long tallies shrink rather than run off the edge.

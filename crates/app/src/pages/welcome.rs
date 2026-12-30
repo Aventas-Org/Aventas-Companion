@@ -1,13 +1,15 @@
 use aventas_core::goals::{Goal, Kind};
 use aventas_core::settings::Settings;
-use eframe::egui::{Align, CornerRadius, Layout, ScrollArea, Ui, vec2};
+use eframe::egui::{Align, Layout, ScrollArea, Ui, vec2};
 
 use super::goals::add;
 use super::settings::{discord, play, weekly};
-use crate::art;
+use crate::chrome::MARGIN;
 use crate::state::{Action, Data, View};
-use crate::theme::{self, BG, MUTED, NOTICE, SOFT};
-use crate::widgets::{display, primary, quiet, switch, text};
+use crate::theme::{self, MUTED, NOTICE, SOFT};
+use crate::widgets::{Scene, display, primary, quiet, set, switch, text};
+
+const WIDTH: f32 = 600.0;
 
 /// What a member sees once, right after signing in for the first time.
 pub fn welcome(
@@ -20,8 +22,9 @@ pub fn welcome(
     actions: &mut Vec<Action>,
 ) {
     let room = ui.max_rect();
-    art::map_splash(ui, room, "Ascent", CornerRadius::ZERO);
-    ui.painter().rect_filled(room, 0, BG.gamma_multiply(0.86));
+    // A new face for each step.
+    let agent = if view.welcome_goal { "Raze" } else { "Omen" };
+    set(ui, Scene { map: Some("Ascent"), agent: Some(agent) });
     // Goals need a competitive match to start from, which new members lack.
     let measured = match (&data.dashboard.data, &data.matches.data) {
         (Some(dashboard), Some(list)) => {
@@ -31,17 +34,17 @@ pub fn welcome(
         _ => None,
     };
     ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-        ui.add_space((room.height() * 0.13).max(64.0));
+        ui.add_space((room.height() * 0.11).max(84.0));
         ui.horizontal(|ui| {
-            ui.add_space(((room.width() - 620.0) / 2.0).max(32.0));
-            ui.allocate_ui_with_layout(vec2(620.0, 0.0), Layout::top_down(Align::Min), |ui| {
-                ui.set_width(620.0);
+            ui.add_space(MARGIN);
+            ui.allocate_ui_with_layout(vec2(WIDTH, 0.0), Layout::top_down(Align::Min), |ui| {
+                ui.set_width(WIDTH);
                 if let Some(notice) = notice {
                     ui.label(text(notice, theme::body(14.0), NOTICE));
                 }
                 match (view.welcome_goal, measured) {
                     (true, Some((rank, matches))) => {
-                        ui.label(display("Pick something to aim for", 40.0));
+                        ui.label(display("Pick something to aim for", 64.0));
                         ui.label(text(
                             "Companion tracks it from your matches. You can change it any time under Goals.",
                             theme::body(16.0),
@@ -68,7 +71,7 @@ pub fn welcome(
 }
 
 fn choices(ui: &mut Ui, settings: &mut Settings, more: bool, actions: &mut Vec<Action>) {
-    ui.label(display("You're signed in", 40.0));
+    ui.label(display("You're signed in", 64.0));
     ui.label(text("Choose what Companion does while you play.", theme::body(16.0), SOFT));
     ui.add_space(24.0);
     let mut changed = switch(

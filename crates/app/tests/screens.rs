@@ -7,7 +7,7 @@
 use aventas_companion::app::{App, Mode};
 use aventas_companion::art::Art;
 use aventas_companion::share::{self, Card, Studio, Subject};
-use aventas_companion::state::Page;
+use aventas_companion::state::{Page, Telling};
 use aventas_companion::{recap, theme, update_window};
 use aventas_core::api::{Api, ApiError, Reply, Transport};
 use aventas_core::demo::{Demo, EmptyMember};
@@ -16,6 +16,7 @@ use aventas_core::model::MatchResult;
 use aventas_core::recap::{Recap, Span};
 use aventas_core::update::{Release, UpdateError};
 use eframe::egui::UiBuilder;
+use eframe::egui::accesskit::Toggled;
 use egui_kittest::{
     Harness,
     kittest::{NodeT, Queryable},
@@ -93,7 +94,7 @@ fn shoot<T>(window: &mut Harness<'static, T>, name: &str) {
 }
 
 #[test]
-fn the_rail_reaches_every_page() {
+fn the_menu_reaches_every_page() {
     let mut window = sample();
     window.get_by_label("Most played agents");
     for (page, label) in Page::NAV {
@@ -106,8 +107,8 @@ fn the_rail_reaches_every_page() {
 
 /// Everything on the overview, including what usually needs scrolling.
 #[test]
-fn the_overview_shows_its_side_panel() {
-    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1300.0]);
+fn the_overview_leads_to_progress() {
+    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 2500.0]);
     window.get_by_label("Rank over time");
     window.get_by_label("What stands out");
     shoot(&mut window, "overview-tall");
@@ -118,7 +119,7 @@ fn the_overview_shows_its_side_panel() {
 
 #[test]
 fn a_match_opens_on_a_page_of_its_own() {
-    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1500.0]);
+    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 2200.0]);
     go(&mut window, Page::Matches);
     window.get_all_by_label_contains("Match Win on Bind as Jett").next().unwrap().click();
     window.run_steps(4);
@@ -245,6 +246,7 @@ fn player_search_opens_a_public_profile() {
     window.run_steps(2);
     window.get_by_label("Search").click();
     window.run_steps(4);
+    shoot(&mut window, "player-found");
     window.get_by_label_contains("Player Nova#AVNT").click();
     window.run_steps(4);
     window.get_by_label("Top maps");
@@ -386,7 +388,7 @@ fn the_level_waits_for_every_match() {
 
 #[test]
 fn every_insight_is_listed() {
-    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1500.0]);
+    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 2500.0]);
     window.get_by_label("All insights").click();
     window.run_steps(4);
     assert_eq!(app(&mut window).page(), &Page::Insights);
@@ -474,6 +476,10 @@ fn fits_the_smallest_window() {
     for (page, label) in Page::NAV {
         go(&mut window, page);
         for node in window.query_all_by_label_contains("") {
+            // The line-up of agents and maps is longer than the window and scrolls.
+            if node.accesskit_node().label().is_some_and(|label| label.starts_with("Show ")) {
+                continue;
+            }
             let rect = node.rect();
             assert!(rect.right() <= 1000.0, "{label}: {node:?} runs off the window at {rect:?}");
         }
@@ -724,6 +730,11 @@ fn the_update_window_offers_to_install() {
         let mut window =
             Harness::builder().with_pixels_per_point(scale()).with_size(update_window::SIZE).build_ui_state(
                 move |ui, choice: &mut Option<update_window::Choice>| {
+                    if let Some(dir) = std::env::var_os("AVENTAS_ART")
+                        && ui.ctx().data(|d| d.get_temp::<Art>(eframe::egui::Id::NULL)).is_none()
+                    {
+                        Art::install(ui.ctx(), dir.into());
+                    }
                     theme::install(ui.ctx());
                     *choice = update_window::draw(ui, "9.0.0", &notes).or(*choice);
                 },
@@ -796,7 +807,7 @@ fn a_match_opens_into_its_scoreboard_rounds_and_stats() {
         go(&mut window, latest_match());
         assert_eq!(window.query_all_by_label_contains("Round ").count(), 21);
         for (tab, expected) in
-            [("Scoreboard", "Your team, 13 rounds"), ("Rounds", "Kills in order"), ("Your stats", "Your duels")]
+            [("Scoreboard", "Your team, 13 rounds"), ("Rounds", "Play"), ("Your stats", "Your duels")]
         {
             window.get_by_label(tab).click();
             window.run_steps(4);
@@ -810,13 +821,88 @@ fn a_match_opens_into_its_scoreboard_rounds_and_stats() {
 }
 
 #[test]
+fn the_best_round_plays_from_the_top_of_the_match() {
+    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1400.0]);
+    go(&mut window, latest_match());
+    window.get_by_label("Play your best round").click();
+    window.run_steps(4);
+    shoot(&mut window, "best-round");
+    // A won 1v4 beats the round with four kills.
+    window.get_by_label("Round 20");
+    window.get_by_label("Pause");
+    let time = |window: &Window| window.get_by_label_contains("Round time ").accesskit_node().label();
+    let before = time(&window);
+    window.run_steps(60);
+    assert_ne!(before, time(&window), "it is playing");
+}
+
+#[test]
+fn a_match_shows_its_halves_and_who_led_it() {
+    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1600.0]);
+    go(&mut window, latest_match());
+    window.get_by_label("Defending, 7\u{2013}5");
+    window.get_by_label("Attacking, 6\u{2013}3");
+    window.get_by_label("Scoreboard").click();
+    window.run_steps(4);
+    assert_eq!(window.query_all_by_label_contains("Match MVP").count(), 1);
+    assert_eq!(window.query_all_by_label_contains("Team MVP").count(), 1);
+    window.get_by_label_contains("First kills: your team ");
+    shoot(&mut window, "scoreboard-tall");
+}
+
+#[test]
+fn overtime_gets_its_own_part_of_the_rounds() {
+    let games = Api::new(Demo::default()).matches(0, 200).unwrap().matches;
+    let long = games.into_iter().find(|m| m.rounds_won + m.rounds_lost > 24).expect("a sample match in overtime");
+    for (size, name) in [([1240.0, 900.0], "overtime"), ([1000.0, 900.0], "narrow-overtime")] {
+        let mut window = open(Demo::default(), Mode::Sample, size);
+        go(&mut window, Page::Match(long.id.clone()));
+        window.get_by_label_contains("overtime, ");
+        let words = window.get_by_label_contains("Overtime, ").rect();
+        assert!(words.right() <= size[0], "{words:?}");
+        shoot(&mut window, name);
+    }
+}
+
+#[test]
 fn a_round_can_be_picked_from_the_overview() {
     let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1300.0]);
     go(&mut window, latest_match());
     window.get_by_label_contains("Round 5, ").click();
     window.run_steps(4);
     window.get_by_label("Round 5");
+    window.get_by_label("Play");
+}
+
+/// Rounds as they come when nobody's position was recorded.
+struct Unplaced(Demo);
+impl Transport for Unplaced {
+    fn send(&self, path: &str, body: Option<&serde_json::Value>) -> Result<Reply, ApiError> {
+        let mut reply = self.0.send(path, body)?;
+        let mut value: serde_json::Value = serde_json::from_str(&reply.body).expect("sample data is JSON");
+        for round in value.pointer_mut("/lobby/rounds").and_then(|r| r.as_array_mut()).into_iter().flatten() {
+            let round = round.as_object_mut().expect("a round");
+            round.remove("plant");
+            round.remove("defuse");
+            for kill in round["kills"].as_array_mut().expect("its kills") {
+                let kill = kill.as_object_mut().expect("a kill");
+                kill.remove("stands");
+                kill.remove("fell");
+            }
+        }
+        reply.body = value.to_string();
+        Ok(reply)
+    }
+}
+
+#[test]
+fn a_round_without_positions_still_lists_its_kills() {
+    let mut window = open(Unplaced(Demo::default()), Mode::Sample, [1240.0, 1300.0]);
+    go(&mut window, latest_match());
+    window.get_by_label("Rounds").click();
+    window.run_steps(4);
     window.get_by_label("Kills in order");
+    assert!(window.query_by_label("Play").is_none());
 }
 
 /// Matches as the website sends them today, without rounds.
@@ -852,4 +938,237 @@ fn offline_sign_out_warns_that_the_website_session_was_not_ended() {
         window.query_all_by_label_contains("couldn't end the session on the website").next().is_some(),
         "offline sign-out should explain that the website session may still be active"
     );
+}
+
+/// Every map the sample was played on, at the size most people have.
+#[test]
+fn a_round_can_be_played_back_on_its_map() {
+    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1400.0]);
+    go(&mut window, latest_match());
+    window.get_by_label("Rounds").click();
+    window.run_steps(4);
+    window.get_by_label_contains("Round 5, ").click();
+    window.run_steps(4);
+    let selected = |window: &Window| {
+        let mut rows = window.query_all_by_label_contains(" v ");
+        rows.position(|row| row.accesskit_node().toggled() == Some(Toggled::True))
+    };
+    assert_eq!(selected(&window), Some(0), "opens at the first moment");
+    shoot(&mut window, "replay");
+    window.get_by_label("Next").click();
+    window.run_steps(4);
+    assert_eq!(selected(&window), Some(1));
+    window.key_press(eframe::egui::Key::ArrowRight);
+    window.run_steps(4);
+    assert_eq!(selected(&window), Some(2));
+    // Follow a teammate, then go back to the member.
+    let follow = |window: &Window| window.query_by_label_contains("Pick them again to go back to you").is_some();
+    window
+        .get_all_by_label_contains("on the other team")
+        .find(|n| n.accesskit_node().role() == eframe::egui::accesskit::Role::Button)
+        .unwrap()
+        .click();
+    window.run_steps(4);
+    assert!(follow(&window));
+    window.get_by_label("Play").click();
+    window.run_steps(30);
+    window.get_by_label("Pause").click();
+    window.run_steps(4);
+    shoot(&mut window, "replay-playing");
+    window.get_by_label("Zoom in").click();
+    window.run_steps(60);
+    shoot(&mut window, "replay-close");
+    window.get_by_label("Show the whole map").click();
+    window.get_by_label("Next round").click();
+    window.run_steps(4);
+    window.get_by_label("Round 6");
+    assert_eq!(selected(&window), Some(0), "another round starts over");
+}
+
+#[test]
+fn your_stats_count_the_utility_used() {
+    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1900.0]);
+    go(&mut window, latest_match());
+    window.get_by_label("Your stats").click();
+    window.run_steps(4);
+    window.get_by_label("Utility you used");
+    shoot(&mut window, "utility");
+}
+
+/// At the size the app opens in, picking a round shows its map and controls.
+#[test]
+fn picking_a_round_brings_the_map_into_view() {
+    for (size, name) in
+        [([1240.0, 800.0], "replay-window"), ([1000.0, 640.0], "small-replay"), ([1920.0, 1080.0], "wide-replay")]
+    {
+        let mut window = open(Demo::default(), Mode::Sample, size);
+        go(&mut window, latest_match());
+        // The rounds start below the smallest window.
+        if size[1] < 700.0 {
+            scroll_match(&mut window, 300.0);
+        }
+        window.get_by_label("Rounds").click();
+        window.run_steps(4);
+        window.get_by_label_contains("Round 5, ").click();
+        window.run_steps(40);
+        let play = window.get_by_label("Play").rect();
+        assert!(play.top() > 300.0 && play.bottom() < size[1], "{name}: {play:?}");
+        shoot(&mut window, name);
+    }
+}
+
+#[test]
+fn every_map_has_a_replay() {
+    let mut seen: Vec<String> = Vec::new();
+    for game in Api::new(Demo::default()).matches(0, 200).unwrap().matches {
+        if seen.contains(&game.map) {
+            continue;
+        }
+        let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1400.0]);
+        go(&mut window, Page::Match(game.id));
+        window.get_by_label("Rounds").click();
+        window.run_steps(4);
+        window.get_by_label_contains("Round 8, ").click();
+        window.run_steps(4);
+        for _ in 0..4 {
+            window.get_by_label("Next").click();
+            window.run_steps(3);
+        }
+        window.get_by_label("Show place names").click();
+        window.run_steps(3);
+        shoot(&mut window, &format!("replay-{}", game.map.to_lowercase()));
+        seen.push(game.map);
+    }
+    assert!(seen.len() >= 8, "{seen:?}");
+}
+
+/// The sample window with a graphics adapter, where there is one.
+fn drawn(size: [f32; 2]) -> Window {
+    let mut window = open(Demo::default(), Mode::Sample, size);
+    if std::env::var_os("AVENTAS_SHOTS").is_some() {
+        let setup = egui_kittest::wgpu::default_wgpu_setup();
+        let graphics = egui_kittest::wgpu::create_render_state(setup, Default::default());
+        app(&mut window).draw_with(graphics, std::env::var_os("AVENTAS_ART").map(Into::into));
+        go(&mut window, Page::Card);
+    }
+    window
+}
+
+fn tell(window: &mut Window, scene: usize, seconds: f32) {
+    app(window).tell(Telling { scene, seconds, paused: true });
+    window.run_steps(3);
+}
+
+#[test]
+fn a_story_is_told_scene_by_scene() {
+    let mut window = drawn([1240.0, 800.0]);
+    go(&mut window, Page::Overview);
+    shoot(&mut window, "overview-card");
+    window.get_by_label("Play your story").click();
+    window.run_steps(4);
+    assert_eq!(app(&mut window).page(), &Page::Story);
+    let facts = [
+        ("story-matches", "So far you've played 42 matches"),
+        ("story-agent", "Your go-to agent is Jett"),
+        ("story-map", "The map you win most on is"),
+        ("story-climb", "Your highest point was Ascendant 1"),
+        ("story-best", "Your best match"),
+        ("story-run", "At your hottest, you won"),
+    ];
+    for (scene, (name, fact)) in facts.into_iter().enumerate() {
+        tell(&mut window, scene, 5.0);
+        window.get_by_label_contains(fact);
+        shoot(&mut window, name);
+    }
+    window.key_press(eframe::egui::Key::ArrowRight);
+    window.run_steps(4);
+    tell(&mut window, 6, 5.0);
+    window.get_by_label("Share your card");
+    shoot(&mut window, "story-card");
+    window.ctx.all_styles_mut(|style| style.animation_time = 0.1);
+    tell(&mut window, 6, 0.25);
+    shoot(&mut window, "story-card-arriving");
+    window.ctx.all_styles_mut(|style| style.animation_time = 0.0);
+    window.get_by_label("Play again").click();
+    window.run_steps(4);
+    window.get_by_label_contains("So far you've played");
+    window.get_by_label("Close story").click();
+    window.run_steps(4);
+    assert_eq!(app(&mut window).page(), &Page::Overview);
+}
+
+#[test]
+fn a_story_moves_on_by_itself_until_paused() {
+    let mut window = sample();
+    // The harness turns animations off, and without them a story stands still.
+    window.ctx.all_styles_mut(|style| style.animation_time = 0.1);
+    go(&mut window, Page::Story);
+    app(&mut window).tell(Telling { scene: 0, seconds: 6.99, paused: false });
+    window.run_steps(6);
+    window.get_by_label_contains("Your go-to agent");
+    window.get_by_label("Pause").click();
+    window.run_steps(4);
+    app(&mut window).tell(Telling { scene: 1, seconds: 6.99, paused: true });
+    window.run_steps(6);
+    window.get_by_label_contains("Your go-to agent");
+    window.get_by_label("Play");
+}
+
+#[test]
+fn a_player_without_matches_has_no_story_or_card_yet() {
+    let mut window = open(EmptyMember, Mode::Member, [1000.0, 640.0]);
+    go(&mut window, Page::Story);
+    window.get_by_label("Your story starts soon");
+    go(&mut window, Page::Card);
+    window.get_by_label("No card yet");
+}
+
+#[test]
+fn the_card_can_be_turned_over_and_shared() {
+    let mut window = drawn([1240.0, 800.0]);
+    go(&mut window, Page::Card);
+    window.get_by_label("Diamond finish");
+    window.get_by_label("126 RR to the Ascendant finish.");
+    shoot(&mut window, "your-card");
+    window.get_by_label("Turn it over").click();
+    window.run_steps(12);
+    shoot(&mut window, "your-card-back");
+    if std::env::var_os("AVENTAS_SHOTS").is_some() {
+        window.get_by_label("Your card, Diamond finish, showing its back");
+    }
+    window.get_by_label("Share this side").click();
+    window.run_steps(4);
+    window.get_by_label("Stop sharing");
+}
+
+#[test]
+fn an_agent_or_map_is_picked_for_the_stage() {
+    let mut window = sample();
+    go(&mut window, Page::Agents);
+    window.get_by_label_contains("Jett on stage");
+    window.get_by_label("Show Raze").click();
+    window.run_steps(8);
+    window.get_by_label_contains("Raze on stage: 6 ranked matches");
+    shoot(&mut window, "agents-raze");
+    go(&mut window, Page::Maps);
+    window.get_by_label("Show Split").click();
+    window.run_steps(8);
+    window.get_by_label_contains("Split on stage");
+    shoot(&mut window, "maps-split");
+}
+
+#[test]
+fn the_new_screens_fit_the_smallest_window() {
+    let mut window = drawn([1000.0, 640.0]);
+    go(&mut window, Page::Card);
+    shoot(&mut window, "small-card");
+    go(&mut window, Page::Story);
+    for scene in 0..7 {
+        tell(&mut window, scene, 5.0);
+        shoot(&mut window, &format!("small-story-{scene}"));
+    }
+    for side in ["Share your card", "Play again", "Back to Overview"] {
+        let seen = window.get_by_label(side).rect();
+        assert!(seen.right() < 1000.0 && seen.bottom() < 610.0, "{side} is cut off");
+    }
 }

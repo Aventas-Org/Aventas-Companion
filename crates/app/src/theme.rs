@@ -64,8 +64,8 @@ pub fn logo(ctx: &egui::Context) -> egui::TextureHandle {
 pub const RADIUS: CornerRadius = CornerRadius::same(10);
 /// Pictures and panels.
 pub const CARD: CornerRadius = CornerRadius::same(14);
-/// Buttons, which are always 32 high.
-pub const PILL: CornerRadius = CornerRadius::same(16);
+/// Buttons, which are always 38 high.
+pub const PILL: CornerRadius = CornerRadius::same(19);
 
 fn family(name: &str) -> FontFamily {
     FontFamily::Name(name.into())
@@ -81,6 +81,11 @@ pub fn medium(size: f32) -> FontId {
 
 pub fn semibold(size: f32) -> FontId {
     FontId::new(size, family("semibold"))
+}
+
+/// Wide and heavy, for names and the figures that matter most.
+pub fn poster(size: f32) -> FontId {
+    FontId::new(size, family("poster"))
 }
 
 /// Inter Medium with fixed-width digits, for figures that line up.
@@ -103,6 +108,12 @@ pub fn install(ctx: &egui::Context) {
         chain.extend(fallback.iter().cloned());
         fonts.families.insert(family, chain);
     }
+    let archivo = FontData::from_static(include_bytes!("../assets/fonts/Archivo-ExpandedExtraBold.ttf"));
+    fonts.font_data.insert("archivo".into(), Arc::new(archivo));
+    // Letters it lacks come from Inter's heaviest.
+    let mut chain = vec!["archivo".to_owned(), "inter-semibold".to_owned()];
+    chain.extend(fallback);
+    fonts.families.insert(family("poster"), chain);
     ctx.set_fonts(fonts);
     ctx.set_theme(Theme::Dark);
 
@@ -116,7 +127,7 @@ pub fn install(ctx: &egui::Context) {
         ]
         .into();
         style.spacing.item_spacing = Vec2::new(8.0, 8.0);
-        style.spacing.button_padding = Vec2::new(14.0, 7.0);
+        style.spacing.button_padding = Vec2::new(16.0, 7.0);
         style.spacing.interact_size.y = 32.0;
         style.interaction.selectable_labels = false;
 

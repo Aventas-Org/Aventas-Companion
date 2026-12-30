@@ -1,19 +1,20 @@
-//! The window's own frame: pages down the left, window buttons floating at the
-//! top right in place of the Windows title bar, and edges that resize.
+//! The window's own frame: the pages in large type across the top, window
+//! buttons in place of the Windows title bar, and edges that resize.
 
 use eframe::egui::{
-    self, Align, Align2, Area, Color32, CursorIcon, Id, Layout, Order, Painter, PointerButton, Pos2, Rect,
-    ResizeDirection, Role, Sense, Stroke, StrokeKind, TextureHandle, Ui, UiBuilder, Vec2, ViewportCommand, WidgetInfo,
-    pos2, vec2,
+    self, Align, Align2, Area, Color32, CursorIcon, Id, Layout, Order, PointerButton, Rect, ResizeDirection, Role,
+    Sense, Stroke, StrokeKind, TextureHandle, Ui, UiBuilder, Vec2, ViewportCommand, WidgetInfo, pos2, vec2,
 };
 
+use crate::stage;
 use crate::state::{Action, Page};
 use crate::theme::{self, BG, HOVER, LOSS, SOFT, TEXT, WIN};
-use crate::widgets::{focus_ring, text};
+use crate::widgets::focus_ring;
 
-/// Width of the page list.
-pub const RAIL: f32 = 84.0;
-const STRIP: f32 = 56.0;
+/// The space beside every page.
+pub const MARGIN: f32 = 40.0;
+pub const FOOTER: f32 = 38.0;
+const STRIP: f32 = 68.0;
 const BUTTON: f32 = 44.0;
 const EDGE: f32 = 5.0;
 
@@ -63,110 +64,13 @@ fn layer(ui: &Ui, name: &str, rect: Rect, add: impl FnOnce(&mut Ui, Rect)) {
         });
 }
 
-/// Every page, one click away. The page's picture shows through.
-pub fn rail(ui: &Ui, logo: &TextureHandle, current: &Page, playing: bool, actions: &mut Vec<Action>) {
-    let window = ui.ctx().content_rect();
-    layer(ui, "rail", window.with_max_x(window.left() + RAIL), |ui, rail| {
-        ui.painter().rect_filled(rail, 0, BG.gamma_multiply(0.72));
-        ui.painter().vline(rail.right() - 0.5, rail.y_range(), Stroke::new(1.0, Color32::from_white_alpha(20)));
-        let mark = Rect::from_center_size(pos2(rail.center().x, rail.top() + 34.0), vec2(30.0, 20.0));
-        egui::Image::new(logo).paint_at(ui, mark);
-        let size = vec2(68.0, 53.0);
-        let mut y = rail.top() + 64.0;
-        for (page, label) in Page::NAV {
-            // Settings waits at the bottom, apart from the player's own pages.
-            if page == Page::Settings {
-                y = rail.bottom() - size.y - 8.0;
-            }
-            let rect = Rect::from_min_size(pos2(rail.center().x - size.x / 2.0, y), size);
-            y += size.y + 4.0;
-            if entry(ui, rect, &page, label, page == *current, playing && page == Page::Live) {
-                actions.push(Action::Go(page));
-            }
-        }
-    });
-}
-
-fn entry(ui: &Ui, rect: Rect, page: &Page, label: &str, on: bool, mark: bool) -> bool {
-    let response = ui.interact(rect, ui.scope_id().with(label), Sense::click());
-    response.widget_info(|| WidgetInfo::selected(Role::Button, true, on, label));
-    let color = if on {
-        ui.painter().rect_filled(rect, 12, theme::accent(ui.ctx()));
-        BG
-    } else if response.hovered() {
-        ui.painter().rect_filled(rect, 12, Color32::from_white_alpha(18));
-        TEXT
-    } else {
-        SOFT
-    };
-    let icon = Rect::from_center_size(pos2(rect.center().x, rect.top() + 19.0), Vec2::splat(20.0));
-    draw_icon(ui.painter(), icon.min, page, Stroke::new(1.6, color));
-    if mark {
-        ui.painter().circle(icon.right_top() + vec2(3.0, 0.0), 4.0, WIN, Stroke::new(2.0, BG));
-    }
-    let words = pos2(rect.center().x, rect.bottom() - 12.0);
-    ui.painter().text(words, Align2::CENTER_CENTER, label, theme::medium(11.5), color);
-    focus_ring(ui, &response);
-    response.on_hover_cursor(CursorIcon::PointingHand).clicked()
-}
-
-/// Line drawings on a 20 by 20 grid.
-fn draw_icon(painter: &Painter, origin: Pos2, page: &Page, line: Stroke) {
-    let at = |x: f32, y: f32| origin + vec2(x, y);
-    let path = |points: &[(f32, f32)]| _ = painter.line(points.iter().map(|p| at(p.0, p.1)).collect(), line);
-    let ring = |x, y, r| _ = painter.circle_stroke(at(x, y), r, line);
-    match page {
-        Page::Overview => path(&[(3.0, 9.0), (10.0, 3.0), (17.0, 9.0), (17.0, 17.0), (3.0, 17.0), (3.0, 9.0)]),
-        Page::Live => {
-            ring(10.0, 10.0, 7.0);
-            ring(10.0, 10.0, 2.8);
-        }
-        Page::Matches => [4.0, 10.0, 16.0].iter().for_each(|y| path(&[(3.0, *y), (17.0, *y)])),
-        Page::Agents => {
-            ring(10.0, 6.5, 3.6);
-            let shoulders: Vec<_> = (0..=16)
-                .map(|step| {
-                    let turn = std::f32::consts::PI * step as f32 / 16.0;
-                    (10.0 - 7.0 * turn.cos(), 17.5 - 5.0 * turn.sin())
-                })
-                .collect();
-            path(&shoulders);
-        }
-        Page::Maps => {
-            path(&[(3.0, 5.0), (8.0, 3.0), (12.0, 5.0), (17.0, 3.0), (17.0, 15.0), (12.0, 17.0), (8.0, 15.0)]);
-            path(&[(8.0, 15.0), (3.0, 17.0), (3.0, 5.0)]);
-            path(&[(8.0, 3.0), (8.0, 15.0)]);
-            path(&[(12.0, 5.0), (12.0, 17.0)]);
-        }
-        Page::Progress => path(&[(3.0, 16.0), (8.0, 10.0), (11.0, 13.0), (17.0, 4.0)]),
-        // A medal on its ribbon.
-        Page::Grind => {
-            ring(10.0, 13.0, 4.6);
-            path(&[(7.4, 9.0), (4.5, 2.5), (15.5, 2.5), (12.6, 9.0)]);
-        }
-        Page::Goals => path(&[(5.0, 18.0), (5.0, 3.0), (16.0, 3.0), (13.0, 7.0), (16.0, 11.0), (5.0, 11.0)]),
-        Page::Players => {
-            ring(9.0, 9.0, 5.8);
-            path(&[(13.2, 13.2), (17.5, 17.5)]);
-        }
-        _ => {
-            for (y, knob) in [(6.0, 13.0), (14.0, 7.0)] {
-                path(&[(3.0, y), (knob - 2.4, y)]);
-                ring(knob, y, 2.4);
-                path(&[(knob + 2.4, y), (17.0, y)]);
-            }
-        }
-    }
-}
-
-/// The strip across the top of the window: it moves the window and holds
-/// `notice` and the window buttons. `cover` is how far the page under it has
+/// The strip across the top of the window: it moves the window and holds the
+/// pages and the window buttons. `cover` is how far the page under it has
 /// scrolled, from 0 to 1.
-pub fn strip(ui: &Ui, left: f32, cover: f32, playing: bool, notice: impl FnOnce(&mut Ui)) {
+pub fn strip(ui: &Ui, cover: f32, content: impl FnOnce(&mut Ui, Rect)) {
     let window = ui.ctx().content_rect();
-    let area = Rect::from_min_max(pos2(window.left() + left, window.top()), pos2(window.right(), window.top() + STRIP));
-    layer(ui, "strip", area, |ui, bar| {
-        ui.painter().rect_filled(bar, 0, BG.gamma_multiply(0.985 * cover));
+    layer(ui, "strip", window.with_max_y(window.top() + STRIP), |ui, bar| {
+        ui.painter().rect_filled(bar, 0, BG.gamma_multiply(0.97 * cover));
         // First, so the controls drawn over it win the pointer.
         let handle = ui.interact(bar, ui.scope_id().with("window-drag"), Sense::click_and_drag());
         if handle.double_clicked() {
@@ -176,20 +80,105 @@ pub fn strip(ui: &Ui, left: f32, cover: f32, playing: bool, notice: impl FnOnce(
         }
         let buttons = bar.with_min_x(bar.right() - BUTTON * 3.0);
         let row = Layout::right_to_left(Align::Center);
-        let ui = &mut ui.new_child(UiBuilder::new().max_rect(buttons).layout(row));
-        ui.spacing_mut().item_spacing.x = 0.0;
-        window_buttons(ui);
-        let free = Rect::from_min_max(bar.min + vec2(40.0, 0.0), buttons.left_bottom());
-        let row = Layout::left_to_right(Align::Center);
-        let ui = &mut ui.new_child(UiBuilder::new().max_rect(free).layout(row));
-        ui.spacing_mut().item_spacing.x = 8.0;
-        notice(ui);
-        if playing && ui.available_width() > 170.0 {
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.add_space(12.0);
-                ui.label(text("VALORANT is running", theme::body(13.0), SOFT));
-            });
+        let corner = &mut ui.new_child(UiBuilder::new().max_rect(buttons).layout(row));
+        corner.spacing_mut().item_spacing.x = 0.0;
+        window_buttons(corner);
+        content(ui, bar.with_max_x(buttons.left()));
+    });
+}
+
+/// Every page by name, as large as the window allows. The open one is lit from
+/// below in the colour of whoever the page is about.
+pub fn pages(ui: &mut Ui, bar: Rect, logo: &TextureHandle, current: &Page, playing: bool, actions: &mut Vec<Action>) {
+    let mark = Rect::from_center_size(pos2(bar.left() + MARGIN + 17.0, bar.center().y), vec2(36.0, 24.0));
+    egui::Image::new(logo).paint_at(ui, mark);
+    let tools = Rect::from_center_size(pos2(bar.right() - 26.0, bar.center().y), Vec2::splat(40.0));
+    let names = &Page::NAV[..Page::NAV.len() - 1];
+    let room = tools.left() - 16.0 - (mark.right() + 26.0);
+    // Laid out once at a known size, then as large as the room takes.
+    let measure = |size: f32| -> Vec<f32> {
+        names
+            .iter()
+            .map(|(_, name)| {
+                let galley = ui.painter().layout_no_wrap((*name).to_owned(), theme::poster(size), TEXT);
+                galley.size().x + size * 1.5
+            })
+            .collect()
+    };
+    let size = (room / measure(20.0).iter().sum::<f32>() * 20.0).min((bar.width() / 70.0).clamp(17.5, 22.0)) - 0.1;
+    let mut x = mark.right() + 26.0;
+    let mut lit = None;
+    for ((page, name), width) in names.iter().zip(measure(size)) {
+        let rect = Rect::from_min_max(pos2(x, bar.top()), pos2(x + width, bar.bottom()));
+        x = rect.right();
+        let on = page == current;
+        let response = ui.interact(rect, ui.scope_id().with(name), Sense::click());
+        response.widget_info(|| WidgetInfo::selected(Role::Button, true, on, *name));
+        let ink = if on || response.hovered() { TEXT } else { SOFT.gamma_multiply(0.72) };
+        let word = ui.painter().text(rect.center(), Align2::CENTER_CENTER, name, theme::poster(size), ink);
+        if on {
+            lit = Some(word);
         }
+        if playing && *page == Page::Live {
+            ui.painter().circle_filled(word.right_top() + vec2(4.0, 3.0), 4.0, WIN);
+        }
+        focus_ring(ui, &response);
+        if response.on_hover_cursor(CursorIcon::PointingHand).clicked() {
+            actions.push(Action::Go(page.clone()));
+        }
+    }
+    if let Some(word) = lit {
+        spotlight(ui, bar, word);
+    }
+    settings(ui, tools, *current == Page::Settings, actions);
+}
+
+/// One light, which slides to the page that was picked.
+fn spotlight(ui: &mut Ui, bar: Rect, word: Rect) {
+    let glide = |name: &str, goal: f32| match ui.style().animation_time {
+        0.0 => goal,
+        _ => ui.ctx().animate_value_with_time(Id::unique(name), goal, 0.22),
+    };
+    let (middle, half) = (glide("lit-middle", word.center().x), glide("lit-half", word.width() / 2.0));
+    let light = stage::light(ui);
+    let floor = bar.bottom() - 9.0;
+    let clipped = &mut ui.new_child(UiBuilder::new().max_rect(bar));
+    clipped.set_clip_rect(bar.with_max_y(floor));
+    stage::glow(clipped, pos2(middle, floor), vec2(half * 1.7, 38.0), light, 0.42);
+    let line = Rect::from_min_max(pos2(middle - half, floor - 1.5), pos2(middle + half, floor + 1.5));
+    ui.painter().rect_filled(line, 2, light);
+}
+
+fn settings(ui: &Ui, rect: Rect, on: bool, actions: &mut Vec<Action>) {
+    let response = ui.interact(rect, ui.scope_id().with("Settings"), Sense::click());
+    response.widget_info(|| WidgetInfo::selected(Role::Button, true, on, "Settings"));
+    if on || response.hovered() {
+        ui.painter().circle_filled(rect.center(), 20.0, Color32::from_white_alpha(if on { 40 } else { 20 }));
+    }
+    let line = Stroke::new(1.6, if on || response.hovered() { TEXT } else { SOFT });
+    let at = |x: f32, y: f32| rect.center() + vec2(x - 10.0, y - 10.0);
+    for (y, knob) in [(6.0, 13.0), (14.0, 7.0)] {
+        ui.painter().line_segment([at(3.0, y), at(knob - 2.4, y)], line);
+        ui.painter().circle_stroke(at(knob, y), 2.4, line);
+        ui.painter().line_segment([at(knob + 2.4, y), at(17.0, y)], line);
+    }
+    focus_ring(ui, &response);
+    let response = response.on_hover_cursor(CursorIcon::PointingHand).on_hover_text("Settings");
+    if response.clicked() {
+        actions.push(Action::Go(Page::Settings));
+    }
+}
+
+/// A line along the bottom of the window for what the player should know about
+/// everything above it.
+pub fn footer(ui: &Ui, add: impl FnOnce(&mut Ui)) {
+    let window = ui.ctx().content_rect();
+    layer(ui, "footer", window.with_min_y(window.bottom() - FOOTER), |ui, bar| {
+        ui.painter().rect_filled(bar, 0, BG);
+        ui.painter().hline(bar.x_range(), bar.top() + 0.5, Stroke::new(1.0, Color32::from_white_alpha(26)));
+        let row = bar.shrink2(vec2(MARGIN, 0.0));
+        let ui = &mut ui.new_child(UiBuilder::new().max_rect(row).layout(Layout::left_to_right(Align::Center)));
+        add(ui);
     });
 }
 

@@ -19,10 +19,13 @@ You don't need a tester account for parts 1 to 5: they use sample data.
 
 ## 3. Every page
 
-- [ ] 3.1 Click each entry on the left. Nothing is cut off, overlapping or empty.
+- [ ] 3.1 Click each page along the top, and Settings at its right. Nothing is cut off, overlapping or empty.
 - [ ] 3.2 On **Matches**, open a match. It opens on a full page with its stats, a score and a grade. Press Esc to go back to the list.
 - [ ] 3.3 On **Grind**, you see a level, four missions, badges and agents.
 - [ ] 3.4 On **Overview**, choose **All insights** further down.
+
+- [ ] 3.5 On **Matches**, move the mouse down the list. The agent and map at the right change to the match you point at.
+- [ ] 3.6 On **Progress**, point along the climb. It shows your rank and RR on that date.
 
 ## 4. Share cards
 
@@ -36,6 +39,20 @@ You don't need a tester account for parts 1 to 5: they use sample data.
 - [ ] 5.1 In **Settings**, choose **Show an example recap**. A small window appears at the bottom right, above the taskbar. **See matches** brings the app forward.
 - [ ] 5.2 Turn on **Start with Windows** and restart the PC. The app starts quietly near the clock.
 - [ ] 5.3 Turn it off again.
+
+### Your story and your card
+
+- [ ] On **Overview**, choose **Play your story**. It moves on by itself; the arrow keys go back and forward, and the space bar pauses it.
+- [ ] Let it reach the end. Your card spins in and stops.
+- [ ] Move the mouse over the card. It tilts and its foil shimmers. Click it to turn it over.
+- [ ] Choose **Share your card**, then **Copy picture**, and paste it into Discord.
+- [ ] Open **Agents** and **Maps** and pick another one from the line-up.
+
+### Round replay
+
+- [ ] Open a match, choose **Rounds** and pick a round. The map comes into view with its **Play** button.
+- [ ] Press **Play**, then drag along the round. Portraits move and kills show an arrow.
+- [ ] Try **Zoom in**, **Show place names**, and picking a portrait to follow that player.
 
 ## 6. With VALORANT
 

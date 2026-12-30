@@ -1,13 +1,15 @@
 //! The two charts this data earns: RR match by match, and rank over time.
 
-use aventas_core::model::{Match, RankRef, RankSnapshot};
+use aventas_core::model::{Match, RankSnapshot};
 use aventas_core::rank::{self, TIER_POINTS, TIERS, ladder};
-use eframe::egui::{self, Align2, CornerRadius, CursorIcon, Rect, Role, Sense, Stroke, Ui, WidgetInfo, pos2, vec2};
+use eframe::egui::{
+    self, Align2, Color32, CornerRadius, CursorIcon, Mesh, Rect, Role, Sense, Shape, Stroke, Ui, WidgetInfo, pos2, vec2,
+};
 
-use crate::art;
-use crate::format;
-use crate::theme::{self, BG, EDGE, HOVER, LINE, LOSS, MUTED, SOFT, TEXT, WIN};
-use crate::widgets::{arrive, focus_ring, muted, rr, text};
+use crate::foil::Finish;
+use crate::theme::{self, BG, EDGE, HOVER, LOSS, MUTED, SOFT, TEXT, WIN};
+use crate::widgets::{arrive, focus_ring, muted, paint_fitted, rr, text};
+use crate::{art, format, stage};
 
 /// One bar per ranked match, oldest to newest: RR won rises from the line, RR
 /// lost hangs below it. Returns a clicked match id.
@@ -77,89 +79,119 @@ pub fn lately(history: &[RankSnapshot], now: i64) -> &[RankSnapshot] {
     if history.len() - start < 3 { history } else { &history[start..] }
 }
 
-/// Rank over time on one continuous ladder: green while climbing, red while
-/// dropping, over the ranks it passed through.
-pub fn rank_history(ui: &mut Ui, history: &[RankSnapshot], height: f32) {
+/// Rank over time as a ridge across the whole of `area`: the higher it stands,
+/// the higher the rank, and each rank lights its own height.
+pub fn ridge(ui: &mut Ui, area: Rect, history: &[RankSnapshot]) {
     let points: Vec<(f64, f64, &RankSnapshot)> =
         history.iter().filter_map(|s| Some((s.at as f64, ladder(&s.rank)?, s))).collect();
-    let (area, response) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
+    let response = ui.interact(area, ui.scope_id().with("ridge"), Sense::hover());
     let (Some(first), Some(last)) = (points.first(), points.last()) else { return };
     let spoken = format!("Rank history from {} to {}", rank::label(&first.2.rank), rank::label(&last.2.rank));
     response.widget_info(|| WidgetInfo::labeled(Role::Image, true, &spoken));
 
     let low = points.iter().map(|p| p.1).fold(f64::INFINITY, f64::min);
     let high = points.iter().map(|p| p.1).fold(f64::NEG_INFINITY, f64::max);
-    // Whole divisions, with room for the labels at the ends.
-    let (low, high) = (((low - 15.0) / 100.0).floor() * 100.0, ((high + 15.0) / 100.0).ceil() * 100.0);
-    let plot = Rect::from_min_max(area.min + vec2(128.0, 14.0), area.max - vec2(108.0, 28.0));
+    // The valley floor sits a little under the lowest point, on a whole division.
+    let (low, high) = (((low - 40.0) / 100.0).floor() * 100.0, ((high + 15.0) / 100.0).ceil() * 100.0);
+    let plot = Rect::from_min_max(area.min + vec2(0.0, 64.0), area.max - vec2(178.0, 30.0));
     let span = (last.0 - first.0).max(1.0);
-    let at = |x: f64, y: f64| {
-        pos2(
-            plot.left() + ((x - first.0) / span) as f32 * plot.width(),
-            plot.bottom() - ((y - low) / (high - low)) as f32 * plot.height(),
-        )
+    let height = |y: f64| plot.bottom() - ((y - low) / (high - low)) as f32 * plot.height();
+    let at = |x: f64, y: f64| pos2(plot.left() + ((x - first.0) / span) as f32 * plot.width(), height(y));
+    let painter = ui.painter().clone();
+    let light = |points: f64| Finish::of(&rank::at(points.max(0.0))).color;
+
+    let line: Vec<_> = points.iter().map(|p| at(p.0, p.1)).collect();
+    let grown = arrive(ui, ("ridge", history.len()), 0.9);
+    let seen = area.with_max_x(area.left() + (plot.width() + 12.0) * grown + (area.width() - plot.width()) * grown);
+    let ink = painter.with_clip_rect(seen.expand2(vec2(0.0, 40.0)).intersect(painter.clip_rect()));
+
+    // The ground under the ridge, lit by the rank it reaches and dark below.
+    let mut ground = Mesh::default();
+    const BANDS: u32 = 40;
+    let steps = 220_u32;
+    let ridge_at = |x: f32| {
+        let after = line.partition_point(|p| p.x < x).clamp(1, line.len() - 1);
+        let (a, b) = (line[after - 1], line[after]);
+        let t = if b.x > a.x { ((x - a.x) / (b.x - a.x)).clamp(0.0, 1.0) } else { 1.0 };
+        egui::lerp(a.y..=b.y, t)
     };
-    let painter = ui.painter();
-    // Name every division while they have room, then only the tiers.
-    let step = if (high - low) / 100.0 * 30.0 <= f64::from(plot.height()) { 100.0 } else { TIER_POINTS };
-    let mut base = (low / step).floor() * step;
-    while base <= high {
-        if base >= low {
-            let tier = base % TIER_POINTS == 0.0;
-            painter.hline(plot.x_range(), at(first.0, base).y, Stroke::new(1.0, if tier { EDGE } else { LINE }));
-        }
-        let (from, to) = (base.max(low), (base + step).min(high));
-        let room = (to - from) / (high - low) * f64::from(plot.height());
-        if room >= 22.0 && base < TIERS.len() as f64 * TIER_POINTS {
-            let y = at(first.0, f64::midpoint(from, to)).y;
-            let mut named = rank::at(base);
-            let words = if step == TIER_POINTS { named.tier.clone() } else { rank::label(&named) };
-            if step == TIER_POINTS {
-                named = RankRef { division: 2, ..named };
+    if line.len() > 1 {
+        for step in 0..=steps {
+            let x = egui::lerp(plot.x_range(), step as f32 / steps as f32);
+            let top = ridge_at(x);
+            for band in 0..=BANDS {
+                let t = band as f32 / BANDS as f32;
+                // Level bands, cut off where they would rise above the ridge.
+                let y = egui::lerp(plot.top()..=area.bottom(), t).max(top);
+                let value = low + f64::from((plot.bottom() - y) / plot.height()) * (high - low);
+                // Brightest at the top of the climb, wherever the ridge runs.
+                let rise = ((area.bottom() - y) / (area.bottom() - plot.top())).clamp(0.0, 1.0);
+                let fade = 0.56 * rise.powf(1.3);
+                ground.colored_vertex(pos2(x, y), light(value).gamma_multiply(fade));
+                if step > 0 && band > 0 {
+                    let i = step * (BANDS + 1) + band;
+                    let back = i - BANDS - 1;
+                    ground.add_triangle(back - 1, back, i);
+                    ground.add_triangle(back - 1, i - 1, i);
+                }
             }
-            let emblem = Rect::from_center_size(pos2(area.left() + 11.0, y), vec2(22.0, 22.0));
-            let indent = if art::rank_emblem(ui, emblem, &named) { 30.0 } else { 0.0 };
-            painter.text(pos2(area.left() + indent, y), Align2::LEFT_CENTER, words, theme::body(13.0), SOFT);
+        }
+        ink.add(Shape::mesh(ground));
+    }
+
+    // Name every division while they have room, then only the tiers.
+    let step = if (high - low) / 100.0 * 34.0 <= f64::from(plot.height()) { 100.0 } else { TIER_POINTS };
+    let mut base = (low / step).ceil() * step;
+    while base < high && base < TIERS.len() as f64 * TIER_POINTS {
+        let y = height(base);
+        painter.hline(area.x_range(), y, Stroke::new(1.0, Color32::from_white_alpha(20)));
+        let named = rank::at(base);
+        let words = if step == TIER_POINTS { named.tier } else { rank::label(&named) };
+        let near_end = (y - line[line.len() - 1].y).abs() < 48.0 && y > line[line.len() - 1].y - 20.0;
+        if !near_end {
+            let place = pos2(area.right() - 4.0, y - 4.0);
+            painter.text(place, Align2::RIGHT_BOTTOM, words, theme::body(13.0), light(base + 1.0));
         }
         base += step;
     }
     for (snapshot, x, align) in
         [(first.2, plot.left(), Align2::LEFT_BOTTOM), (last.2, plot.right(), Align2::RIGHT_BOTTOM)]
     {
-        let when = format::month(snapshot.at);
-        painter.text(pos2(x, area.bottom()), align, when, theme::body(13.0), MUTED);
+        painter.text(pos2(x, area.bottom()), align, format::month(snapshot.at), theme::body(13.0), SOFT);
     }
-
-    let line: Vec<_> = points.iter().map(|p| at(p.0, p.1)).collect();
-    // Drawn from the left the first time it is seen.
-    let shown = plot.with_max_x(plot.left() + plot.width() * arrive(ui, ("climb", history.len()), 0.7) + 8.0);
-    let ink = painter.with_clip_rect(shown.expand2(vec2(8.0, 12.0)).intersect(painter.clip_rect()));
-    for (pair, ends) in line.windows(2).zip(points.windows(2)) {
-        ink.line_segment([pair[0], pair[1]], Stroke::new(2.5, if ends[1].1 < ends[0].1 { LOSS } else { WIN }));
+    for pair in line.windows(2) {
+        ink.line_segment([pair[0], pair[1]], Stroke::new(3.0, TEXT));
     }
-    for (index, spot) in line.iter().enumerate() {
-        let color = if index > 0 && points[index].1 < points[index - 1].1 { LOSS } else { WIN };
-        ink.circle(*spot, 4.0, color, Stroke::new(2.0, BG));
+    for spot in &line {
+        ink.circle_filled(*spot, 3.5, TEXT);
     }
     let top = (0..points.len()).max_by(|a, b| points[*a].1.total_cmp(&points[*b].1)).unwrap_or(0);
     if top + 1 < points.len() {
-        let label = format!("Highest, {} {} RR", rank::label(&points[top].2.rank), points[top].2.rank.rr);
-        painter.text(line[top] - vec2(0.0, 8.0), Align2::CENTER_BOTTOM, label, theme::medium(13.0), TEXT);
+        // A flag on the summit.
+        let label = format!("Highest, {}, {} RR", rank::label(&points[top].2.rank), points[top].2.rank.rr);
+        let room = painter.layout_no_wrap(label.clone(), theme::semibold(14.0), TEXT).size().x + 44.0;
+        let pole = line[top] - vec2(0.0, 30.0);
+        ink.line_segment([line[top], pole], Stroke::new(1.5, TEXT));
+        let left = (pole.x - 14.0).min(area.right() - room).max(area.left());
+        let emblem = Rect::from_center_size(pos2(left + 16.0, pole.y - 16.0), vec2(32.0, 32.0));
+        let shift = if art::rank_emblem(ui, emblem, &points[top].2.rank) { 42.0 } else { 0.0 };
+        ink.text(pos2(left + shift, pole.y - 16.0), Align2::LEFT_CENTER, label, theme::semibold(14.0), TEXT);
     }
     let end = line[line.len() - 1];
-    painter.circle(end, 6.0, TEXT, Stroke::new(2.0, BG));
-    let beside = end + vec2(16.0, 0.0);
-    painter.text(beside, Align2::LEFT_BOTTOM, rank::label(&last.2.rank), theme::semibold(14.0), TEXT);
-    let now = format!("{} RR", last.2.rank.rr);
-    painter.text(beside + vec2(0.0, 2.0), Align2::LEFT_TOP, now, theme::number(13.0), SOFT);
+    stage::glow(ui, end, vec2(70.0, 70.0), light(last.1), 0.8 * grown);
+    ink.circle(end, 7.0, TEXT, Stroke::new(3.0, BG));
+    let beside = end + vec2(22.0, 2.0);
+    paint_fitted(ui, beside, Align2::LEFT_BOTTOM, &rank::label(&last.2.rank), 24.0, 150.0, TEXT);
+    let now = format!("{} RR now", last.2.rank.rr);
+    painter.text(beside + vec2(0.0, 2.0), Align2::LEFT_TOP, now, theme::body(14.0), SOFT);
 
     if let Some(pointer) = response.hover_pos() {
         let nearest =
             line.iter().enumerate().min_by(|a, b| (a.1.x - pointer.x).abs().total_cmp(&(b.1.x - pointer.x).abs()));
         if let Some((index, position)) = nearest {
             let snapshot = points[index].2;
-            painter.vline(position.x, plot.y_range(), Stroke::new(1.0, EDGE));
-            painter.circle(*position, 6.0, TEXT, Stroke::new(2.0, BG));
+            painter.vline(position.x, position.y..=plot.bottom(), Stroke::new(1.0, TEXT.gamma_multiply(0.5)));
+            painter.circle(*position, 7.0, TEXT, Stroke::new(3.0, BG));
             egui::Tooltip::always_open(ui.ctx().clone(), ui.layer_id(), response.id, egui::PopupAnchor::Pointer).show(
                 |ui| {
                     ui.label(text(
