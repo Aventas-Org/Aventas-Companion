@@ -10,7 +10,7 @@ use aventas_core::auth::PendingSignIn;
 use aventas_core::demo::Demo;
 use aventas_core::discord::{Link, Presence};
 use aventas_core::game::{GameEvent, GameWatch, is_running};
-use aventas_core::goals::{Goal, Kind};
+use aventas_core::goals::{self, Goal, Kind, Sync};
 use aventas_core::model::Match;
 use aventas_core::recap::Recap;
 use aventas_core::settings::Settings;
@@ -106,6 +106,9 @@ pub struct App {
     live_at: Option<Instant>,
     /// Goals tried out on sample data; never saved.
     sample_goals: Vec<Goal>,
+    /// The account's goals were asked for, or are being replaced.
+    goals_asked: bool,
+    goals_going: bool,
     /// When to see whether last week can be summed up.
     week_at: Option<Instant>,
     presence: Option<Presence>,
@@ -199,6 +202,8 @@ impl App {
             played_since: None,
             live_at: None,
             sample_goals: sample_goals(),
+            goals_asked: false,
+            goals_going: false,
             week_at: None,
             presence: None,
             connecting: false,
@@ -280,9 +285,17 @@ impl App {
         self.member = None;
         self.notice = None;
         self.sharing = None;
+        self.goals_asked = false;
+        self.goals_going = false;
     }
 
     fn signed_out(&mut self) {
+        // The next member to sign in here has goals of their own.
+        if self.settings.goals_sync == Sync::Saved {
+            self.settings.goals.clear();
+            self.settings.goals_sync = Sync::New;
+            self.save_settings();
+        }
         token::clear();
         self.switch_identity(Mode::SignedOut, Api::new(Site::new(site(), None)));
     }
@@ -292,12 +305,36 @@ impl App {
     }
 
     fn save_goals(&mut self) {
-        if self.mode == Mode::Member
-            && let Some(path) = &self.settings_path
-            && self.settings.save(path).is_err()
-        {
+        if self.mode != Mode::Member {
+            return;
+        }
+        // Goals the account has never seen are added to its own, not put in their place.
+        if self.settings.goals_sync == Sync::Saved {
+            self.settings.goals_sync = Sync::Changed;
+        }
+        if !self.save_settings() {
             self.notice = Some("Windows didn't let Companion save that goal.".into());
         }
+        if self.settings.goals_sync == Sync::Changed { self.send_goals() } else { self.ask_goals() }
+    }
+
+    fn ask_goals(&mut self) {
+        self.goals_asked = true;
+        let api = self.api.clone();
+        self.tasks.run(move || Event::Goals(api.goals()));
+    }
+
+    /// Puts the goals on the account, one change at a time so that the last one stays.
+    fn send_goals(&mut self) {
+        if self.goals_going {
+            return;
+        }
+        self.goals_going = true;
+        let (api, goals) = (self.api.clone(), self.settings.goals.clone());
+        self.tasks.run(move || {
+            let reply = api.save_goals(&goals);
+            Event::GoalsSaved(goals, reply)
+        });
     }
 
     fn save_settings(&self) -> bool {
@@ -478,6 +515,9 @@ impl App {
                 need!(matches, |api: Api| Event::Matches(api.matches(0, MATCH_PAGE)));
             }
             Page::Goals | Page::Welcome => {
+                if self.mode == Mode::Member && !self.goals_asked {
+                    self.ask_goals();
+                }
                 need!(matches, |api: Api| Event::Matches(api.matches(0, MATCH_PAGE)));
                 need!(dashboard, |api: Api| Event::Dashboard(api.dashboard()));
             }
@@ -598,6 +638,7 @@ impl App {
     /// Refetches this page's data; other pages reload when next opened.
     fn reload(&mut self) {
         let mut old = std::mem::take(&mut self.data);
+        self.goals_asked = false;
         self.data.card = std::mem::take(&mut old.card);
         self.data.riot = std::mem::take(&mut old.riot);
         self.data.fetching = std::mem::take(&mut old.fetching);
@@ -630,6 +671,8 @@ impl App {
         match action {
             Action::Go(page) => {
                 self.notice = None;
+                // They may have been changed on the website meanwhile.
+                self.goals_asked &= page != Page::Goals;
                 // Moving between a profile and its comparison keeps the player.
                 let shown = match &self.view.page {
                     Page::Player(handle) | Page::Compare(handle) => Some(handle.clone()),
@@ -901,6 +944,36 @@ impl App {
                 }
                 if total > 0 {
                     self.reload();
+                }
+            }
+            // Without an answer the goals here stay as they are, and go later.
+            Event::Goals(reply) => {
+                if self.expired(reply.as_ref().err()) {
+                    return;
+                }
+                if let Ok(account) = reply
+                    && !self.goals_going
+                {
+                    let goals = goals::agree(&self.settings.goals, self.settings.goals_sync, account.clone());
+                    let same = goals == account;
+                    self.settings.goals = goals;
+                    self.settings.goals_sync = if same { Sync::Saved } else { Sync::Changed };
+                    self.save_settings();
+                    if !same {
+                        self.send_goals();
+                    }
+                }
+            }
+            Event::GoalsSaved(sent, reply) => {
+                self.goals_going = false;
+                if self.expired(reply.as_ref().err()) {
+                    return;
+                }
+                if sent != self.settings.goals {
+                    self.send_goals();
+                } else if reply.is_ok() {
+                    self.settings.goals_sync = Sync::Saved;
+                    self.save_settings();
                 }
             }
             Event::Teammates(reply) => store!(teammates, reply),

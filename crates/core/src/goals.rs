@@ -79,6 +79,36 @@ impl Goal {
     }
 }
 
+/// How this computer's goals stand to the ones on the account.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Sync {
+    /// They have never been on this account.
+    #[default]
+    New,
+    /// Changed here since the account last had them.
+    Changed,
+    Saved,
+}
+
+/// The goals to keep, given those here and those on the account. When they
+/// differ from the account's, the account needs them.
+pub fn agree(here: &[Goal], sync: Sync, account: Vec<Goal>) -> Vec<Goal> {
+    match sync {
+        Sync::Saved => account,
+        Sync::Changed => here.to_vec(),
+        Sync::New => {
+            let mut goals = account;
+            for goal in here {
+                if goals.iter().all(|g| g.kind != goal.kind) {
+                    goals.push(goal.clone());
+                }
+            }
+            goals
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ResultStreak {
     /// What the latest competitive matches have in common, and how many.
@@ -129,6 +159,19 @@ mod tests {
         assert_eq!(Kind::Kd.measure(&rank, &[]), None);
         assert_eq!(result_streak(&games).current, Some((MatchResult::Victory, 3)));
         assert_eq!(result_streak(&[]), ResultStreak { current: None, best_wins: 0 });
+    }
+
+    #[test]
+    fn goals_here_and_on_the_account_agree() {
+        let goal = |kind, target| Goal { kind, target, start: 1.0, set_at: 0 };
+        let here = [goal(Kind::Kd, 1.5), goal(Kind::Headshots, 30.0)];
+        let account = vec![goal(Kind::Kd, 2.0), goal(Kind::WinRate, 60.0)];
+        // First time: nothing is lost, and the account's own goal wins.
+        let both = agree(&here, Sync::New, account.clone());
+        assert_eq!(both, [account[0].clone(), account[1].clone(), here[1].clone()]);
+        // A goal removed on the website goes here too, and the other way round.
+        assert_eq!(agree(&here, Sync::Saved, vec![]), []);
+        assert_eq!(agree(&here[..1], Sync::Changed, account), here[..1]);
     }
 
     #[test]
