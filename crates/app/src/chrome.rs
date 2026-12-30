@@ -9,11 +9,13 @@ use eframe::egui::{
 use crate::stage;
 use crate::state::{Action, Page};
 use crate::theme::{self, BG, HOVER, LOSS, SOFT, TEXT, WIN};
-use crate::widgets::focus_ring;
+use crate::widgets::{focus_ring, segmented};
 
 /// The space beside every page.
 pub const MARGIN: f32 = 40.0;
 pub const FOOTER: f32 = 38.0;
+/// The height of the row of tabs at the top of a page.
+pub const TABS: f32 = 40.0;
 const STRIP: f32 = 68.0;
 const BUTTON: f32 = 44.0;
 const EDGE: f32 = 5.0;
@@ -119,7 +121,7 @@ pub fn pages(ui: &mut Ui, bar: Rect, logo: &TextureHandle, current: &Page, playi
         if on {
             lit = Some(word);
         }
-        if playing && *page == Page::Live {
+        if playing && *page == Page::Matches {
             ui.painter().circle_filled(word.right_top() + vec2(4.0, 3.0), 4.0, WIN);
         }
         focus_ring(ui, &response);
@@ -131,6 +133,15 @@ pub fn pages(ui: &mut Ui, bar: Rect, logo: &TextureHandle, current: &Page, playi
         spotlight(ui, bar, word);
     }
     settings(ui, tools, *current == Page::Settings, actions);
+}
+
+/// The pages under the open menu entry, side by side.
+pub fn tabs(ui: &mut Ui, tabs: &[(Page, &str)], current: &Page, actions: &mut Vec<Action>) {
+    let options: Vec<_> = tabs.iter().enumerate().map(|(index, (_, name))| (index, *name)).collect();
+    let on = tabs.iter().position(|(page, _)| page == current).unwrap_or_default();
+    if let Some(picked) = segmented(ui, on, &options) {
+        actions.push(Action::Go(tabs[picked].0.clone()));
+    }
 }
 
 /// One light, which slides to the page that was picked.

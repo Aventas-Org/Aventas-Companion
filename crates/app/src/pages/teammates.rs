@@ -12,7 +12,7 @@ use crate::state::{Action, Data, Mates, Page, View};
 use crate::theme::{self, BG, MUTED, NOTICE, SOFT, TEXT};
 use crate::widgets::{
     PAGE_TOP, Scene, arrive, display, focus_ring, lane, muted, paint_fitted, primary, quiet, remote, result_color,
-    secondary, section, segmented, set, text,
+    secondary, section, set, text,
 };
 use crate::{art, format, stage};
 
@@ -22,20 +22,12 @@ const ROW: f32 = 68.0;
 const CODE: usize = 10;
 
 /// Between looking someone up and the friends already here.
-pub(super) fn switcher(ui: &mut Ui, teammates: bool, actions: &mut Vec<Action>) {
-    if let Some(wanted) = segmented(ui, teammates, &[(false, "Find a player"), (true, "Teammates")]) {
-        actions.push(Action::Go(if wanted { Page::Teammates } else { Page::Players }));
-    }
-}
-
 pub fn teammates(ui: &mut Ui, data: &Data, view: &mut View, now: i64, actions: &mut Vec<Action>) {
     let shared = data.teammates.data.as_ref().map(|t| t.teammates.as_slice()).unwrap_or_default();
     let picked = shared.iter().find(|mate| view.mates.picked.as_ref() == Some(&mate.id)).or(shared.first());
     let Some(mate) = picked else {
         set(ui, Scene { map: None, agent: Some("Sage") });
         lane(ui, |ui| {
-            switcher(ui, true, actions);
-            ui.add_space(20.0);
             ui.label(display("Who do you queue with?", (ui.available_width() * 0.105).min(84.0)));
             ui.label(text(
                 "Add a friend who uses Aventas and see how you do together, and without them.",
@@ -47,7 +39,7 @@ pub fn teammates(ui: &mut Ui, data: &Data, view: &mut View, now: i64, actions: &
         });
         return;
     };
-    duo(ui, mate, actions);
+    duo(ui, mate);
     if shared.len() > 1 {
         section(ui, "Your teammates");
         ui.spacing_mut().item_spacing.y = 0.0;
@@ -108,12 +100,11 @@ fn nobody(ui: &mut Ui, data: &Data, mates: &mut Mates, now: i64, actions: &mut V
 }
 
 /// Both players on one stage, with what the pair is worth beside them.
-fn duo(ui: &mut Ui, mate: &Teammate, actions: &mut Vec<Action>) {
+fn duo(ui: &mut Ui, mate: &Teammate) {
     let window = ui.clip_rect();
-    let area = Rect::from_min_size(pos2(window.left(), ui.cursor().top() - PAGE_TOP), vec2(window.width(), STAGE));
+    let area = Rect::from_min_size(pos2(window.left(), stage::top(ui)), vec2(window.width(), STAGE));
     let (page, _) = ui.allocate_exact_size(vec2(ui.available_width(), STAGE - PAGE_TOP), Sense::hover());
     let shown = arrive(ui, ("duo", &mate.id), 0.6);
-    let sway = stage::sway(ui);
     let latest = mate.matches.first();
     let agents = [latest.map(|m| m.you.agent.as_str()), latest.map(|m| m.them.agent.as_str())];
     let lights = agents.map(|agent| agent.map_or(SOFT, |agent| art::agent_light(ui, agent)));
@@ -121,25 +112,20 @@ fn duo(ui: &mut Ui, mate: &Teammate, actions: &mut Vec<Action>) {
     let mut wall = ui.new_child(UiBuilder::new().max_rect(area));
     wall.set_clip_rect(area.intersect(window));
     if let Some(game) = latest {
-        art::map_splash(&wall, area.expand(14.0).translate(sway * -6.0), &game.map, 0.into());
+        art::map_splash(&wall, area, &game.map, 0.into());
         ui.painter().rect_filled(area, 0, BG.gamma_multiply(0.76));
     }
     // The friend stands half a step behind.
     for (index, (along, top, height)) in [(1, (0.87, 96.0, 860.0)), (0, (0.67, 76.0, 940.0))] {
-        let x = lerp(area.x_range(), along) + sway.x * (6.0 + 5.0 * index as f32);
-        let x = x + (1.0 - shown) * if index == 0 { -50.0 } else { 50.0 };
+        let x = lerp(area.x_range(), along);
         stage::glow(&wall, pos2(x, area.top() + 280.0), vec2(area.width() * 0.2, 330.0), lights[index], 0.55 * shown);
         if let Some(agent) = agents[index] {
             art::agent_figure(&wall, area, agent, x, area.top() + top, height, shown);
         }
     }
-    stage::motes(&wall, area.with_min_x(area.center().x), lights[1]);
     let words = area.with_max_x(lerp(area.x_range(), 0.62));
     art::wash(ui, words, BG.gamma_multiply(0.96), Color32::TRANSPARENT);
     art::wash_down(ui, area.with_min_y(area.bottom() - 260.0), Color32::TRANSPARENT, BG);
-
-    let top = &mut ui.new_child(UiBuilder::new().max_rect(page));
-    switcher(top, true, actions);
 
     let room = page.width() * 0.5;
     let above = pos2(page.left(), page.top() + 76.0);
@@ -158,10 +144,9 @@ fn duo(ui: &mut Ui, mate: &Teammate, actions: &mut Vec<Action>) {
     }
 
     type Measure = (&'static str, fn(&Averages) -> f64, fn(f64) -> String);
-    let measures: [Measure; 4] = [
+    let measures: [Measure; 3] = [
         ("Your win rate", |a| f64::from(a.wins) / f64::from(a.games.max(1)) * 100.0, format::percent),
-        ("Your K/D", |a| a.kd, format::ratio),
-        ("Your combat score", |a| a.acs, format::int),
+        ("Your kills per death", |a| a.kd, format::ratio),
         ("Your damage per round", |a| a.adr, format::int),
     ];
     let (together, apart) = (page.left() + 190.0, page.left() + 330.0);
@@ -239,7 +224,7 @@ fn shared_match(ui: &mut Ui, mate: &Teammate, game: &SharedMatch, now: i64) -> b
     art::wash(ui, rect, light.gamma_multiply(0.26 * near), Color32::TRANSPARENT);
     ui.painter().hline(rect.x_range(), rect.bottom() - 0.5, Stroke::new(1.0, Color32::from_white_alpha(18)));
     let ink = if game.result == MatchResult::Other { TEXT } else { result_color(game.result) };
-    let at = pos2(rect.left() + 14.0 + 8.0 * near, rect.center().y);
+    let at = pos2(rect.left() + 14.0, rect.center().y);
     paint_fitted(ui, at, Align2::LEFT_CENTER, &score, 32.0, 110.0, ink);
     let at = pos2(rect.left() + 142.0, rect.center().y);
     ui.painter().text(at, Align2::LEFT_BOTTOM, &game.map, theme::semibold(16.0), TEXT);

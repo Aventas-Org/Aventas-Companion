@@ -1,40 +1,33 @@
 use aventas_core::combat::{Combat, WeaponStats};
-use eframe::egui::{
-    Align, Align2, Color32, CursorIcon, Layout, Rect, Role, ScrollArea, Sense, Stroke, StrokeKind, Ui, UiBuilder,
-    WidgetInfo, lerp, pos2, vec2,
-};
+use eframe::egui::{Rect, Ui, lerp, pos2, vec2};
 
+use super::breakdown::{Line, headline, line, numbers_switch};
 use crate::state::{Action, Data, Page, View};
 use crate::table::{self, Cell, left, right};
-use crate::theme::{self, BG, SOFT, TEXT};
-use crate::widgets::{
-    PAGE_TOP, Scene, arrive, focus_ring, message, muted, paint_display, paint_fitted, period_picker, quiet, remote,
-    secondary, section, set,
-};
+use crate::theme::SOFT;
+use crate::widgets::{Figure, Scene, lane, message, muted, quiet, remote, secondary, set};
 use crate::{art, format, stage};
-
-const STAGE: f32 = 640.0;
-const LINE_UP: f32 = 150.0;
 
 fn metres(weapon: &WeaponStats) -> String {
     weapon.metres.map_or("\u{2013}".into(), |m| format!("{m:.0} m"))
 }
 
 pub fn weapons(ui: &mut Ui, data: &Data, view: &View, actions: &mut Vec<Action>) {
-    let empty = data.combat.data.as_ref().is_none_or(|c| c.duels.is_empty());
-    if empty {
-        ui.horizontal(|ui| period_picker(ui, view.period, actions));
-    }
     remote(ui, &data.combat, actions, |ui, combat, actions| {
-        if combat.duels.is_empty() {
+        let all = combat.weapons();
+        let Some(star) = all.iter().find(|w| Some(&w.name) == view.weapon.as_ref()).or(all.first()) else {
             set(ui, Scene::default());
             no_rounds(ui, combat, "No weapon stats yet", Page::Weapons, actions);
             return;
+        };
+        if view.all_numbers {
+            side_by_side(ui, &all, combat);
+            ui.add_space(12.0);
+            numbers_switch(ui, true, actions);
+            return;
         }
-        let all = combat.weapons();
-        on_stage(ui, combat, &all, view, actions);
-        section(ui, "Side by side");
-        side_by_side(ui, &all, combat);
+        scenery(ui, star, hands(combat, star));
+        lane(ui, |ui| simple(ui, &all, star, combat, actions));
     });
 }
 
@@ -61,113 +54,72 @@ pub(super) fn covered(ui: &mut Ui, combat: &Combat) {
     }
 }
 
-fn on_stage(ui: &mut Ui, combat: &Combat, all: &[WeaponStats], view: &View, actions: &mut Vec<Action>) {
-    let Some(star) = all.iter().find(|w| Some(&w.name) == view.weapon.as_ref()).or(all.first()) else { return };
-    let window = ui.clip_rect();
-    let area = Rect::from_min_size(pos2(window.left(), ui.cursor().top() - PAGE_TOP), vec2(window.width(), STAGE));
-    let (page, _) = ui.allocate_exact_size(vec2(ui.available_width(), STAGE - PAGE_TOP), Sense::hover());
-    let shown = arrive(ui, ("weapon", &star.name), 0.5);
-    let sway = stage::sway(ui);
-
-    // Lit by whoever used it most.
+/// Who the player holds a weapon as most, for the light it stands in and for
+/// abilities, whose pictures belong to an agent.
+fn hands<'a>(combat: &'a Combat, weapon: &WeaponStats) -> &'a str {
     let mut hands: Vec<(&str, u32)> = Vec::new();
-    for duel in combat.duels.iter().filter(|d| d.weapon == star.name && (d.won || star.kills == 0)) {
+    for duel in combat.duels.iter().filter(|d| d.weapon == weapon.name && (d.won || weapon.kills == 0)) {
         match hands.iter_mut().find(|(agent, _)| *agent == duel.agent) {
             Some((_, count)) => *count += 1,
             None => hands.push((&duel.agent, 1)),
         }
     }
-    let agent = hands.iter().max_by_key(|(_, count)| *count).map_or("", |(agent, _)| agent);
-    let light = art::agent_light(ui, agent);
-    stage::set_light(ui, light);
-    let mut wall = ui.new_child(UiBuilder::new().max_rect(area));
-    wall.set_clip_rect(area.intersect(ui.clip_rect()));
-    let middle = pos2(lerp(area.x_range(), 0.7), area.top() + 268.0);
-    stage::glow(&wall, middle + sway * -10.0, vec2(area.width() * 0.5, 330.0), light, 0.6 * shown);
-    stage::motes(&wall, area.with_min_x(area.center().x), light);
-    let word = star.name.to_uppercase();
-    let at = pos2(page.left() - 4.0, area.top() + 214.0) + sway * -8.0 - vec2((1.0 - shown) * 40.0, 0.0);
-    paint_fitted(ui, at, Align2::LEFT_CENTER, &word, 230.0, page.width() * 0.62, light.gamma_multiply(shown));
-    let size = vec2((page.width() * 0.56).min(700.0), 240.0);
-    let place = Rect::from_center_size(middle + sway * 12.0 + vec2((1.0 - shown) * 60.0, 58.0), size);
-    if !art::weapon(&wall, place, &star.name, shown) {
-        // Abilities only have the picture the kill feed uses.
-        art::kill_icon(&wall, Rect::from_center_size(place.center(), vec2(280.0, 130.0)), agent, &star.name);
-    }
-
-    let row = Rect::from_min_size(page.min, vec2(page.width(), 40.0));
-    let bar = &mut ui.new_child(UiBuilder::new().max_rect(row).layout(Layout::left_to_right(Align::Center)));
-    period_picker(bar, view.period, actions);
-
-    let figures = [
-        (star.kills.to_string(), "Kills"),
-        (star.deaths.to_string(), "Deaths to it"),
-        (star.openings.to_string(), "Opening kills"),
-        (metres(star), "Usual distance"),
-        (format::ratio(f64::from(star.kills) / f64::from(star.games.max(1))), "Kills a match"),
-    ];
-    let base = page.bottom() - LINE_UP - 92.0;
-    for (index, (value, label)) in figures.into_iter().enumerate() {
-        let x = page.left() + 130.0 * index as f32;
-        let value = paint_display(ui, pos2(x, base), Align2::LEFT_TOP, &value, 32.0, TEXT);
-        ui.painter().text(value.left_bottom() + vec2(0.0, 3.0), Align2::LEFT_TOP, label, theme::body(14.0), SOFT);
-    }
-    let words = Rect::from_min_max(pos2(page.left(), row.bottom() + 8.0), pos2(page.center().x, base + 50.0));
-    let spoken = format!("{} on stage: {} kills, {} deaths to it", star.name, star.kills, star.deaths);
-    ui.interact(words, ui.scope_id().with("star"), Sense::hover())
-        .widget_info(|| WidgetInfo::labeled(Role::Label, true, &spoken));
-    if let Some((game, kills)) = star.best.as_ref().filter(|(_, kills)| *kills > 1) {
-        let spot = Rect::from_min_size(pos2(page.left() + 660.0, base + 4.0), vec2(240.0, 40.0));
-        let link = &mut ui.new_child(UiBuilder::new().max_rect(spot).layout(Layout::left_to_right(Align::Center)));
-        if quiet(link, &format!("Open your best match, {kills} kills")).clicked() {
-            actions.push(Action::Go(Page::Match(game.clone())));
-        }
-    }
-
-    let line = Rect::from_min_max(pos2(page.left(), page.bottom() - LINE_UP), page.max);
-    let line = &mut ui.new_child(UiBuilder::new().max_rect(line));
-    ScrollArea::horizontal().id_salt("arms").show(line, |ui| {
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 10.0;
-            for weapon in all {
-                if tile(ui, weapon, agent, weapon.name == star.name) {
-                    actions.push(Action::PickWeapon(weapon.name.clone()));
-                }
-            }
-        });
-    });
+    hands.iter().max_by_key(|(_, count)| *count).map_or("", |(agent, _)| agent)
 }
 
-fn tile(ui: &mut Ui, weapon: &WeaponStats, agent: &str, on: bool) -> bool {
-    let (rect, response) = ui.allocate_exact_size(vec2(172.0, 138.0), Sense::click());
-    response.widget_info(|| WidgetInfo::selected(Role::Button, true, on, format!("Show {}", weapon.name)));
-    if ui.is_rect_visible(rect) {
-        let hot = response.hovered() || response.has_focus();
-        let near = ui.ctx().animate_bool_responsive(response.id.with("near"), hot || on);
-        let light = stage::light(ui);
-        ui.painter().rect_filled(rect, theme::CARD, BG.lerp_to_gamma(light, 0.1 + 0.12 * near));
-        let picture = Rect::from_center_size(rect.center_top() + vec2(0.0, 48.0), vec2(136.0 + 12.0 * near, 58.0));
-        if !art::weapon(ui, picture, &weapon.name, 0.8 + 0.2 * near) {
-            art::kill_icon(ui, picture.shrink2(vec2(20.0, 8.0)), agent, &weapon.name);
-        }
-        let corner = rect.left_bottom() + vec2(14.0, -12.0);
-        let words = if weapon.kills == 1 { "1 kill".into() } else { format!("{} kills", weapon.kills) };
-        let words = ui.painter().text(corner, Align2::LEFT_BOTTOM, words, theme::body(13.0), SOFT);
-        let above = words.left_top() - vec2(0.0, 1.0);
-        ui.painter().text(above, Align2::LEFT_BOTTOM, &weapon.name, theme::semibold(16.0), TEXT);
-        if on {
-            ui.painter().rect_stroke(rect, theme::CARD, Stroke::new(2.0, TEXT), StrokeKind::Inside);
-        } else {
-            ui.painter().rect_stroke(
-                rect,
-                theme::CARD,
-                Stroke::new(1.0, Color32::from_white_alpha(20)),
-                StrokeKind::Inside,
-            );
-        }
+fn picture(ui: &Ui, place: Rect, weapon: &str, agent: &str) {
+    if !art::weapon(ui, place, weapon, 1.0) {
+        // Abilities only have the picture the kill feed uses.
+        art::kill_icon(ui, place.shrink2(place.size() * vec2(0.14, 0.1)), agent, weapon);
     }
-    focus_ring(ui, &response);
-    response.on_hover_cursor(CursorIcon::PointingHand).clicked()
+}
+
+/// The picked weapon at the right of the window, in its light.
+fn scenery(ui: &Ui, star: &WeaponStats, agent: &str) {
+    let window = ui.clip_rect();
+    let light = art::agent_light(ui, agent);
+    stage::set_light(ui, light);
+    let middle = pos2(lerp(window.x_range(), 0.82), lerp(window.y_range(), 0.42));
+    stage::glow(ui, middle, vec2(window.width() * 0.4, window.height() * 0.6), light, 0.5);
+    let width = window.width() * 0.3;
+    picture(ui, Rect::from_center_size(middle, vec2(width, width * 0.42)), &star.name, agent);
+}
+
+fn simple(ui: &mut Ui, all: &[WeaponStats], star: &WeaponStats, combat: &Combat, actions: &mut Vec<Action>) {
+    let total = all.iter().map(|w| w.kills).sum::<u32>().max(1);
+    let share = |weapon: &WeaponStats| f64::from(weapon.kills) * 100.0 / f64::from(total);
+    let sentence = format!("{} of your kills are with {}.", format::percent(share(star)), star.name);
+    let items = [
+        Figure::new("Kills", star.kills.to_string()),
+        Figure::new("Kills a match", format::ratio(f64::from(star.kills) / f64::from(star.games.max(1)))),
+        Figure::new("Usual distance", metres(star)),
+    ];
+    headline(ui, &star.name, &sentence, &items);
+    if let Some((game, kills)) = star.best.as_ref().filter(|(_, kills)| *kills > 1)
+        && quiet(ui, &format!("Open your best match, {kills} kills")).clicked()
+    {
+        actions.push(Action::Go(Page::Match(game.clone())));
+    }
+    ui.add_space(20.0);
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = 2.0;
+        for weapon in all {
+            let entry = Line {
+                name: &weapon.name,
+                under: if weapon.kills == 1 { "1 kill".into() } else { format!("{} kills", weapon.kills) },
+                share: share(weapon),
+                unit: "of kills",
+                color: SOFT,
+                on: weapon.name == star.name,
+            };
+            if line(ui, &entry, |ui, place| picture(ui, place, &weapon.name, hands(combat, weapon))) {
+                actions.push(Action::PickWeapon(weapon.name.clone()));
+            }
+        }
+    });
+    ui.add_space(12.0);
+    covered(ui, combat);
+    numbers_switch(ui, false, actions);
 }
 
 fn side_by_side(ui: &mut Ui, all: &[WeaponStats], combat: &Combat) {

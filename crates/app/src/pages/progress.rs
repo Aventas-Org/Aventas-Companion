@@ -4,13 +4,13 @@ use eframe::egui::{
 };
 
 use super::last_played;
-use super::overview::insights;
+use super::overview::{insights, last_week};
 use crate::state::{Action, Data, Page, View};
 use crate::theme::{self, BG, LOSS, MUTED, SOFT, TEXT, WIN};
 use crate::widgets::{
-    PAGE_TOP, focus_ring, message, paint_fitted, period_picker, quiet, remote, section, segmented, set, text,
+    PAGE_TOP, focus_ring, message, paint_fitted, period_picker, quiet, remote, secondary, section, segmented, set, text,
 };
-use crate::{art, charts, format};
+use crate::{art, charts, format, stage};
 
 pub fn progress(ui: &mut Ui, data: &Data, view: &View, now: i64, actions: &mut Vec<Action>) {
     remote(ui, &data.progress, actions, |ui, progress, actions| {
@@ -24,7 +24,7 @@ pub fn progress(ui: &mut Ui, data: &Data, view: &View, now: i64, actions: &mut V
             if let Some(map) = last_played(data, 0).map {
                 // Far behind the ridge, like weather.
                 let window = ui.clip_rect();
-                let top = ui.cursor().top() - PAGE_TOP;
+                let top = stage::top(ui);
                 let sky = Rect::from_min_size(pos2(window.left(), top), vec2(window.width(), height));
                 art::map_splash(ui, sky, map, 0.into());
                 ui.painter().rect_filled(sky, 0, BG.gamma_multiply(0.86));
@@ -39,10 +39,6 @@ pub fn progress(ui: &mut Ui, data: &Data, view: &View, now: i64, actions: &mut V
         if measured && let Some(id) = charts::rr_by_match(ui, &progress.series, 260.0, now) {
             actions.push(Action::Go(Page::Match(id)));
         }
-        if let Some(analytics) = &data.analytics.data {
-            records(ui, analytics, now, actions);
-            hours(ui, analytics);
-        }
         if let Some(found) = data.insights.data.as_ref().filter(|i| !i.insights.is_empty()) {
             section(ui, "What stands out");
             insights(ui, &found.insights[..found.insights.len().min(3)]);
@@ -51,19 +47,25 @@ pub fn progress(ui: &mut Ui, data: &Data, view: &View, now: i64, actions: &mut V
                 actions.push(Action::Go(Page::Insights));
             }
         }
+        ui.add_space(36.0);
+        let label = if view.all_numbers { "Show less" } else { "Show personal bests, times of day and last week" };
+        if secondary(ui, label).clicked() {
+            actions.push(Action::ShowAllNumbers(!view.all_numbers));
+        }
+        if !view.all_numbers {
+            return;
+        }
+        if let Some(analytics) = &data.analytics.data {
+            records(ui, analytics, now, actions);
+            hours(ui, analytics);
+        }
+        last_week(ui, data, now, actions);
     });
 }
 
 /// Rank over time from edge to edge of the window, with a choice between
 /// lately and the whole climb.
-pub(super) fn climb(
-    ui: &mut Ui,
-    history: &[RankSnapshot],
-    whole: bool,
-    height: f32,
-    now: i64,
-    actions: &mut Vec<Action>,
-) {
+fn climb(ui: &mut Ui, history: &[RankSnapshot], whole: bool, height: f32, now: i64, actions: &mut Vec<Action>) {
     let recent = charts::lately(history, now);
     let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
     charts::ridge(ui, area, if whole { history } else { recent });
@@ -87,16 +89,14 @@ fn comparison(ui: &mut Ui, progress: &Progress) {
     if now.games == 0 || before.games == 0 {
         return;
     }
-    section(ui, "Last 10 against the 10 before");
-    let metrics: [Metric; 5] = [
-        ("Win rate", |w| w.win_rate, format::percent, 0, " pts"),
-        ("K/D", |w| w.kd, format::ratio, 2, ""),
-        ("Combat score", |w| w.acs, format::int, 0, ""),
-        ("Damage per round", |w| w.adr, format::int, 0, ""),
+    section(ui, "Your last 10 matches, against the 10 before");
+    let metrics: [Metric; 3] = [
+        ("Matches won", |w| w.win_rate, format::percent, 0, " pts"),
+        ("Kills per death", |w| w.kd, format::ratio, 2, ""),
         ("Headshots", |w| w.headshot_percent, format::percent, 0, " pts"),
     ];
     let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), 122.0), Sense::hover());
-    let width = area.width() / metrics.len() as f32;
+    let width = (area.width() / metrics.len() as f32).min(320.0);
     for (index, (name, value, show, decimals, unit)) in metrics.into_iter().enumerate() {
         let (a, b) = (value(now), value(before));
         let cell = Rect::from_min_size(area.min + vec2(width * index as f32, 0.0), vec2(width, area.height()));
@@ -163,10 +163,9 @@ fn best(ui: &mut Ui, rect: Rect, record: &PersonalRecord, now: i64) -> bool {
         let mut lit = ui.new_child(UiBuilder::new().max_rect(rect));
         lit.set_clip_rect(rect.shrink(1.0).intersect(ui.clip_rect()));
         let middle = rect.right() - 58.0;
-        crate::stage::glow(&lit, pos2(middle, rect.top() + 50.0), vec2(120.0, 110.0), light, 0.35 + 0.2 * near);
+        stage::glow(&lit, pos2(middle, rect.top() + 50.0), vec2(120.0, 110.0), light, 0.35 + 0.2 * near);
         let frame = rect.shrink(1.0).with_min_x(rect.center().x);
-        let height = 300.0 + 18.0 * near;
-        art::agent_figure(ui, frame, &record.agent, middle, rect.top() + 12.0 - 5.0 * near, height, 1.0);
+        art::agent_figure(ui, frame, &record.agent, middle, rect.top() + 12.0, 300.0, 1.0);
         let left = rect.left() + 18.0;
         let painter = ui.painter().clone();
         painter.text(pos2(left, rect.top() + 15.0), Align2::LEFT_TOP, &record.metric, theme::medium(14.0), TEXT);
@@ -197,7 +196,7 @@ fn hours(ui: &mut Ui, analytics: &Analytics) {
         let cell = Rect::from_min_size(area.min + vec2(step * index as f32, 0.0), vec2(step - 12.0, area.height()));
         let full = cell.with_max_y(cell.bottom() - 48.0);
         let top = full.bottom() - (full.height() - 44.0) * (slot.win_rate as f32 / 100.0);
-        let light = crate::stage::light(ui);
+        let light = stage::light(ui);
         let bar = full.with_min_y(top);
         art::wash_down(ui, bar, light.gamma_multiply(0.5), light.gamma_multiply(0.06));
         ui.painter().hline(bar.x_range(), bar.top(), Stroke::new(3.0, light));
@@ -208,7 +207,7 @@ fn hours(ui: &mut Ui, analytics: &Analytics) {
         let at = pos2(cell.left() + 2.0, full.bottom() + 6.0);
         let word = ui.painter().text(at, Align2::LEFT_TOP, &name, theme::semibold(15.0), TEXT);
         let games = if slot.games == 1 { "1 match".into() } else { format!("{} matches", slot.games) };
-        let words = format!("{games}, {} K/D", format::ratio(slot.kd));
+        let words = format!("{games}, {} kills per death", format::ratio(slot.kd));
         ui.painter().text(word.left_bottom() + vec2(0.0, 2.0), Align2::LEFT_TOP, &words, theme::body(13.0), SOFT);
         let spoken = format!("{name}: {share} won, {words}, combat score {}", format::int(slot.acs));
         ui.interact(cell, ui.scope_id().with(("slot", index)), Sense::hover())

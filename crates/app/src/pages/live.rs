@@ -77,14 +77,14 @@ fn session(ui: &mut Ui, recap: &Recap) {
             let words = format::signed(f64::from(rr), 0, "").unwrap_or_else(|| "0".into());
             (words, "RR", if rr < 0 { LOSS } else { WIN })
         }
-        None => (format::ratio(recap.kd), "K/D", TEXT),
+        None => (format::ratio(recap.kd), "Kills per death", TEXT),
     };
     let (area, response) = ui.allocate_exact_size(vec2(ui.available_width(), 172.0), Sense::hover());
     let at = pos2(area.left() - 4.0, area.center().y);
     let number = paint_fitted(ui, at, Align2::LEFT_CENTER, &value, 200.0, area.width() - 90.0, color);
     let beside = number.right_bottom() + vec2(10.0, -34.0);
     paint_fitted(ui, beside, Align2::LEFT_BOTTOM, unit, 40.0, 90.0, color);
-    let label = if recap.rr.is_some() { "RR change" } else { "K/D" };
+    let label = if recap.rr.is_some() { "RR change" } else { "Kills per death" };
     response.widget_info(|| {
         let words = format!("{label}: {value}");
         eframe::egui::WidgetInfo::labeled(eframe::egui::Role::Label, true, words)
@@ -94,8 +94,7 @@ fn session(ui: &mut Ui, recap: &Recap) {
         &[
             Figure::new("Won", recap.count(MatchResult::Victory).to_string()),
             Figure::new("Lost", recap.count(MatchResult::Defeat).to_string()),
-            Figure::new("K/D", format::ratio(recap.kd)),
-            Figure::new("Combat score", format::int(recap.acs)),
+            Figure::new("Kills per death", format::ratio(recap.kd)),
         ],
     );
 }

@@ -97,25 +97,62 @@ fn shoot<T>(window: &mut Harness<'static, T>, name: &str) {
 #[test]
 fn the_menu_reaches_every_page() {
     let mut window = sample();
-    window.get_by_label("Most played agents");
+    window.get_by_label("Where you win most");
     for (page, label) in Page::NAV {
         window.get_all_by_label(label).next().unwrap().click();
         window.run_steps(4);
         assert_eq!(app(&mut window).page(), &page);
         shoot(&mut window, &label.to_lowercase());
+        for (tab, name) in page.tabs() {
+            assert_eq!(tab.section(), page, "{name} belongs to {label}");
+            if tab != app(&mut window).page() {
+                window.get_by_label(name).click();
+                window.run_steps(4);
+            }
+            assert_eq!(app(&mut window).page(), tab);
+            shoot(&mut window, &name.to_lowercase().replace(' ', "-"));
+        }
+    }
+}
+
+/// Words that slid about under the pointer read as lag, so nothing may move
+/// because the pointer does.
+#[test]
+fn the_page_holds_still_under_the_pointer() {
+    let mut window = sample();
+    window.ctx.all_styles_mut(|style| style.animation_time = 0.1);
+    for page in [Page::Overview, Page::Matches, Page::Agents, Page::Maps, Page::Weapons, Page::Grind] {
+        go(&mut window, page.clone());
+        window.run_steps(60);
+        let places =
+            |window: &Window| -> Vec<_> { window.query_all_by_label_contains("").map(|node| node.rect()).collect() };
+        let before = places(&window);
+        for at in [[200.0, 300.0], [1000.0, 300.0], [600.0, 700.0]] {
+            window.hover_at(at.into());
+            window.run_steps(30);
+            assert_eq!(places(&window), before, "{page:?} moved");
+        }
+        // Pictures fade in by the clock on the wall.
+        for _ in 0..200 {
+            if !window.ctx.has_requested_repaint() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            window.run_steps(1);
+        }
+        assert!(!window.ctx.has_requested_repaint(), "{page:?} keeps redrawing: {:?}", window.ctx.repaint_causes());
     }
 }
 
 /// Everything on the overview, including what usually needs scrolling.
 #[test]
-fn the_overview_leads_to_progress() {
-    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 2500.0]);
-    window.get_by_label("Rank over time");
-    window.get_by_label("What stands out");
+fn the_overview_leads_to_what_is_won_most() {
+    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1200.0]);
     shoot(&mut window, "overview-tall");
-    window.get_by_label("See progress").click();
+    window.get_by_label_contains("Raze: 83% won").click();
     window.run_steps(4);
-    assert_eq!(app(&mut window).page(), &Page::Progress);
+    assert_eq!(app(&mut window).page(), &Page::Agents);
+    window.get_by_label("Raze");
 }
 
 #[test]
@@ -126,11 +163,11 @@ fn a_match_opens_on_a_page_of_its_own() {
     window.run_steps(4);
     let first = app(&mut window).page().clone();
     assert!(matches!(first, Page::Match(_)));
-    for stat in ["Kills: 21", "Deaths: 14", "Assists: 5", "K/D: 1.50"] {
+    for stat in ["Kills: 21", "Deaths: 14", "Assists: 5"] {
         window.get_by_label(stat);
     }
     assert!(window.query_by_label("Rounds and scoreboard").is_none(), "nothing is missing from a full match");
-    window.get_by_label_contains("K/D: 1.50, your average is 1.19");
+    window.get_by_label_contains("Kills per death: 1.50, your average is 1.19");
     assert!(window.query_by_label("Losses").is_none(), "the list makes way for the match");
     assert!(window.query_by_label("Newer match").is_none(), "this is the latest one");
     shoot(&mut window, "match-tall");
@@ -184,10 +221,17 @@ fn going_back_keeps_the_place_in_the_list() {
 
 #[test]
 fn progress_charts_the_climb_and_every_match() {
-    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1500.0]);
+    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 2000.0]);
     go(&mut window, Page::Progress);
     window.get_by_label("Rank history from Diamond 1 to Diamond 2");
     shoot(&mut window, "progress-tall");
+    assert!(window.query_by_label("Personal bests").is_none(), "only on request");
+    window.get_by_label("Show personal bests, times of day and last week").click();
+    window.run_steps(4);
+    window.get_by_label("Personal bests");
+    window.get_by_label("By time of day");
+    window.get_by_label("Share last week");
+    shoot(&mut window, "progress-all");
     window.get_by_label("Everything").click();
     window.run_steps(4);
     window.get_by_label("Rank history from Silver 1 to Diamond 2");
@@ -204,13 +248,13 @@ fn a_wide_window_keeps_the_page_together() {
     window.event(eframe::egui::Event::PointerMoved(eframe::egui::pos2(900.0, 700.0)));
     window.event(eframe::egui::Event::MouseWheel {
         unit: eframe::egui::MouseWheelUnit::Point,
-        delta: eframe::egui::vec2(0.0, -320.0),
+        delta: eframe::egui::vec2(0.0, -240.0),
         phase: eframe::egui::TouchPhase::Move,
         source: eframe::egui::MouseWheelSource::Wheel,
         modifiers: Default::default(),
     });
     window.run_steps(30);
-    assert!(window.get_by_label("Last matches").rect().top() < 400.0, "the page scrolls");
+    assert!(window.get_by_label("Last matches").rect().top() < 480.0, "the page scrolls");
     shoot(&mut window, "wide-scrolled");
 }
 
@@ -219,7 +263,7 @@ fn a_match_fits_small_and_full_screens() {
     for (size, name) in [([1000.0, 640.0], "small-match"), ([1920.0, 1080.0], "wide-match")] {
         let mut window = open(Demo::default(), Mode::Sample, size);
         go(&mut window, latest_match());
-        assert!(window.get_by_label("Headshots: 28%").rect().right() <= size[0]);
+        assert!(window.get_by_label("Assists: 5").rect().right() <= size[0]);
         shoot(&mut window, name);
     }
 }
@@ -265,7 +309,7 @@ fn a_profile_can_be_compared_with_mine() {
     window.get_by_label("Compare with me").click();
     window.run_steps(4);
     assert_eq!(app(&mut window).page(), &Page::Compare(ember.clone()));
-    window.get_by_label_contains("K/D: you 1.19, Ember");
+    window.get_by_label_contains("Kills per death: you 1.19, Ember");
     shoot(&mut window, "compare");
     window.get_by_label("Back to profile").click();
     window.run_steps(4);
@@ -390,6 +434,7 @@ fn the_level_waits_for_every_match() {
 #[test]
 fn every_insight_is_listed() {
     let mut window = open(Demo::default(), Mode::Sample, [1240.0, 2500.0]);
+    go(&mut window, Page::Progress);
     window.get_by_label("All insights").click();
     window.run_steps(4);
     assert_eq!(app(&mut window).page(), &Page::Insights);
@@ -474,17 +519,17 @@ fn sign_in_waits_for_the_browser_and_can_be_cancelled() {
 #[test]
 fn fits_the_smallest_window() {
     let mut window = open(Demo::default(), Mode::Sample, [1000.0, 640.0]);
-    for (page, label) in Page::NAV {
+    let tabs = Page::NAV.into_iter().flat_map(|(page, label)| match page.tabs() {
+        [] => vec![(page, label)],
+        tabs => tabs.to_vec(),
+    });
+    for (page, label) in tabs {
         go(&mut window, page);
         for node in window.query_all_by_label_contains("") {
-            // The line-up of agents and maps is longer than the window and scrolls.
-            if node.accesskit_node().label().is_some_and(|label| label.starts_with("Show ")) {
-                continue;
-            }
             let rect = node.rect();
             assert!(rect.right() <= 1000.0, "{label}: {node:?} runs off the window at {rect:?}");
         }
-        shoot(&mut window, &format!("small-{}", label.to_lowercase()));
+        shoot(&mut window, &format!("small-{}", label.to_lowercase().replace(' ', "-")));
     }
     go(&mut window, Page::Insights);
     for node in window.query_all_by_label_contains("") {
@@ -1187,16 +1232,39 @@ fn the_card_can_be_turned_over_and_shared() {
 fn an_agent_or_map_is_picked_for_the_stage() {
     let mut window = sample();
     go(&mut window, Page::Agents);
-    window.get_by_label_contains("Jett on stage");
-    window.get_by_label("Show Raze").click();
+    window.get_by_label_contains("You win 73% of your matches with Jett, and ");
+    window.get_by_label_contains("Raze: 6 matches").click();
     window.run_steps(8);
-    window.get_by_label_contains("Raze on stage: 6 ranked matches");
+    window.get_by_label_contains("of your matches with Raze");
     shoot(&mut window, "agents-raze");
     go(&mut window, Page::Maps);
-    window.get_by_label("Show Split").click();
+    window.get_by_label_contains("Split: ").click();
     window.run_steps(8);
-    window.get_by_label_contains("Split on stage");
+    window.get_by_label_contains("of your matches on Split");
     shoot(&mut window, "maps-split");
+}
+
+#[test]
+fn every_number_is_there_on_request() {
+    let mut window = open(Demo::default(), Mode::Sample, [1240.0, 1700.0]);
+    for page in [Page::Agents, Page::Maps, Page::Weapons] {
+        go(&mut window, page);
+        assert!(window.query_all_by_label_contains("Best match").next().is_none());
+        assert!(window.query_all_by_label_contains("Damage per round").next().is_none());
+    }
+    go(&mut window, Page::Agents);
+    window.get_by_label("Show all numbers").click();
+    window.run_steps(4);
+    for (page, column) in
+        [(Page::Agents, "Damage per round"), (Page::Maps, "Damage per round"), (Page::Weapons, "Best match")]
+    {
+        go(&mut window, page.clone());
+        assert!(window.query_all_by_label_contains(column).next().is_some());
+        shoot(&mut window, &format!("all-{page:?}").to_lowercase());
+    }
+    window.get_by_label("Show less").click();
+    window.run_steps(4);
+    assert!(window.query_all_by_label_contains("Best match").next().is_none());
 }
 
 #[test]
@@ -1209,7 +1277,7 @@ fn the_new_screens_fit_the_smallest_window() {
         tell(&mut window, scene, 5.0);
         shoot(&mut window, &format!("small-story-{scene}"));
     }
-    for side in ["Share your card", "Play again", "Back to Overview"] {
+    for side in ["Share your card", "Play again", "Back to Home"] {
         let seen = window.get_by_label(side).rect();
         assert!(seen.right() < 1000.0 && seen.bottom() < 610.0, "{side} is cut off");
     }
@@ -1219,11 +1287,10 @@ fn the_new_screens_fit_the_smallest_window() {
 fn weapons_can_be_put_on_stage() {
     let mut window = sample();
     go(&mut window, Page::Weapons);
-    window.get_by_label_contains("Vandal on stage");
-    shoot(&mut window, "weapons");
-    window.get_by_label("Show Operator").click();
+    window.get_by_label_contains("of your kills are with Vandal");
+    window.get_by_label_contains("Operator: ").click();
     window.run_steps(8);
-    window.get_by_label_contains("Operator on stage");
+    window.get_by_label_contains("of your kills are with Operator");
     shoot(&mut window, "weapons-operator");
     window.get_by_label_contains("Open your best match").click();
     window.run_steps(4);
@@ -1272,7 +1339,7 @@ fn a_member_without_rounds_is_told_what_is_missing() {
     window.get_by_label("No weapon stats yet");
     window.get_by_label("See it with a sample player").click();
     window.run_steps(6);
-    window.get_by_label_contains("Vandal on stage");
+    window.get_by_label_contains("of your kills are with Vandal");
 }
 
 #[test]

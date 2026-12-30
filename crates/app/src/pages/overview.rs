@@ -1,21 +1,19 @@
-use aventas_core::model::{Dashboard, MatchResult, Player};
+use aventas_core::model::{Dashboard, MatchResult};
 use aventas_core::recap::Recap;
-use eframe::egui::{Align, Layout, Rect, Ui, UiBuilder, pos2, vec2};
+use eframe::egui::{Align, Layout, Rect, Ui, UiBuilder, vec2};
 
-use super::breakdown::{Kind, posters};
-use super::card::resting;
-use super::progress::climb;
+use super::breakdown::{Kind, pair, strongest};
 use super::riot;
 use crate::format;
 use crate::share::Subject;
-use crate::state::{Action, Data, Page, View};
+use crate::state::{Action, Data, Page};
 use crate::theme::{self, LOSS, SOFT, TEXT, WIN};
 use crate::widgets::{
-    Hero, Scene, display, form_strip, hero, match_tiles, message, primary, quiet, remote, secondary, section, set,
-    text, tiles_across, title,
+    Hero, Scene, display, hero, match_tiles, message, primary, quiet, remote, secondary, section, set, text,
+    tiles_across, title,
 };
 
-pub fn overview(ui: &mut Ui, data: &Data, view: &View, now: i64, actions: &mut Vec<Action>) {
+pub fn overview(ui: &mut Ui, data: &Data, now: i64, actions: &mut Vec<Action>) {
     let refreshing = data.dashboard.loading;
     remote(ui, &data.dashboard, actions, |ui, dashboard, actions| {
         let player = &dashboard.player;
@@ -26,12 +24,7 @@ pub fn overview(ui: &mut Ui, data: &Data, view: &View, now: i64, actions: &mut V
             let status = if refreshing {
                 "Refreshing\u{2026}".into()
             } else {
-                format!(
-                    "{} region, level {}. Updated {}.",
-                    player.region,
-                    player.account_level,
-                    format::ago(player.last_updated, now)
-                )
+                format!("Updated {}.", format::ago(player.last_updated, now))
             };
             ui.label(text(status, theme::body(14.0), SOFT));
         };
@@ -62,20 +55,18 @@ pub fn overview(ui: &mut Ui, data: &Data, view: &View, now: i64, actions: &mut V
             },
             lately: (!changes.is_empty()).then(|| (changes.iter().sum(), changes.len())),
             statistics: &dashboard.statistics,
-            changes: true,
         };
         let mut wanted = None;
-        hero(ui, &opening, &mut refresh, Some(|ui: &mut Ui, area: Rect| wanted = invite(ui, area, data, player)));
+        hero(ui, &opening, &mut refresh, Some(|ui: &mut Ui, area: Rect| wanted = invite(ui, area)));
         if let Some(page) = wanted {
             actions.push(Action::Go(page));
         }
-        body(ui, data, view, dashboard, now, actions);
+        body(ui, dashboard, now, actions);
     });
 }
 
-/// The way into the player's story and card, with the card itself at the far
-/// side where there is room for it.
-fn invite(ui: &mut Ui, area: Rect, data: &Data, player: &Player) -> Option<Page> {
+/// The way into the player's story and card.
+fn invite(ui: &mut Ui, area: Rect) -> Option<Page> {
     let mut wanted = None;
     let row = Rect::from_min_size(area.min, vec2(440.0, 36.0));
     ui.new_child(UiBuilder::new().max_rect(row)).horizontal(|ui| {
@@ -86,35 +77,15 @@ fn invite(ui: &mut Ui, area: Rect, data: &Data, player: &Player) -> Option<Page>
             wanted = Some(Page::Card);
         }
     });
-    if area.width() > 1000.0 {
-        let place = Rect::from_center_size(pos2(area.right() - 104.0, area.top() - 40.0), vec2(176.0, 220.0));
-        if resting(ui, data, &player.current_rank, place) == Some(true) {
-            wanted = Some(Page::Card);
-        }
-    }
     wanted
 }
 
-/// A heading with a way onwards at its right.
-fn heading(ui: &mut Ui, name: &str, more: &str) -> bool {
-    ui.add_space(44.0);
-    let clicked = ui
-        .horizontal(|ui| {
-            ui.label(display(name, 28.0));
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| quiet(ui, more).clicked()).inner
-        })
-        .inner;
-    ui.add_space(6.0);
-    clicked
-}
-
-fn body(ui: &mut Ui, data: &Data, view: &View, dashboard: &Dashboard, now: i64, actions: &mut Vec<Action>) {
+/// The latest matches, then what the player does best. Everything else has a
+/// page of its own.
+fn body(ui: &mut Ui, dashboard: &Dashboard, now: i64, actions: &mut Vec<Action>) {
     ui.add_space(20.0);
     ui.horizontal(|ui| {
         ui.label(display("Last matches", 28.0));
-        ui.add_space(8.0);
-        let form: Vec<_> = dashboard.recent_matches.iter().take(10).map(|m| m.result).collect();
-        form_strip(ui, &form);
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if quiet(ui, "All matches").clicked() {
                 actions.push(Action::Go(Page::Matches));
@@ -122,69 +93,32 @@ fn body(ui: &mut Ui, data: &Data, view: &View, dashboard: &Dashboard, now: i64, 
         });
     });
     ui.add_space(6.0);
-    // One full row, however many fit across the window.
+    // One full row, and never so many that none of them stands out.
     let across = tiles_across(ui.available_width()).clamp(1, 6);
     let games: Vec<_> = dashboard.recent_matches.iter().take(across).collect();
     if let Some(game) = ui.scope(|ui| match_tiles(ui, &games, now)).inner {
         actions.push(Action::Go(Page::Match(game.id.clone())));
     }
 
-    let history = data.progress.data.as_ref().map(|p| p.rank_history.as_slice()).unwrap_or_default();
-    if history.len() > 1 {
-        ui.add_space(56.0);
-        climb(ui, history, view.whole_climb, 440.0, now, actions);
-        ui.add_space(4.0);
-        if quiet(ui, "See progress").clicked() {
-            actions.push(Action::Go(Page::Progress));
-        }
+    let (agent, map) = (strongest(&dashboard.agents), strongest(&dashboard.maps));
+    if agent.is_none() && map.is_none() {
+        return;
     }
-    if !dashboard.agents.is_empty() {
-        if heading(ui, "Most played agents", "All agents") {
-            actions.push(Action::Go(Page::Agents));
-        }
-        if let Some(name) = posters(ui, Kind::Agent, &dashboard.agents, true) {
-            actions.push(Action::PickAgent(name));
-            actions.push(Action::Go(Page::Agents));
-        }
+    section(ui, "Where you win most");
+    let both = [agent.map(|row| (Kind::Agent, row)), map.map(|row| (Kind::Map, row))];
+    let both: Vec<_> = both.into_iter().flatten().collect();
+    if let Some((kind, name)) = pair(ui, &both) {
+        let (pick, page) = match kind {
+            Kind::Agent => (Action::PickAgent(name), Page::Agents),
+            Kind::Map => (Action::PickMap(name), Page::Maps),
+        };
+        actions.push(pick);
+        actions.push(Action::Go(page));
     }
-    if !dashboard.maps.is_empty() {
-        if heading(ui, "Most played maps", "All maps") {
-            actions.push(Action::Go(Page::Maps));
-        }
-        if let Some(name) = posters(ui, Kind::Map, &dashboard.maps, true) {
-            actions.push(Action::PickMap(name));
-            actions.push(Action::Go(Page::Maps));
-        }
-    }
-    let gap = 56.0;
-    let side = 360.0;
-    let main = ui.available_width() - gap - side;
-    ui.horizontal_top(|ui| {
-        ui.spacing_mut().item_spacing.x = 0.0;
-        for (index, width) in [main, side].into_iter().enumerate() {
-            if index > 0 {
-                ui.add_space(gap);
-            }
-            ui.allocate_ui_with_layout(vec2(width, 0.0), Layout::top_down(Align::Min), |ui| {
-                ui.set_width(width);
-                ui.spacing_mut().item_spacing.x = 8.0;
-                if index == 0 && !dashboard.insights.is_empty() {
-                    section(ui, "What stands out");
-                    insights(ui, &dashboard.insights);
-                    ui.add_space(8.0);
-                    if quiet(ui, "All insights").clicked() {
-                        actions.push(Action::Go(Page::Insights));
-                    }
-                } else if index == 1 {
-                    last_week(ui, data, now, actions);
-                }
-            });
-        }
-    });
 }
 
 /// The week before this one, for as long as this one lasts.
-fn last_week(ui: &mut Ui, data: &Data, now: i64, actions: &mut Vec<Action>) {
+pub(super) fn last_week(ui: &mut Ui, data: &Data, now: i64, actions: &mut Vec<Action>) {
     let (start, end) = (format::week_start(now, 1), format::week_start(now, 0));
     let Some(list) = &data.matches.data else { return };
     let Some(week) = Recap::week(&list.items, start, end) else { return };

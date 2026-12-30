@@ -5,7 +5,6 @@ use eframe::egui::{
 };
 
 use super::breakdown::{Kind, posters};
-use super::teammates::switcher;
 use crate::foil::Finish;
 use crate::state::{Action, Data, Page, View};
 use crate::theme::{self, MUTED, SOFT, TEXT};
@@ -22,7 +21,6 @@ pub fn players(ui: &mut Ui, data: &Data, view: &mut View, actions: &mut Vec<Acti
     // Sova, the scout.
     set(ui, Scene { map: None, agent: Some("Sova") });
     lane(ui, |ui| {
-        switcher(ui, false, actions);
         ui.add_space((ui.clip_rect().height() * if data.search.untouched() { 0.14 } else { 0.02 }).max(4.0));
         ui.label(display("Who do you want to look up?", (ui.available_width() * 0.105).min(84.0)));
         ui.add_space(12.0);
@@ -98,7 +96,7 @@ fn result(ui: &mut Ui, person: &PublicSummary) -> bool {
     let light = Finish::of(&person.current_rank).color;
     art::wash(ui, rect, light.gamma_multiply(0.25 * near), Color32::TRANSPARENT);
     ui.painter().hline(rect.x_range(), rect.bottom() - 0.5, Stroke::new(1.0, Color32::from_white_alpha(26)));
-    let emblem = Rect::from_center_size(pos2(rect.left() + 38.0 + 8.0 * near, rect.center().y), Vec2::splat(60.0));
+    let emblem = Rect::from_center_size(pos2(rect.left() + 38.0, rect.center().y), Vec2::splat(60.0));
     art::rank_emblem(ui, emblem, &person.current_rank);
     let left = emblem.right() + 18.0;
     let at = pos2(left, rect.center().y + 4.0);
@@ -151,7 +149,6 @@ pub fn player(ui: &mut Ui, data: &Data, actions: &mut Vec<Action>) {
             },
             lately: None,
             statistics,
-            changes: false,
         };
         let controls = |ui: &mut Ui| {
             if secondary(ui, "Compare with me").clicked() {
@@ -171,8 +168,8 @@ pub fn player(ui: &mut Ui, data: &Data, actions: &mut Vec<Action>) {
             ),
         );
         section(ui, "Top agents");
-        posters(ui, Kind::Agent, &profile.top_agents, false);
+        posters(ui, Kind::Agent, &profile.top_agents);
         section(ui, "Top maps");
-        posters(ui, Kind::Map, &profile.top_maps, false);
+        posters(ui, Kind::Map, &profile.top_maps);
     });
 }

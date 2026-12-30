@@ -1,13 +1,11 @@
-use aventas_core::model::{Match, MatchDetail, Statistics};
-use aventas_core::rank;
+use aventas_core::model::{Match, Statistics};
 use aventas_core::replay::mapped;
 use aventas_core::rounds::Lobby;
-use eframe::egui::{Align, Align2, CornerRadius, Layout, Rect, Role, Sense, Ui, Vec2, WidgetInfo, pos2, vec2};
+use eframe::egui::{Align, Align2, CornerRadius, Layout, Rect, Role, Sense, Ui, WidgetInfo, pos2, vec2};
 
 use super::matches::rows;
 use super::review::match_review;
 use super::{lobby, replay};
-use crate::art;
 use crate::format;
 use crate::share::Subject;
 use crate::state::{Action, Data, MatchTab, Page, Replay, View};
@@ -59,16 +57,12 @@ pub fn match_detail(ui: &mut Ui, data: &Data, view: &View, now: i64, actions: &m
                 Figure::new("Kills", game.kills.to_string()),
                 Figure::new("Deaths", game.deaths.to_string()),
                 Figure::new("Assists", game.assists.to_string()),
-                Figure::new("K/D", format::ratio(game.kd())),
-                Figure::new("Combat score", format::int(game.acs)),
-                Figure::new("Damage/round", format::int(game.adr)),
-                Figure::new("Headshots", format::percent(game.headshot_percent)),
             ],
         );
         ui.add_space(24.0);
         let Some(lobby) = lobby else {
             rounds(ui, &game);
-            overview(ui, data, &game, detail, actions);
+            overview(ui, data, &game, actions);
             same_map(ui, listed, &game, now, actions);
             section(ui, "Rounds and scoreboard");
             muted(ui, "Round-by-round results and the full lobby need Riot match data, which isn't connected yet.");
@@ -81,7 +75,7 @@ pub fn match_detail(ui: &mut Ui, data: &Data, view: &View, now: i64, actions: &m
         match view.match_tab {
             MatchTab::Overview => {
                 lobby::timeline(ui, lobby, None, actions);
-                overview(ui, data, &game, detail, actions);
+                overview(ui, data, &game, actions);
                 same_map(ui, listed, &game, now, actions);
             }
             MatchTab::Scoreboard => lobby::scoreboard(ui, lobby, &game),
@@ -111,7 +105,7 @@ const TABS: [(MatchTab, &str); 4] = [
 ];
 
 /// The review beside how the match compares with the member's own average.
-fn overview(ui: &mut Ui, data: &Data, game: &Match, detail: &MatchDetail, actions: &mut Vec<Action>) {
+fn overview(ui: &mut Ui, data: &Data, game: &Match, actions: &mut Vec<Action>) {
     let gap = 48.0;
     let main = ((ui.available_width() - gap) * 0.56).floor();
     let side = ui.available_width() - gap - main;
@@ -130,9 +124,6 @@ fn overview(ui: &mut Ui, data: &Data, game: &Match, detail: &MatchDetail, action
             let averages = data.dashboard.data.as_ref().map(|d| &d.statistics).filter(|s| s.games > 0);
             if let Some(averages) = averages {
                 comparison(ui, game, averages);
-            }
-            if game.competitive() {
-                rank_change(ui, game, detail);
             }
         });
     });
@@ -227,10 +218,9 @@ type Metric = (&'static str, f64, f64, fn(f64) -> String, usize, &'static str);
 
 /// A bar for this match, with a mark where the player's average falls.
 fn comparison(ui: &mut Ui, game: &Match, average: &Statistics) {
-    section(ui, "Against your average");
-    let metrics: [Metric; 4] = [
-        ("K/D", game.kd(), average.kd, format::ratio, 2, ""),
-        ("Combat score", game.acs, average.acs, format::int, 0, ""),
+    section(ui, "Better or worse than usual");
+    let metrics: [Metric; 3] = [
+        ("Kills per death", game.kd(), average.kd, format::ratio, 2, ""),
         ("Damage per round", game.adr, average.adr, format::int, 0, ""),
         ("Headshots", game.headshot_percent, average.headshot_percent, format::percent, 0, " pts"),
     ];
@@ -262,23 +252,6 @@ fn comparison(ui: &mut Ui, game: &Match, average: &Statistics) {
         response.widget_info(|| WidgetInfo::labeled(Role::Label, true, &words));
         response.on_hover_text(words);
     }
-    let note = format!("The white mark is your average over {} ranked matches.", average.games);
+    let note = format!("The white mark is what you usually do, over {} ranked matches.", average.games);
     ui.label(text(note, theme::body(13.0), MUTED));
-}
-
-fn rank_change(ui: &mut Ui, game: &Match, detail: &MatchDetail) {
-    section(ui, "Rank");
-    let at = &detail.rank_at_match;
-    let (change, color) = rr(game);
-    ui.horizontal(|ui| {
-        let (emblem, _) = ui.allocate_exact_size(Vec2::splat(56.0), Sense::hover());
-        art::rank_emblem(ui, emblem, at);
-        ui.add_space(8.0);
-        ui.vertical(|ui| {
-            ui.spacing_mut().item_spacing.y = 2.0;
-            ui.add_space(4.0);
-            ui.label(display(change, 24.0).color(color));
-            muted(ui, format!("at {}", rank::standing(at)));
-        });
-    });
 }
